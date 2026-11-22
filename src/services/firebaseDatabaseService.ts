@@ -1458,6 +1458,25 @@ export async function clearWatchHistoryDocs(userId: string): Promise<void> {
 // ----------------------------------------------------
 // 10. PLAYLISTS COLLECTION
 // ----------------------------------------------------
+function sanitizePlaylistTitle(title: string): string {
+  const trimmed = title.trim().slice(0, 150);
+  return trimmed || 'Untitled Playlist';
+}
+
+function sanitizePlaylistVideoIds(videoIds: string[]): string[] {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const id of videoIds) {
+    if (typeof id !== 'string') continue;
+    const trimmed = id.trim();
+    if (!trimmed || trimmed.length > 128 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    cleaned.push(trimmed);
+    if (cleaned.length >= 500) break;
+  }
+  return cleaned;
+}
+
 export async function createPlaylist(
   userId: string,
   title: string,
@@ -1468,19 +1487,22 @@ export async function createPlaylist(
 ): Promise<string> {
   const playlistId = customId || `playlist-${Date.now()}`;
   const path = `${COLLECTIONS.PLAYLISTS}/${playlistId}`;
+  const cleanTitle = sanitizePlaylistTitle(title);
+  const cleanVideoIds = sanitizePlaylistVideoIds(initialVideoIds);
+  const now = Date.now();
 
   try {
     await setDoc(doc(db, COLLECTIONS.PLAYLISTS, playlistId), {
       id: playlistId,
       userId,
-      title,
-      description,
+      title: cleanTitle,
+      description: description.slice(0, 1000),
       isPublic,
       isPrivate: !isPublic,
-      videoIds: initialVideoIds,
-      videoCount: initialVideoIds.length,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      videoIds: cleanVideoIds,
+      videoCount: cleanVideoIds.length,
+      createdAt: now,
+      updatedAt: now,
     });
     return playlistId;
   } catch (error) {
@@ -1525,15 +1547,32 @@ export function subscribeUserPlaylists(
   );
 }
 
+export async function renamePlaylistDoc(
+  playlistId: string,
+  title: string
+): Promise<void> {
+  if (!auth.currentUser?.uid) return;
+  const cleanTitle = sanitizePlaylistTitle(title);
+  try {
+    await updateDoc(doc(db, COLLECTIONS.PLAYLISTS, playlistId), {
+      title: cleanTitle,
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.warn(`Could not rename playlist ${playlistId}:`, error);
+  }
+}
+
 export async function updatePlaylistVideosDoc(
   playlistId: string,
   videoIds: string[]
 ): Promise<void> {
   if (!auth.currentUser?.uid) return;
+  const cleanVideoIds = sanitizePlaylistVideoIds(videoIds);
   try {
     await updateDoc(doc(db, COLLECTIONS.PLAYLISTS, playlistId), {
-      videoIds,
-      videoCount: videoIds.length,
+      videoIds: cleanVideoIds,
+      videoCount: cleanVideoIds.length,
       updatedAt: Date.now(),
     });
   } catch (error) {
@@ -1661,6 +1700,317 @@ export async function recordSearchQuery(userId: string, queryText: string): Prom
     console.warn('Could not save search history:', error);
   }
 }
+
+export interface MatchedVideoSuggestion {
+  video: VideoItem;
+  channelName: string;
+  channelVerified: boolean;
+}
+
+export interface SearchSuggestionResults {
+  channels: Channel[];
+  videos: MatchedVideoSuggestion[];
+  source: 'local' | 'firestore';
+}
+
+interface SearchCatalogCacheEntry {
+  fetchedAt: number;
+  uidKey: string;
+  videos: VideoItem[];
+  channels: Channel[];
+}
+
+const SEARCH_CATALOG_CACHE_TTL_MS = 45_000;
+let searchCatalogCache: SearchCatalogCacheEntry | null = null;
+let searchCatalogInFlight: Promise<{ videos: VideoItem[]; channels: Channel[] }> | null = null;
+
+function scoreTextMatch(text: string | undefined, normalizedQuery: string): number {
+  if (!text) return 0;
+  const lower = text.toLowerCase();
+  if (lower === normalizedQuery) return 140;
+  if (lower.startsWith(normalizedQuery)) return 115;
+  const words = lower.split(/[\s\-_:./|]+/);
+  if (words.some((w) => w.startsWith(normalizedQuery))) return 95;
+  if (lower.includes(normalizedQuery)) return 75;
+  return 0;
+}
+
+function mapFirestoreChannelDoc(d: QueryDocumentSnapshot | DocumentSnapshot): Channel | null {
+  const data = d.data();
+  if (!data || !data.name) return null;
+  const name = String(data.name);
+  const rawHandle = typeof data.handle === 'string' && data.handle ? data.handle : `@${name.toLowerCase().replace(/\s+/g, '')}`;
+  return {
+    id: d.id,
+    name,
+    handle: rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`,
+    avatar:
+      typeof data.avatar === 'string' && data.avatar
+        ? data.avatar
+        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+    banner:
+      typeof data.banner === 'string' && data.banner
+        ? data.banner
+        : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+    verified: Boolean(data.verified),
+    subscribersCount: typeof data.subscribersCount === 'number' ? data.subscribersCount : 0,
+    followersCount: typeof data.followersCount === 'number' ? data.followersCount : undefined,
+    isSubscribed: false,
+    notificationBell: 'none',
+    bio: typeof data.bio === 'string' ? data.bio : '',
+    joinedDate: typeof data.joinedDate === 'string' ? data.joinedDate : 'Joined recently',
+    videoCount: typeof data.videoCount === 'number' ? data.videoCount : undefined,
+  };
+}
+
+export function filterAndRankSearchSuggestions(params: {
+  queryText: string;
+  videos: VideoItem[];
+  channels: Channel[];
+  currentUid?: string;
+  restrictedMode?: boolean;
+  maxChannels?: number;
+  maxVideos?: number;
+  source?: 'local' | 'firestore';
+}): SearchSuggestionResults {
+  const {
+    queryText,
+    videos,
+    channels,
+    currentUid,
+    restrictedMode = false,
+    maxChannels = 4,
+    maxVideos = 6,
+    source = 'local',
+  } = params;
+
+  const q = queryText.trim().toLowerCase();
+  if (!q) {
+    return { channels: [], videos: [], source };
+  }
+
+  const channelMap = new Map<string, Channel>();
+  channels.forEach((ch) => {
+    if (ch?.id) channelMap.set(ch.id, ch);
+  });
+
+  // Ensure channels referenced by videos are also searchable
+  videos.forEach((v) => {
+    if (v.channel && v.channel.id && !channelMap.has(v.channel.id)) {
+      channelMap.set(v.channel.id, v.channel);
+    }
+  });
+
+  const rankedChannels: Array<{ channel: Channel; score: number }> = [];
+  channelMap.forEach((ch) => {
+    const nameScore = scoreTextMatch(ch.name, q);
+    const cleanHandle = (ch.handle || '').replace(/^@/, '');
+    const handleScore = Math.max(
+      scoreTextMatch(ch.handle, q),
+      scoreTextMatch(cleanHandle, q.replace(/^@/, ''))
+    );
+    const best = Math.max(nameScore, handleScore > 0 ? Math.min(handleScore, 85) : 0);
+    if (best > 0) {
+      rankedChannels.push({ channel: ch, score: best });
+    }
+  });
+
+  rankedChannels.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return (b.channel.subscribersCount || 0) - (a.channel.subscribersCount || 0);
+  });
+
+  const rankedVideos: Array<{ item: MatchedVideoSuggestion; score: number }> = [];
+  const seenVideoIds = new Set<string>();
+
+  for (const v of videos) {
+    if (!v?.id || seenVideoIds.has(v.id)) continue;
+    seenVideoIds.add(v.id);
+
+    const isOwner = Boolean(
+      currentUid && (v.ownerId === currentUid || v.uploaderId === currentUid || v.userId === currentUid)
+    );
+    const visibility = v.visibility || 'public';
+    if (visibility !== 'public' && !isOwner) continue;
+    if (restrictedMode && v.ageRestricted) continue;
+
+    const ch = channelMap.get(v.channelId) || v.channel;
+    const channelName = ch?.name || v.author || 'Vio Creator';
+    const channelHandle = ch?.handle || '';
+
+    const titleScore = scoreTextMatch(v.title, q);
+    const channelNameScore = Math.max(
+      scoreTextMatch(channelName, q),
+      scoreTextMatch(channelHandle.replace(/^@/, ''), q.replace(/^@/, ''))
+    );
+    const categoryScore = scoreTextMatch(v.category, q) > 0 ? 35 : 0;
+    const tagScore = Array.isArray(v.tags) && v.tags.some((tag) => tag.toLowerCase().includes(q)) ? 30 : 0;
+
+    const bestScore = Math.max(
+      titleScore,
+      channelNameScore > 0 ? Math.min(68, Math.round(channelNameScore * 0.65)) : 0,
+      categoryScore,
+      tagScore
+    );
+
+    if (bestScore > 0) {
+      rankedVideos.push({
+        item: {
+          video: v,
+          channelName,
+          channelVerified: Boolean(ch?.verified),
+        },
+        score: bestScore,
+      });
+    }
+  }
+
+  rankedVideos.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return (b.item.video.views || 0) - (a.item.video.views || 0);
+  });
+
+  return {
+    channels: rankedChannels.slice(0, maxChannels).map((r) => r.channel),
+    videos: rankedVideos.slice(0, maxVideos).map((r) => r.item),
+    source,
+  };
+}
+
+async function fetchLiveSearchCatalog(currentUid?: string): Promise<{ videos: VideoItem[]; channels: Channel[] }> {
+  const uidKey = currentUid || 'anon';
+  const now = Date.now();
+
+  if (
+    searchCatalogCache &&
+    searchCatalogCache.uidKey === uidKey &&
+    now - searchCatalogCache.fetchedAt < SEARCH_CATALOG_CACHE_TTL_MS
+  ) {
+    return {
+      videos: searchCatalogCache.videos,
+      channels: searchCatalogCache.channels,
+    };
+  }
+
+  if (searchCatalogInFlight) {
+    return searchCatalogInFlight;
+  }
+
+  searchCatalogInFlight = (async () => {
+    const publicVideosQuery = query(
+      collection(db, COLLECTIONS.VIDEOS),
+      where('visibility', '==', 'public'),
+      limit(150)
+    );
+    const channelsQuery = query(collection(db, COLLECTIONS.CHANNELS), limit(100));
+
+    const queries: Promise<any>[] = [getDocs(publicVideosQuery), getDocs(channelsQuery)];
+    if (currentUid) {
+      queries.push(
+        getDocs(query(collection(db, COLLECTIONS.VIDEOS), where('ownerId', '==', currentUid), limit(50))).catch(
+          () => null
+        )
+      );
+    }
+
+    const [videosSnap, channelsSnap, ownerVideosSnap] = await Promise.all(queries);
+
+    const videoMap = new Map<string, VideoItem>();
+    if (videosSnap) {
+      videosSnap.forEach((d: QueryDocumentSnapshot) => {
+        const mapped = mapVideoDocSnapshot(d);
+        if (mapped) videoMap.set(mapped.id, mapped);
+      });
+    }
+    if (ownerVideosSnap) {
+      ownerVideosSnap.forEach((d: QueryDocumentSnapshot) => {
+        const mapped = mapVideoDocSnapshot(d);
+        if (mapped) videoMap.set(mapped.id, mapped);
+      });
+    }
+
+    const fetchedChannels: Channel[] = [];
+    if (channelsSnap) {
+      channelsSnap.forEach((d: QueryDocumentSnapshot) => {
+        const mapped = mapFirestoreChannelDoc(d);
+        if (mapped) fetchedChannels.push(mapped);
+      });
+    }
+
+    const result = {
+      videos: Array.from(videoMap.values()),
+      channels: fetchedChannels,
+    };
+
+    searchCatalogCache = {
+      fetchedAt: Date.now(),
+      uidKey,
+      ...result,
+    };
+
+    return result;
+  })().finally(() => {
+    searchCatalogInFlight = null;
+  });
+
+  return searchCatalogInFlight;
+}
+
+export async function querySearchCatalogFromFirestore(params: {
+  queryText: string;
+  localVideos?: VideoItem[];
+  localChannels?: Channel[];
+  currentUid?: string;
+  restrictedMode?: boolean;
+  maxChannels?: number;
+  maxVideos?: number;
+}): Promise<SearchSuggestionResults> {
+  const {
+    queryText,
+    localVideos = [],
+    localChannels = [],
+    currentUid,
+    restrictedMode = false,
+    maxChannels = 4,
+    maxVideos = 6,
+  } = params;
+
+  try {
+    const live = await fetchLiveSearchCatalog(currentUid);
+
+    // Merge local and Firestore records (preferring local reactive state for current subscriber/like flags)
+    const mergedVideosMap = new Map<string, VideoItem>();
+    live.videos.forEach((v) => mergedVideosMap.set(v.id, v));
+    localVideos.forEach((v) => mergedVideosMap.set(v.id, v));
+
+    const mergedChannelsMap = new Map<string, Channel>();
+    live.channels.forEach((ch) => mergedChannelsMap.set(ch.id, ch));
+    localChannels.forEach((ch) => mergedChannelsMap.set(ch.id, ch));
+
+    return filterAndRankSearchSuggestions({
+      queryText,
+      videos: Array.from(mergedVideosMap.values()),
+      channels: Array.from(mergedChannelsMap.values()),
+      currentUid,
+      restrictedMode,
+      maxChannels,
+      maxVideos,
+      source: 'firestore',
+    });
+  } catch {
+    return filterAndRankSearchSuggestions({
+      queryText,
+      videos: localVideos,
+      channels: localChannels,
+      currentUid,
+      restrictedMode,
+      maxChannels,
+      maxVideos,
+      source: 'local',
+    });
+  }
+}
+
 
 // ----------------------------------------------------
 // FIREBASE STORAGE UPLOAD HANDLER

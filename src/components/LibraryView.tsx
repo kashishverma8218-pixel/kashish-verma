@@ -1,7 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { History, ThumbsUp, Clock, Trash2, ListVideo, Bookmark, Plus, Play, Sparkles, X } from 'lucide-react';
+import {
+  History,
+  ThumbsUp,
+  Clock,
+  Trash2,
+  ListVideo,
+  Bookmark,
+  Plus,
+  Play,
+  Sparkles,
+  X,
+  Pencil,
+  Check,
+  ChevronUp,
+  ChevronDown,
+  GripVertical,
+  Search
+} from 'lucide-react';
 import { VideoItem, Channel, HistoryItem, PlaylistItem, ReelItem } from '../types/video';
 import { VideoCard } from './VideoCard';
+import { formatTime } from '../utils/formatTime';
 
 export type LibraryTab = 'history' | 'liked' | 'watchLater' | 'playlists' | 'savedReels';
 
@@ -20,11 +38,20 @@ interface LibraryViewProps {
   onToggleWatchLater: (videoId: string) => void;
   onRemoveFromHistory: (videoId: string) => void;
   onCreatePlaylist?: (title: string) => void;
+  onRenamePlaylist?: (playlistId: string, newTitle: string) => void;
   onDeletePlaylist?: (playlistId: string) => void;
   onToggleVideoInPlaylist?: (playlistId: string, videoId: string) => void;
+  onAddVideoToPlaylist?: (playlistId: string, videoId: string) => void;
+  onRemoveVideoFromPlaylist?: (playlistId: string, videoId: string) => void;
+  onReorderPlaylistVideos?: (playlistId: string, fromIndex: number, toIndex: number) => void;
   onOpenReel?: (reelId: string) => void;
   onToggleSaveReel?: (reelId: string) => void;
-  onPlayQueue?: (title: string, videoIds: string[]) => void;
+  onPlayQueue?: (
+    title: string,
+    videoIds: string[],
+    playlistId?: string,
+    startVideoId?: string
+  ) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
@@ -42,8 +69,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onToggleWatchLater,
   onRemoveFromHistory,
   onCreatePlaylist,
+  onRenamePlaylist,
   onDeletePlaylist,
   onToggleVideoInPlaylist,
+  onAddVideoToPlaylist,
+  onRemoveVideoFromPlaylist,
+  onReorderPlaylistVideos,
   onOpenReel,
   onToggleSaveReel,
   onPlayQueue,
@@ -51,10 +82,22 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [activeTab, setActiveTab] = useState<LibraryTab>(initialTab);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
+  const [isRenamingSelected, setIsRenamingSelected] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [showAddVideos, setShowAddVideos] = useState(false);
+  const [addSearchQuery, setAddSearchQuery] = useState('');
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    setIsRenamingSelected(false);
+    setShowAddVideos(false);
+    setAddSearchQuery('');
+  }, [selectedPlaylistId]);
 
   const historyVideos = history
     .map((h) => {
@@ -384,53 +427,306 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 })}
               </div>
 
-              {/* Selected Playlist Videos */}
+              {/* Selected Playlist Videos & Editor */}
               {selectedPlaylist && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-base font-bold text-[var(--ink)]">
-                      {selectedPlaylist.title} ({selectedPlaylistVideos.length})
-                    </h3>
-                    {selectedPlaylistVideos.length > 0 && onPlayQueue && (
-                      <button
-                        type="button"
-                        onClick={() => onPlayQueue(selectedPlaylist.title, selectedPlaylistVideos.map((v) => v.id))}
-                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
-                      >
-                        <Play className="h-3.5 w-3.5 fill-white" />
-                        <span>Play all</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {selectedPlaylistVideos.length === 0 ? (
-                    <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] py-10 text-center text-xs text-[var(--ink-medium)]">
-                      This playlist is empty. Add videos via the "Playlist" button on any watch page or video menu.
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-                      {selectedPlaylistVideos.map((video) => (
-                        <div key={`${selectedPlaylist.id}-${video.id}`} className="space-y-2">
-                          <VideoCard
-                            video={video}
-                            channel={channelsMap[video.channelId]}
-                            onPlay={onPlayVideo}
-                            onSelectChannel={onSelectChannel}
-                            onToggleWatchLater={onToggleWatchLater}
-                            isWatchLater={watchLaterIds.includes(video.id)}
+                <div className="space-y-4 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--ink-faint)]">
+                    <div className="min-w-0 flex-1">
+                      {isRenamingSelected && onRenamePlaylist ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (renameDraft.trim()) {
+                              onRenamePlaylist(selectedPlaylist.id, renameDraft.trim());
+                            }
+                            setIsRenamingSelected(false);
+                          }}
+                          className="flex items-center gap-2 max-w-md"
+                        >
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            maxLength={150}
+                            autoFocus
+                            className="flex-1 min-w-0 rounded-xl border border-[#FF0000] bg-[var(--bg)] px-3 py-1.5 text-sm font-bold text-[var(--ink)] focus:outline-none"
                           />
-                          {onToggleVideoInPlaylist && (
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Save</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsRenamingSelected(false)}
+                            className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h3 className="text-base font-bold text-[var(--ink)] truncate">
+                            {selectedPlaylist.title}
+                          </h3>
+                          <span className="text-xs font-medium text-[var(--ink-medium)] tabular-nums shrink-0">
+                            ({selectedPlaylistVideos.length})
+                          </span>
+                          {onRenamePlaylist && (
                             <button
                               type="button"
-                              onClick={() => onToggleVideoInPlaylist(selectedPlaylist.id, video.id)}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-medium)] hover:text-rose-500 cursor-pointer"
+                              onClick={() => {
+                                setRenameDraft(selectedPlaylist.title);
+                                setIsRenamingSelected(true);
+                              }}
+                              title="Rename playlist"
+                              aria-label="Rename playlist"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
                             >
-                              <X className="h-3.5 w-3.5" />
-                              <span>Remove from playlist</span>
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
-                      ))}
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onAddVideoToPlaylist && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAddVideos((prev) => !prev)}
+                          className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                            showAddVideos
+                              ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                              : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
+                          }`}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Add videos</span>
+                        </button>
+                      )}
+                      {selectedPlaylistVideos.length > 0 && onPlayQueue && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPlayQueue(
+                              selectedPlaylist.title,
+                              selectedPlaylistVideos.map((v) => v.id),
+                              selectedPlaylist.id
+                            )
+                          }
+                          className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-white" />
+                          <span>Play all</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Add Videos Picker */}
+                  {showAddVideos && onAddVideoToPlaylist && (() => {
+                    const existingSet = new Set(selectedPlaylist.videoIds);
+                    const availableToAdd = videos.filter((v) => {
+                      if (existingSet.has(v.id)) return false;
+                      const q = addSearchQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      const chName = (channelsMap[v.channelId]?.name || v.author || '').toLowerCase();
+                      return v.title.toLowerCase().includes(q) || chName.includes(q);
+                    });
+                    return (
+                      <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3 space-y-2.5">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-medium)]" />
+                          <input
+                            type="text"
+                            value={addSearchQuery}
+                            onChange={(e) => setAddSearchQuery(e.target.value)}
+                            placeholder="Search videos to add to this playlist..."
+                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-9 pr-3 py-2 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                          />
+                        </div>
+                        <div className="max-h-52 overflow-y-auto divide-y divide-[var(--ink-faint)]/60">
+                          {availableToAdd.length === 0 ? (
+                            <p className="py-3 text-center text-xs text-[var(--ink-medium)]">
+                              No additional matching videos available to add.
+                            </p>
+                          ) : (
+                            availableToAdd.slice(0, 15).map((cand) => (
+                              <div
+                                key={`lib-add-${cand.id}`}
+                                className="flex items-center justify-between gap-3 py-2 px-1"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <img
+                                    src={cand.poster}
+                                    alt={cand.title}
+                                    referrerPolicy="no-referrer"
+                                    className="h-10 w-18 shrink-0 rounded-lg object-cover bg-black"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                                      {cand.title}
+                                    </p>
+                                    <p className="text-[11px] text-[var(--ink-medium)] truncate">
+                                      {channelsMap[cand.channelId]?.name || cand.author || 'Creator'} · {formatTime(cand.duration)}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => onAddVideoToPlaylist(selectedPlaylist.id, cand.id)}
+                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {selectedPlaylistVideos.length === 0 ? (
+                    <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)]/50 py-10 text-center text-xs text-[var(--ink-medium)]">
+                      This playlist is empty. Click "Add videos" above or save any video from the player.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--ink-faint)]/70 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)]/40">
+                      {selectedPlaylistVideos.map((video, idx) => {
+                        const ch = channelsMap[video.channelId];
+                        const isDropTarget = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
+                        return (
+                          <div
+                            key={`${selectedPlaylist.id}-${video.id}-${idx}`}
+                            draggable={Boolean(onReorderPlaylistVideos)}
+                            onDragStart={() => setDragIndex(idx)}
+                            onDragOver={(e) => {
+                              if (!onReorderPlaylistVideos) return;
+                              e.preventDefault();
+                              setDragOverIndex(idx);
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverIndex === idx) setDragOverIndex(null);
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              if (
+                                onReorderPlaylistVideos &&
+                                dragIndex !== null &&
+                                dragIndex !== idx
+                              ) {
+                                onReorderPlaylistVideos(selectedPlaylist.id, dragIndex, idx);
+                              }
+                              setDragIndex(null);
+                              setDragOverIndex(null);
+                            }}
+                            onDragEnd={() => {
+                              setDragIndex(null);
+                              setDragOverIndex(null);
+                            }}
+                            className={`flex items-center gap-2.5 sm:gap-3 p-2.5 sm:p-3 transition-colors ${
+                              isDropTarget
+                                ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/5'
+                                : 'hover:bg-[var(--card-hover)]'
+                            }`}
+                          >
+                            {onReorderPlaylistVideos && (
+                              <span
+                                title="Drag to reorder"
+                                className="cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/60 hover:text-[var(--ink)] shrink-0"
+                              >
+                                <GripVertical className="h-4 w-4" />
+                              </span>
+                            )}
+
+                            <span className="w-6 shrink-0 text-center text-xs font-mono font-bold text-[var(--ink-medium)] tabular-nums">
+                              {idx + 1}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onPlayQueue
+                                  ? onPlayQueue(
+                                      selectedPlaylist.title,
+                                      selectedPlaylistVideos.map((v) => v.id),
+                                      selectedPlaylist.id,
+                                      video.id
+                                    )
+                                  : onPlayVideo(video)
+                              }
+                              className="flex flex-1 items-center gap-3 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="relative aspect-video w-28 sm:w-36 shrink-0 overflow-hidden rounded-xl bg-black">
+                                <img
+                                  src={video.poster}
+                                  alt={video.title}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                                <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-mono text-white tabular-nums">
+                                  {formatTime(video.duration)}
+                                </span>
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <h4 className="line-clamp-2 text-xs sm:text-sm font-bold text-[var(--ink)] hover:text-[var(--accent-ink)] leading-snug">
+                                  {video.title}
+                                </h4>
+                                <p className="mt-1 text-[11px] text-[var(--ink-medium)] truncate">
+                                  {ch?.name || video.author || 'Creator'}
+                                </p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {onReorderPlaylistVideos && selectedPlaylistVideos.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() => onReorderPlaylistVideos(selectedPlaylist.id, idx, idx - 1)}
+                                    title="Move up"
+                                    aria-label={`Move ${video.title} up`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                  >
+                                    <ChevronUp className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === selectedPlaylistVideos.length - 1}
+                                    onClick={() => onReorderPlaylistVideos(selectedPlaylist.id, idx, idx + 1)}
+                                    title="Move down"
+                                    aria-label={`Move ${video.title} down`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                  >
+                                    <ChevronDown className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
+                              {(onRemoveVideoFromPlaylist || onToggleVideoInPlaylist) && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onRemoveVideoFromPlaylist
+                                      ? onRemoveVideoFromPlaylist(selectedPlaylist.id, video.id)
+                                      : onToggleVideoInPlaylist?.(selectedPlaylist.id, video.id)
+                                  }
+                                  title="Remove from playlist"
+                                  aria-label={`Remove ${video.title} from playlist`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Menu,
   Search,
@@ -16,13 +16,23 @@ import {
   ArrowUpRight,
   Globe,
   Video,
-  Clapperboard
+  Clapperboard,
+  CheckCircle2,
+  Loader2,
+  Play
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, APP_LANGUAGES } from '../context/LanguageContext';
 import { NotificationsPanel } from './NotificationsPanel';
 import { NotificationItem, VideoItem, Channel } from '../types/video';
 import { VioLogo } from './VioLogo';
+import { formatViews, formatFollowers } from '../data/mockData';
+import {
+  filterAndRankSearchSuggestions,
+  querySearchCatalogFromFirestore,
+  SearchSuggestionResults,
+  MatchedVideoSuggestion,
+} from '../services/firebaseDatabaseService';
 
 interface NavbarProps {
   onToggleSidebar: () => void;
@@ -39,14 +49,15 @@ interface NavbarProps {
   onMarkAllNotificationsRead: () => void;
   onToggleNotificationRead: (id: string) => void;
   onDeleteNotification: (id: string) => void;
-  onSelectVideo: (videoId: string) => void;
-  onSelectChannel: (channelId: string) => void;
+  onSelectVideo: (videoId: string, video?: VideoItem) => void;
+  onSelectChannel: (channelId: string, channel?: Channel) => void;
   onSimulateNotification: () => void;
   hideOnMobile?: boolean;
   searchHistory?: string[];
   onRemoveSearchHistoryItem?: (term: string) => void;
   videos?: VideoItem[];
   channels?: Channel[];
+  restrictedMode?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -72,6 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onRemoveSearchHistoryItem,
   videos = [],
   channels = [],
+  restrictedMode = false,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t, activeOption } = useLanguage();
@@ -85,27 +97,41 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+  const [isSearchingCatalog, setIsSearchingCatalog] = useState(false);
+  const [remoteSuggestionState, setRemoteSuggestionState] = useState<{
+    query: string;
+    results: SearchSuggestionResults;
+  } | null>(null);
+  const [brokenSuggestionIds, setBrokenSuggestionIds] = useState<Record<string, boolean>>({});
+
   const recognitionRef = useRef<any>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langMenuRef = useRef<HTMLDivElement>(null);
   const createMenuRef = useRef<HTMLDivElement>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const mobileSearchBoxRef = useRef<HTMLDivElement>(null);
+  const searchRequestIdRef = useRef<number>(0);
+  const optionRefs = useRef<Array<HTMLElement | null>>([]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
     if (!showUserMenu && !searchFocused && !showLangMenu && !showCreateMenu) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
         setShowUserMenu(false);
       }
-      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+      if (langMenuRef.current && !langMenuRef.current.contains(target)) {
         setShowLangMenu(false);
       }
-      if (createMenuRef.current && !createMenuRef.current.contains(e.target as Node)) {
+      if (createMenuRef.current && !createMenuRef.current.contains(target)) {
         setShowCreateMenu(false);
       }
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+      const insideDesktopSearch = searchBoxRef.current?.contains(target) ?? false;
+      const insideMobileSearch = mobileSearchBoxRef.current?.contains(target) ?? false;
+      if (!insideDesktopSearch && !insideMobileSearch) {
         setSearchFocused(false);
       }
     };
@@ -117,30 +143,107 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [showUserMenu, searchFocused, showLangMenu, showCreateMenu]);
 
-  const trimmedQuery = searchQuery.trim().toLowerCase();
-  const matchedVideos = trimmedQuery
-    ? videos
-        .filter(
-          (v) =>
-            v.title.toLowerCase().includes(trimmedQuery) ||
-            v.category.toLowerCase().includes(trimmedQuery)
-        )
-        .slice(0, 5)
-    : [];
-  const matchedChannels = trimmedQuery
-    ? channels
-        .filter(
-          (c) =>
-            c.name.toLowerCase().includes(trimmedQuery) ||
-            c.handle.toLowerCase().includes(trimmedQuery)
-        )
-        .slice(0, 2)
-    : [];
-  const filteredHistory = searchHistory
-    .filter((item) => !trimmedQuery || item.toLowerCase().includes(trimmedQuery))
-    .slice(0, 5);
-  const hasSuggestions =
-    filteredHistory.length > 0 || matchedVideos.length > 0 || matchedChannels.length > 0;
+  const trimmedQuery = searchQuery.trim();
+  const normalizedQuery = trimmedQuery.toLowerCase();
+
+  // Instant synchronous matches from already-loaded state
+  const instantSuggestions = useMemo(
+    () =>
+      filterAndRankSearchSuggestions({
+        queryText: searchQuery,
+        videos,
+        channels,
+        currentUid: currentUser?.uid,
+        restrictedMode,
+        maxChannels: 4,
+        maxVideos: 6,
+      }),
+    [searchQuery, videos, channels, currentUser?.uid, restrictedMode]
+  );
+
+  // Debounced real-time Firestore catalog query as the user types
+  useEffect(() => {
+    if (!normalizedQuery || (!searchFocused && !mobileSearchOpen)) {
+      setIsSearchingCatalog(false);
+      return;
+    }
+
+    const requestId = ++searchRequestIdRef.current;
+    setIsSearchingCatalog(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const results = await querySearchCatalogFromFirestore({
+          queryText: searchQuery,
+          localVideos: videos,
+          localChannels: channels,
+          currentUid: currentUser?.uid,
+          restrictedMode,
+          maxChannels: 4,
+          maxVideos: 6,
+        });
+        if (searchRequestIdRef.current === requestId) {
+          setRemoteSuggestionState({ query: normalizedQuery, results });
+          setIsSearchingCatalog(false);
+        }
+      } catch {
+        if (searchRequestIdRef.current === requestId) {
+          setIsSearchingCatalog(false);
+        }
+      }
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [normalizedQuery, searchQuery, searchFocused, mobileSearchOpen, videos, channels, currentUser?.uid, restrictedMode]);
+
+  useEffect(() => {
+    setHighlightedIndex(-1);
+  }, [normalizedQuery, searchFocused, mobileSearchOpen]);
+
+  const activeSuggestions: SearchSuggestionResults =
+    remoteSuggestionState && remoteSuggestionState.query === normalizedQuery
+      ? remoteSuggestionState.results
+      : instantSuggestions;
+
+  const matchedChannels = activeSuggestions.channels;
+  const matchedVideos = activeSuggestions.videos;
+
+  const filteredHistory = useMemo(
+    () =>
+      searchHistory
+        .filter((item) => !normalizedQuery || item.toLowerCase().includes(normalizedQuery))
+        .slice(0, normalizedQuery ? 3 : 5),
+    [searchHistory, normalizedQuery]
+  );
+
+  type DropdownActionItem =
+    | { kind: 'history'; term: string }
+    | { kind: 'channel'; channel: Channel }
+    | { kind: 'video'; suggestion: MatchedVideoSuggestion }
+    | { kind: 'submit'; term: string };
+
+  const selectableItems = useMemo<DropdownActionItem[]>(() => {
+    const items: DropdownActionItem[] = [];
+    filteredHistory.forEach((term) => items.push({ kind: 'history', term }));
+    matchedChannels.forEach((channel) => items.push({ kind: 'channel', channel }));
+    matchedVideos.forEach((suggestion) => items.push({ kind: 'video', suggestion }));
+    if (normalizedQuery) {
+      items.push({ kind: 'submit', term: trimmedQuery });
+    }
+    return items;
+  }, [filteredHistory, matchedChannels, matchedVideos, normalizedQuery, trimmedQuery]);
+
+  const showDropdown =
+    (searchFocused || mobileSearchOpen) &&
+    (filteredHistory.length > 0 || normalizedQuery.length > 0);
+
+  useEffect(() => {
+    if (highlightedIndex >= 0 && optionRefs.current[highlightedIndex]) {
+      optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [highlightedIndex]);
 
   const triggerSearch = (term?: string) => {
     const finalTerm = typeof term === 'string' ? term : searchQuery;
@@ -149,16 +252,310 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     setSearchFocused(false);
     setMobileSearchOpen(false);
+    setHighlightedIndex(-1);
     onSearchSubmit(finalTerm);
   };
 
+  const handleSelectChannelSuggestion = (ch: Channel) => {
+    setSearchFocused(false);
+    setMobileSearchOpen(false);
+    setHighlightedIndex(-1);
+    onSelectChannel(ch.id, ch);
+  };
+
+  const handleSelectVideoSuggestion = (vid: VideoItem) => {
+    setSearchFocused(false);
+    setMobileSearchOpen(false);
+    setHighlightedIndex(-1);
+    onSelectVideo(vid.id, vid);
+  };
+
   const handleSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      triggerSearch();
+    if (e.key === 'ArrowDown') {
+      if (!showDropdown || selectableItems.length === 0) return;
+      e.preventDefault();
+      setSearchFocused(true);
+      setHighlightedIndex((prev) => (prev + 1 >= selectableItems.length ? 0 : prev + 1));
+    } else if (e.key === 'ArrowUp') {
+      if (!showDropdown || selectableItems.length === 0) return;
+      e.preventDefault();
+      setSearchFocused(true);
+      setHighlightedIndex((prev) => (prev <= 0 ? selectableItems.length - 1 : prev - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && selectableItems[highlightedIndex]) {
+        const picked = selectableItems[highlightedIndex];
+        if (picked.kind === 'history' || picked.kind === 'submit') {
+          triggerSearch(picked.term);
+        } else if (picked.kind === 'channel') {
+          handleSelectChannelSuggestion(picked.channel);
+        } else if (picked.kind === 'video') {
+          handleSelectVideoSuggestion(picked.suggestion.video);
+        }
+      } else {
+        triggerSearch();
+      }
     } else if (e.key === 'Escape') {
       setSearchFocused(false);
       setMobileSearchOpen(false);
+      setHighlightedIndex(-1);
     }
+  };
+
+  const renderHighlightedText = (text: string, queryText: string) => {
+    const clean = queryText.trim();
+    if (!clean) return text;
+    const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${escaped})`, 'ig');
+    const parts = text.split(regex);
+    return parts.map((part, idx) =>
+      idx % 2 === 1 ? (
+        <mark
+          key={idx}
+          className="bg-transparent font-bold text-[var(--ink)] underline decoration-[var(--accent)]/60 decoration-2 underline-offset-2"
+        >
+          {part}
+        </mark>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+  };
+
+  const renderSuggestionsDropdown = (variant: 'desktop' | 'mobile') => {
+    if (!searchFocused) return null;
+    if (variant === 'mobile' && !mobileSearchOpen) return null;
+    if (filteredHistory.length === 0 && !normalizedQuery) return null;
+
+    let optionCursor = 0;
+    const listId = variant === 'desktop' ? 'navbar-search-listbox' : 'mobile-search-listbox';
+
+    return (
+      <div
+        id={listId}
+        role="listbox"
+        aria-label="Search suggestions"
+        className={`absolute left-0 right-0 z-50 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] py-1.5 shadow-2xl overflow-y-auto animate-in fade-in duration-100 ${
+          variant === 'desktop' ? 'top-11 max-h-[26rem]' : 'top-12 max-h-[70vh]'
+        }`}
+      >
+        {/* Recent History */}
+        {filteredHistory.length > 0 && (
+          <div className="py-1">
+            {filteredHistory.map((term) => {
+              const itemIndex = optionCursor++;
+              const isActive = highlightedIndex === itemIndex;
+              return (
+                <div
+                  key={`${variant}-hist-${term}`}
+                  id={`${listId}-opt-${itemIndex}`}
+                  role="option"
+                  aria-selected={isActive}
+                  ref={(el) => {
+                    optionRefs.current[itemIndex] = el;
+                  }}
+                  className={`flex items-center justify-between px-3.5 sm:px-4 py-2 transition-colors ${
+                    isActive ? 'bg-[var(--card-hover)]' : 'hover:bg-[var(--card-hover)]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => triggerSearch(term)}
+                    className="flex flex-1 items-center gap-3 text-left text-xs font-medium text-[var(--ink)] min-w-0 cursor-pointer"
+                  >
+                    <HistoryIcon className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
+                    <span className="truncate">{renderHighlightedText(term, trimmedQuery)}</span>
+                  </button>
+                  {onRemoveSearchHistoryItem && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveSearchHistoryItem(term);
+                      }}
+                      aria-label={`Remove ${term} from search history`}
+                      className="p-1 text-[var(--ink-medium)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Loading State when Firestore query is running and no local matches yet */}
+        {isSearchingCatalog &&
+          normalizedQuery &&
+          matchedChannels.length === 0 &&
+          matchedVideos.length === 0 && (
+            <div className="flex items-center gap-2.5 px-4 py-3 text-xs text-[var(--ink-medium)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span>Searching videos and channels...</span>
+            </div>
+          )}
+
+        {/* Matched Channels */}
+        {matchedChannels.length > 0 && (
+          <div className="border-t border-[var(--border-subtle)] first:border-t-0 py-1">
+            <div className="px-3.5 sm:px-4 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--ink-medium)]">
+              Channels
+            </div>
+            {matchedChannels.map((ch) => {
+              const itemIndex = optionCursor++;
+              const isActive = highlightedIndex === itemIndex;
+              const imgBroken = brokenSuggestionIds[`ch-${ch.id}`];
+              return (
+                <button
+                  key={`${variant}-ch-${ch.id}`}
+                  id={`${listId}-opt-${itemIndex}`}
+                  role="option"
+                  aria-selected={isActive}
+                  ref={(el) => {
+                    optionRefs.current[itemIndex] = el;
+                  }}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSelectChannelSuggestion(ch)}
+                  className={`flex w-full items-center gap-3 px-3.5 sm:px-4 py-2 text-left transition-colors cursor-pointer ${
+                    isActive ? 'bg-[var(--card-hover)]' : 'hover:bg-[var(--card-hover)]'
+                  }`}
+                >
+                  {ch.avatar && !imgBroken ? (
+                    <img
+                      src={ch.avatar}
+                      alt={ch.name}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setBrokenSuggestionIds((prev) => ({ ...prev, [`ch-${ch.id}`]: true }))
+                      }
+                      className="h-8 w-8 rounded-full object-cover bg-[var(--thumb-bg)] shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--card-hover)] text-xs font-bold text-[var(--ink)] uppercase">
+                      {ch.name.charAt(0)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+                      <span className="truncate">{renderHighlightedText(ch.name, trimmedQuery)}</span>
+                      {ch.verified && (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[var(--ink-medium)] shrink-0" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-medium)] tabular-nums truncate">
+                      <span className="truncate">{renderHighlightedText(ch.handle, trimmedQuery)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{formatFollowers(ch.subscribersCount || 0)}</span>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ink-medium)] shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Matched Videos */}
+        {matchedVideos.length > 0 && (
+          <div className="border-t border-[var(--border-subtle)] first:border-t-0 py-1">
+            <div className="px-3.5 sm:px-4 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--ink-medium)]">
+              Videos
+            </div>
+            {matchedVideos.map(({ video: vid, channelName }) => {
+              const itemIndex = optionCursor++;
+              const isActive = highlightedIndex === itemIndex;
+              const imgBroken = brokenSuggestionIds[`vid-${vid.id}`];
+              return (
+                <button
+                  key={`${variant}-vid-${vid.id}`}
+                  id={`${listId}-opt-${itemIndex}`}
+                  role="option"
+                  aria-selected={isActive}
+                  ref={(el) => {
+                    optionRefs.current[itemIndex] = el;
+                  }}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSelectVideoSuggestion(vid)}
+                  className={`flex w-full items-center gap-3 px-3.5 sm:px-4 py-2 text-left transition-colors cursor-pointer ${
+                    isActive ? 'bg-[var(--card-hover)]' : 'hover:bg-[var(--card-hover)]'
+                  }`}
+                >
+                  {vid.poster && !imgBroken ? (
+                    <img
+                      src={vid.poster}
+                      alt={vid.title}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setBrokenSuggestionIds((prev) => ({ ...prev, [`vid-${vid.id}`]: true }))
+                      }
+                      className="h-8 w-14 rounded-md object-cover bg-[var(--thumb-bg)] shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-8 w-14 shrink-0 items-center justify-center rounded-md bg-[var(--thumb-bg)] text-[var(--ink-medium)]">
+                      <Play className="h-3.5 w-3.5" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-medium text-[var(--ink)]">
+                      {renderHighlightedText(vid.title, trimmedQuery)}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-medium)] tabular-nums truncate">
+                      <span className="truncate">{renderHighlightedText(channelName, trimmedQuery)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="shrink-0">{formatViews(vid.views || 0)}</span>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ink-medium)] shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Empty State */}
+        {normalizedQuery &&
+          !isSearchingCatalog &&
+          matchedChannels.length === 0 &&
+          matchedVideos.length === 0 &&
+          filteredHistory.length === 0 && (
+            <div className="px-4 py-3 text-xs text-[var(--ink-medium)]">
+              No matching videos or channels for &ldquo;{trimmedQuery}&rdquo;
+            </div>
+          )}
+
+        {/* Submit Full Search Action */}
+        {normalizedQuery && (() => {
+          const itemIndex = optionCursor++;
+          const isActive = highlightedIndex === itemIndex;
+          return (
+            <div className="border-t border-[var(--border-subtle)] pt-1">
+              <button
+                id={`${listId}-opt-${itemIndex}`}
+                role="option"
+                aria-selected={isActive}
+                ref={(el) => {
+                  optionRefs.current[itemIndex] = el;
+                }}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => triggerSearch(trimmedQuery)}
+                className={`flex w-full items-center gap-2.5 px-3.5 sm:px-4 py-2 text-left text-xs text-[var(--link)] font-medium transition-colors cursor-pointer ${
+                  isActive ? 'bg-[var(--card-hover)]' : 'hover:bg-[var(--card-hover)]'
+                }`}
+              >
+                <Search className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Search all for &ldquo;{trimmedQuery}&rdquo;</span>
+              </button>
+            </div>
+          );
+        })()}
+      </div>
+    );
   };
 
   const handleVoiceSearch = () => {
@@ -252,20 +649,33 @@ export const Navbar: React.FC<NavbarProps> = ({
             <ArrowLeft className="h-5 w-5" />
           </button>
 
-          <div className="relative flex flex-1 items-center">
+          <div ref={mobileSearchBoxRef} className="relative flex flex-1 items-center">
             <input
               type="text"
               autoFocus
+              role="combobox"
+              aria-expanded={showDropdown}
+              aria-autocomplete="list"
+              aria-controls="mobile-search-listbox"
+              aria-activedescendant={
+                highlightedIndex >= 0 ? `mobile-search-listbox-opt-${highlightedIndex}` : undefined
+              }
               placeholder={t('nav.searchVio', 'Search Vio streaming')}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchFocused(true);
+              }}
               onFocus={() => setSearchFocused(true)}
               onKeyDown={handleSearchKey}
               className="w-full rounded-full border border-[var(--ink-faint)] bg-[var(--surface)] py-2 pl-4 pr-9 text-base sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[var(--link)] focus:outline-none"
             />
             {searchQuery && (
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchFocused(true);
+                }}
                 aria-label="Clear search"
                 className="absolute right-2.5 text-[var(--ink-medium)] hover:text-[var(--ink)] p-1"
               >
@@ -273,50 +683,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {hasSuggestions && (
-              <div className="absolute left-0 right-0 top-12 z-50 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] py-2 shadow-2xl max-h-72 overflow-y-auto">
-                {filteredHistory.map((term) => (
-                  <div
-                    key={`m-hist-${term}`}
-                    className="flex items-center justify-between px-3.5 py-2 hover:bg-[var(--card-hover)]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => triggerSearch(term)}
-                      className="flex flex-1 items-center gap-2.5 text-left text-xs text-[var(--ink)] min-w-0 cursor-pointer"
-                    >
-                      <HistoryIcon className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
-                      <span className="truncate">{term}</span>
-                    </button>
-                    {onRemoveSearchHistoryItem && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveSearchHistoryItem(term)}
-                        aria-label={`Remove ${term}`}
-                        className="p-1 text-[var(--ink-medium)] hover:text-[var(--ink)]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {matchedVideos.map((vid) => (
-                  <button
-                    key={`m-vid-${vid.id}`}
-                    type="button"
-                    onClick={() => {
-                      setMobileSearchOpen(false);
-                      onSelectVideo(vid.id);
-                    }}
-                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
-                  >
-                    <Search className="h-3.5 w-3.5 text-[var(--ink-medium)] shrink-0" />
-                    <span className="truncate flex-1">{vid.title}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ink-medium)] shrink-0" />
-                  </button>
-                ))}
-              </div>
-            )}
+            {renderSuggestionsDropdown('mobile')}
           </div>
 
           <button
@@ -370,6 +737,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="flex flex-1 items-center h-full rounded-l-full border border-[var(--ink-faint)] focus-within:border-[var(--link)] bg-[var(--bg)] pl-4 pr-2 transition-colors">
                   <input
                     type="text"
+                    role="combobox"
+                    aria-expanded={showDropdown}
+                    aria-autocomplete="list"
+                    aria-controls="navbar-search-listbox"
+                    aria-activedescendant={
+                      highlightedIndex >= 0
+                        ? `navbar-search-listbox-opt-${highlightedIndex}`
+                        : undefined
+                    }
                     placeholder={t('nav.searchPlaceholder', 'Search')}
                     value={searchQuery}
                     onFocus={() => setSearchFocused(true)}
@@ -382,7 +758,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   />
                   {searchQuery && (
                     <button
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSearchFocused(true);
+                      }}
                       aria-label="Clear search"
                       className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
                     >
@@ -400,73 +779,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <Search className="h-4 w-4" />
                 </button>
 
-                {/* Desktop Search Suggestions & Recent History */}
-                {searchFocused && hasSuggestions && (
-                  <div className="absolute left-0 right-0 top-11 z-50 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] py-2 shadow-2xl max-h-80 overflow-y-auto animate-in fade-in duration-100">
-                    {filteredHistory.map((term) => (
-                      <div
-                        key={`d-hist-${term}`}
-                        className="flex items-center justify-between px-4 py-2 hover:bg-[var(--card-hover)] transition-colors"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => triggerSearch(term)}
-                          className="flex flex-1 items-center gap-3 text-left text-xs font-medium text-[var(--ink)] min-w-0 cursor-pointer"
-                        >
-                          <HistoryIcon className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
-                          <span className="truncate">{term}</span>
-                        </button>
-                        {onRemoveSearchHistoryItem && (
-                          <button
-                            type="button"
-                            onClick={() => onRemoveSearchHistoryItem(term)}
-                            aria-label={`Remove ${term} from search history`}
-                            className="p-1 text-[var(--ink-medium)] hover:text-[var(--ink)] cursor-pointer"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-
-                    {matchedChannels.map((ch) => (
-                      <button
-                        key={`d-ch-${ch.id}`}
-                        type="button"
-                        onClick={() => {
-                          setSearchFocused(false);
-                          onSelectChannel(ch.id);
-                        }}
-                        className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
-                      >
-                        <img
-                          src={ch.avatar}
-                          alt={ch.name}
-                          referrerPolicy="no-referrer"
-                          className="h-5 w-5 rounded-full object-cover shrink-0"
-                        />
-                        <span className="font-semibold text-[var(--ink)] truncate">{ch.name}</span>
-                        <span className="text-[11px] text-[var(--ink-medium)] truncate">{ch.handle}</span>
-                      </button>
-                    ))}
-
-                    {matchedVideos.map((vid) => (
-                      <button
-                        key={`d-vid-${vid.id}`}
-                        type="button"
-                        onClick={() => {
-                          setSearchFocused(false);
-                          onSelectVideo(vid.id);
-                        }}
-                        className="flex w-full items-center gap-3 px-4 py-2 text-left text-xs text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
-                      >
-                        <Search className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
-                        <span className="truncate flex-1">{vid.title}</span>
-                        <span className="text-[11px] text-[var(--ink-medium)] shrink-0">{vid.category}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {/* Desktop Real-Time Search Suggestions & Recent History */}
+                {renderSuggestionsDropdown('desktop')}
               </div>
 
               <button
@@ -502,7 +816,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Mobile Search Trigger */}
             <button
-              onClick={() => setMobileSearchOpen(true)}
+              onClick={() => {
+                setMobileSearchOpen(true);
+                setSearchFocused(true);
+              }}
               aria-label="Search"
               className="flex sm:hidden h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors"
             >

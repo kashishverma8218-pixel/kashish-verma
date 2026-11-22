@@ -42,7 +42,8 @@ import {
   Repeat,
   RectangleHorizontal,
   Keyboard,
-  PictureInPicture2
+  PictureInPicture2,
+  ListVideo
 } from 'lucide-react';
 import { VideoItem, Bookmark, VideoFilters, AspectRatioMode, VideoStreamQuality, VideoChapter } from '../types/video';
 import { formatTime } from '../utils/formatTime';
@@ -95,6 +96,9 @@ interface VideoPlayerProps {
   onOpenShortcuts?: () => void;
   nextVideo?: VideoItem;
   nextChannelName?: string;
+  playlistTitle?: string;
+  playlistPositionText?: string;
+  onOpenPlaylistDrawer?: () => void;
 }
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
@@ -118,6 +122,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   onToggleTheaterMode,
   onEnterMiniplayer,
   onOpenShortcuts,
+  playlistTitle,
+  playlistPositionText,
+  onOpenPlaylistDrawer,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1725,6 +1732,28 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {playlistTitle && onOpenPlaylistDrawer && (
+            <button
+              type="button"
+              onClick={() => {
+                if (document.fullscreenElement) {
+                  document.exitFullscreen().catch(() => {});
+                }
+                onOpenPlaylistDrawer();
+              }}
+              title={`Playlist: ${playlistTitle}`}
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium bg-white/15 text-white hover:bg-white/25 backdrop-blur-md transition-colors max-w-[180px] sm:max-w-[230px] cursor-pointer"
+            >
+              <ListVideo className="h-3.5 w-3.5 text-[#FF0000] shrink-0" />
+              <span className="truncate">{playlistTitle}</span>
+              {playlistPositionText && (
+                <span className="text-[10px] text-white/75 tabular-nums shrink-0">
+                  {playlistPositionText}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Quick Chapters Button */}
           {chapters.length > 0 && (
             <button
@@ -2017,8 +2046,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             )}
           </div>
 
-          {/* Right Controls: Clean YouTube Layout (CC, Unified Settings Gear, Bookmark, PiP, Fullscreen) */}
+          {/* Right Controls: Clean YouTube Layout (Playlist, CC, Unified Settings Gear, Bookmark, PiP, Fullscreen) */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+            {onOpenPlaylistDrawer && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                  }
+                  onOpenPlaylistDrawer();
+                }}
+                title={playlistTitle ? `Playlist: ${playlistTitle}` : 'Playlists & Queue'}
+                aria-label="Open playlist controls"
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                  playlistTitle
+                    ? 'text-[#FF0000] bg-white/15 hover:bg-white/25'
+                    : 'text-slate-200 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <ListVideo className="h-4 w-4" />
+              </button>
+            )}
+
             {/* Quick Bookmark Current Frame (Desktop) */}
             <button
               type="button"

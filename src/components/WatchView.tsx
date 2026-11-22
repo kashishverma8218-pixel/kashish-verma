@@ -22,7 +22,13 @@ import {
   Shuffle,
   Repeat,
   Play,
-  X
+  X,
+  Pencil,
+  ChevronUp,
+  ChevronDown,
+  GripVertical,
+  Search,
+  Trash2
 } from 'lucide-react';
 import { VideoItem, Channel, Comment, VideoFilters, AspectRatioMode, Bookmark, PlaylistItem } from '../types/video';
 import { VideoPlayer } from './VideoPlayer';
@@ -69,8 +75,24 @@ interface WatchViewProps {
   savedProgressSeconds?: number;
   onWatchProgress?: (video: VideoItem, seconds: number) => void;
   playlists?: PlaylistItem[];
+  allVideos?: VideoItem[];
   onToggleVideoInPlaylist?: (playlistId: string, videoId: string) => void;
-  onCreatePlaylist?: (title: string, initialVideoId?: string) => void;
+  onCreatePlaylist?: (
+    title: string,
+    initialVideoId?: string,
+    options?: { autoPlay?: boolean }
+  ) => string | undefined;
+  onRenamePlaylist?: (playlistId: string, newTitle: string) => void;
+  onDeletePlaylist?: (playlistId: string) => void;
+  onAddVideoToPlaylist?: (playlistId: string, videoId: string) => void;
+  onRemoveVideoFromPlaylist?: (playlistId: string, videoId: string) => void;
+  onReorderPlaylistVideos?: (playlistId: string, fromIndex: number, toIndex: number) => void;
+  onPlayQueue?: (
+    title: string,
+    videoIds: string[],
+    playlistId?: string,
+    startVideoId?: string
+  ) => void;
   ambientMode?: boolean;
   isTheaterMode?: boolean;
   onToggleTheaterMode?: () => void;
@@ -80,6 +102,7 @@ interface WatchViewProps {
   onPinComment?: (commentId: string) => void;
   canPinComments?: boolean;
   activePlaylist?: {
+    id?: string;
     title: string;
     videos: VideoItem[];
     shuffle: boolean;
@@ -126,8 +149,15 @@ export const WatchView: React.FC<WatchViewProps> = ({
   savedProgressSeconds = 0,
   onWatchProgress,
   playlists = [],
+  allVideos,
   onToggleVideoInPlaylist,
   onCreatePlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onAddVideoToPlaylist,
+  onRemoveVideoFromPlaylist,
+  onReorderPlaylistVideos,
+  onPlayQueue,
   ambientMode = false,
   isTheaterMode = false,
   onToggleTheaterMode,
@@ -147,6 +177,18 @@ export const WatchView: React.FC<WatchViewProps> = ({
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isPlaylistPopoverOpen, setIsPlaylistPopoverOpen] = useState(false);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
+  const [sidebarPlaylistTitle, setSidebarPlaylistTitle] = useState('');
+  const [includeCurrentOnCreate, setIncludeCurrentOnCreate] = useState(true);
+  const [playlistPanelMode, setPlaylistPanelMode] = useState<'queue' | 'library'>(() =>
+    activePlaylist ? 'queue' : 'library'
+  );
+  const [managedPlaylistId, setManagedPlaylistId] = useState<string | null>(null);
+  const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
+  const [editingPlaylistName, setEditingPlaylistName] = useState('');
+  const [showAddVideosDrawer, setShowAddVideosDrawer] = useState(false);
+  const [addVideoSearch, setAddVideoSearch] = useState('');
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [autoplayNext, setAutoplayNext] = useState<boolean>(() => {
     const saved = localStorage.getItem('vio_pref_autoplay');
     return saved === null ? true : saved === 'true';
@@ -171,7 +213,16 @@ export const WatchView: React.FC<WatchViewProps> = ({
   );
   const [avatarFailed, setAvatarFailed] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
+  const playlistPanelRef = useRef<HTMLDivElement>(null);
   const lastSavedTimeRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (activePlaylist) {
+      setPlaylistPanelMode('queue');
+    } else {
+      setPlaylistPanelMode('library');
+    }
+  }, [activePlaylist?.id, activePlaylist?.title]);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -254,6 +305,39 @@ export const WatchView: React.FC<WatchViewProps> = ({
   const nextVideo = nextQueueVideo || recommendedVideos[0];
   const nextChannelName = nextVideo ? (channels[nextVideo.channelId]?.name || nextVideo.author) : undefined;
 
+  const catalogVideos = allVideos && allVideos.length > 0 ? allVideos : [video, ...recommendedVideos];
+  const managedPlaylist = managedPlaylistId
+    ? playlists.find((p) => p.id === managedPlaylistId) || null
+    : null;
+  const managedPlaylistVideos = managedPlaylist
+    ? (managedPlaylist.videoIds
+        .map((id) => catalogVideos.find((v) => v.id === id))
+        .filter(Boolean) as VideoItem[])
+    : [];
+
+  const handleOpenPlaylistPanel = () => {
+    if (activePlaylist) {
+      setPlaylistPanelMode('queue');
+    } else {
+      setPlaylistPanelMode('library');
+    }
+    playlistPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  const startEditingPlaylistName = (id: string, currentTitle: string) => {
+    setEditingPlaylistId(id);
+    setEditingPlaylistName(currentTitle);
+  };
+
+  const commitEditingPlaylistName = (id: string) => {
+    const trimmed = editingPlaylistName.trim();
+    if (trimmed && onRenamePlaylist) {
+      onRenamePlaylist(id, trimmed);
+    }
+    setEditingPlaylistId(null);
+    setEditingPlaylistName('');
+  };
+
   const playerNode = (
     <div className="relative overflow-visible rounded-xl sm:rounded-2xl bg-black shadow-2xl">
       <VideoPlayer
@@ -279,6 +363,13 @@ export const WatchView: React.FC<WatchViewProps> = ({
         onOpenShortcuts={onOpenShortcuts}
         nextVideo={nextVideo}
         nextChannelName={nextChannelName}
+        playlistTitle={activePlaylist?.title}
+        playlistPositionText={
+          activePlaylist && queueVideos.length > 0
+            ? `${queueIndex >= 0 ? queueIndex + 1 : 1}/${queueVideos.length}`
+            : undefined
+        }
+        onOpenPlaylistDrawer={handleOpenPlaylistPanel}
       />
     </div>
   );
@@ -596,114 +687,650 @@ export const WatchView: React.FC<WatchViewProps> = ({
           />
         </div>
 
-        {/* Right Column: Playlist Queue, Bookmarks & Up Next / Recommended Videos */}
+        {/* Right Column: Playlist Queue & Manager, Bookmarks & Up Next / Recommended Videos */}
         <div className="lg:col-span-4 space-y-4">
-          {activePlaylist && queueVideos.length > 0 && (
-            <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--ink-faint)] bg-[var(--surface-elevated)]">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+          <div
+            ref={playlistPanelRef}
+            className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden"
+          >
+            {/* ACTIVE PLAYLIST QUEUE MODE */}
+            {activePlaylist && playlistPanelMode === 'queue' ? (
+              (() => {
+                const activeTargetId = activePlaylist.id || '__queue__';
+                const activeVideoIds = new Set(queueVideos.map((v) => v.id));
+                const isCurrentInPlaylist = activeVideoIds.has(video.id);
+                const addCandidates = catalogVideos.filter((v) => {
+                  if (activeVideoIds.has(v.id)) return false;
+                  const q = addVideoSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  const chName = (channels[v.channelId]?.name || v.author || '').toLowerCase();
+                  return v.title.toLowerCase().includes(q) || chName.includes(q);
+                });
+
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--ink-faint)] bg-[var(--surface-elevated)]">
+                      <div className="min-w-0 flex-1">
+                        {editingPlaylistId === activeTargetId ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              commitEditingPlaylistName(activeTargetId);
+                            }}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={editingPlaylistName}
+                              onChange={(e) => setEditingPlaylistName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  setEditingPlaylistId(null);
+                                  setEditingPlaylistName('');
+                                }
+                              }}
+                              maxLength={150}
+                              autoFocus
+                              aria-label="Playlist name"
+                              className="w-full min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2.5 py-1 text-xs font-bold text-[var(--ink)] focus:outline-none"
+                            />
+                            <button
+                              type="submit"
+                              aria-label="Save playlist name"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FF0000] text-white hover:bg-[#CC0000] cursor-pointer"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPlaylistId(null);
+                                setEditingPlaylistName('');
+                              }}
+                              aria-label="Cancel rename"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <ListVideo className="h-4 w-4 text-[#FF0000] shrink-0" />
+                            <h3 className="text-sm font-bold text-[var(--ink)] truncate">
+                              {activePlaylist.title}
+                            </h3>
+                            {onRenamePlaylist && (
+                              <button
+                                type="button"
+                                onClick={() => startEditingPlaylistName(activeTargetId, activePlaylist.title)}
+                                title="Rename playlist"
+                                aria-label="Rename playlist"
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <p className="text-[11px] text-[var(--ink-medium)] tabular-nums mt-0.5">
+                          {queueVideos.length > 0 ? `${queueIndex >= 0 ? queueIndex + 1 : 1} / ${queueVideos.length}` : '0'} videos · {activePlaylist.id ? 'Saved playlist' : 'Queue'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {onToggleQueueLoop && (
+                          <button
+                            type="button"
+                            onClick={onToggleQueueLoop}
+                            title="Loop playlist"
+                            aria-label="Loop playlist queue"
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                              activePlaylist.loop
+                                ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <Repeat className="h-4 w-4" />
+                          </button>
+                        )}
+                        {onToggleQueueShuffle && (
+                          <button
+                            type="button"
+                            onClick={onToggleQueueShuffle}
+                            title="Shuffle playlist"
+                            aria-label="Shuffle playlist queue"
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                              activePlaylist.shuffle
+                                ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <Shuffle className="h-4 w-4" />
+                          </button>
+                        )}
+                        {onAddVideoToPlaylist && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAddVideosDrawer((prev) => !prev)}
+                            title="Add videos to playlist"
+                            aria-label="Add videos to playlist"
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                              showAddVideosDrawer
+                                ? 'bg-[#FF0000] text-white'
+                                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddVideosDrawer(false);
+                            setPlaylistPanelMode('library');
+                          }}
+                          title="All playlists"
+                          className="h-8 px-2 rounded-lg text-[11px] font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                        >
+                          All
+                        </button>
+                        {onCloseQueue && (
+                          <button
+                            type="button"
+                            onClick={onCloseQueue}
+                            title="Close queue"
+                            aria-label="Close playlist queue"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Quick Add Videos Drawer inside Active Playlist */}
+                    {showAddVideosDrawer && onAddVideoToPlaylist && (
+                      <div className="border-b border-[var(--ink-faint)] bg-[var(--bg)]/60 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                            Add videos to playlist
+                          </span>
+                          {!isCurrentInPlaylist && (
+                            <button
+                              type="button"
+                              onClick={() => onAddVideoToPlaylist(activeTargetId, video.id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Add current video</span>
+                            </button>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-medium)]" />
+                          <input
+                            type="text"
+                            value={addVideoSearch}
+                            onChange={(e) => setAddVideoSearch(e.target.value)}
+                            placeholder="Search videos to add..."
+                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-8 pr-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                          />
+                        </div>
+                        <div className="max-h-40 overflow-y-auto space-y-1">
+                          {addCandidates.length === 0 ? (
+                            <p className="text-[11px] text-[var(--ink-medium)] py-2 text-center">
+                              All matching videos are already in this playlist.
+                            </p>
+                          ) : (
+                            addCandidates.slice(0, 12).map((cand) => (
+                              <div
+                                key={`add-cand-${cand.id}`}
+                                className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--card-hover)]"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <img
+                                    src={cand.poster}
+                                    alt={cand.title}
+                                    referrerPolicy="no-referrer"
+                                    className="h-8 w-14 shrink-0 rounded-md object-cover bg-black"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[var(--ink)] truncate">
+                                      {cand.title}
+                                    </p>
+                                    <p className="text-[10px] text-[var(--ink-medium)] truncate">
+                                      {channels[cand.channelId]?.name || cand.author || 'Creator'}
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => onAddVideoToPlaylist(activeTargetId, cand.id)}
+                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[#FF0000] hover:text-[#FF0000] cursor-pointer"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Reorderable Queue Items */}
+                    {queueVideos.length === 0 ? (
+                      <div className="px-4 py-6 text-center space-y-2">
+                        <p className="text-xs text-[var(--ink-medium)]">
+                          This playlist has no videos yet.
+                        </p>
+                        {onAddVideoToPlaylist && (
+                          <button
+                            type="button"
+                            onClick={() => onAddVideoToPlaylist(activeTargetId, video.id)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>Add current video</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="max-h-80 overflow-y-auto divide-y divide-[var(--ink-faint)]/60">
+                        {queueVideos.map((qVid, idx) => {
+                          const isCurrent = qVid.id === video.id;
+                          const qCh = channels[qVid.channelId];
+                          const isDropTarget = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
+                          return (
+                            <div
+                              key={`queue-${qVid.id}-${idx}`}
+                              draggable={Boolean(onReorderPlaylistVideos)}
+                              onDragStart={() => setDragIndex(idx)}
+                              onDragOver={(e) => {
+                                if (!onReorderPlaylistVideos) return;
+                                e.preventDefault();
+                                setDragOverIndex(idx);
+                              }}
+                              onDragLeave={() => {
+                                if (dragOverIndex === idx) setDragOverIndex(null);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                if (
+                                  onReorderPlaylistVideos &&
+                                  dragIndex !== null &&
+                                  dragIndex !== idx
+                                ) {
+                                  onReorderPlaylistVideos(activeTargetId, dragIndex, idx);
+                                }
+                                setDragIndex(null);
+                                setDragOverIndex(null);
+                              }}
+                              onDragEnd={() => {
+                                setDragIndex(null);
+                                setDragOverIndex(null);
+                              }}
+                              className={`flex items-center gap-1.5 px-2.5 py-2 transition-colors ${
+                                isDropTarget
+                                  ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/5'
+                                  : isCurrent
+                                  ? 'bg-[#FF0000]/10'
+                                  : 'hover:bg-[var(--card-hover)]'
+                              }`}
+                            >
+                              {onReorderPlaylistVideos && (
+                                <span
+                                  title="Drag to reorder"
+                                  className="cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/60 hover:text-[var(--ink)] p-0.5 shrink-0"
+                                >
+                                  <GripVertical className="h-3.5 w-3.5" />
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => onPlayVideo(qVid)}
+                                className="flex flex-1 items-center gap-2 min-w-0 text-left cursor-pointer"
+                              >
+                                <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-[var(--ink-medium)] tabular-nums">
+                                  {isCurrent ? (
+                                    <Play className="h-3.5 w-3.5 text-[#FF0000] fill-[#FF0000] mx-auto" />
+                                  ) : (
+                                    idx + 1
+                                  )}
+                                </span>
+                                <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg bg-black">
+                                  <img
+                                    src={qVid.poster}
+                                    alt={qVid.title}
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className={`line-clamp-2 text-xs font-semibold leading-snug ${
+                                    isCurrent ? 'text-[var(--accent-ink)]' : 'text-[var(--ink)]'
+                                  }`}>
+                                    {qVid.title}
+                                  </p>
+                                  <p className="text-[10px] text-[var(--ink-medium)] truncate mt-0.5 tabular-nums">
+                                    {qCh?.name || qVid.author || 'Creator'} · {formatTime(qVid.duration)}
+                                  </p>
+                                </div>
+                              </button>
+
+                              {/* Reorder & Remove Controls */}
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                {onReorderPlaylistVideos && queueVideos.length > 1 && (
+                                  <div className="flex flex-col">
+                                    <button
+                                      type="button"
+                                      disabled={idx === 0}
+                                      onClick={() => onReorderPlaylistVideos(activeTargetId, idx, idx - 1)}
+                                      title="Move up"
+                                      aria-label={`Move ${qVid.title} up`}
+                                      className="flex h-5 w-6 items-center justify-center rounded text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                    >
+                                      <ChevronUp className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={idx === queueVideos.length - 1}
+                                      onClick={() => onReorderPlaylistVideos(activeTargetId, idx, idx + 1)}
+                                      title="Move down"
+                                      aria-label={`Move ${qVid.title} down`}
+                                      className="flex h-5 w-6 items-center justify-center rounded text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                    >
+                                      <ChevronDown className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                                {onRemoveVideoFromPlaylist && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveVideoFromPlaylist(activeTargetId, qVid.id)}
+                                    title="Remove from playlist"
+                                    aria-label={`Remove ${qVid.title} from playlist`}
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()
+            ) : (
+              /* PLAYLIST LIBRARY & CREATOR PANEL (When no playlist active OR browsing all playlists) */
+              <div className="divide-y divide-[var(--ink-faint)]">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface-elevated)]">
+                  <div className="flex items-center gap-2 min-w-0">
                     <ListVideo className="h-4 w-4 text-[#FF0000] shrink-0" />
                     <h3 className="text-sm font-bold text-[var(--ink)] truncate">
-                      {activePlaylist.title}
+                      Playlists
                     </h3>
+                    <span className="text-[11px] font-medium text-[var(--ink-medium)] tabular-nums">
+                      ({playlists.length})
+                    </span>
                   </div>
-                  <p className="text-[11px] text-[var(--ink-medium)] tabular-nums mt-0.5">
-                    {queueIndex >= 0 ? queueIndex + 1 : 1} / {queueVideos.length} videos
+                  {activePlaylist && (
+                    <button
+                      type="button"
+                      onClick={() => setPlaylistPanelMode('queue')}
+                      className="text-[11px] font-bold text-[#FF0000] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Back to playing
+                    </button>
+                  )}
+                </div>
+
+                {/* Create & Name New Playlist */}
+                {onCreatePlaylist && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = sidebarPlaylistTitle.trim();
+                      if (!clean) return;
+                      const createdId = onCreatePlaylist(
+                        clean,
+                        includeCurrentOnCreate ? video.id : undefined
+                      );
+                      setSidebarPlaylistTitle('');
+                      if (createdId) {
+                        setManagedPlaylistId(createdId);
+                      }
+                    }}
+                    className="p-3 space-y-2 bg-[var(--bg)]/40"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={sidebarPlaylistTitle}
+                        onChange={(e) => setSidebarPlaylistTitle(e.target.value)}
+                        maxLength={150}
+                        placeholder="Create & name a playlist..."
+                        className="flex-1 min-w-0 min-h-[36px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!sidebarPlaylistTitle.trim()}
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-40 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Create</span>
+                      </button>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-[11px] text-[var(--ink-medium)] cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={includeCurrentOnCreate}
+                        onChange={(e) => setIncludeCurrentOnCreate(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded accent-[#FF0000]"
+                      />
+                      <span>Include current video</span>
+                    </label>
+                  </form>
+                )}
+
+                {/* Saved Playlists List */}
+                {playlists.length === 0 ? (
+                  <p className="px-4 py-4 text-xs text-[var(--ink-medium)]">
+                    No playlists yet. Name and create one above to queue videos for the player.
                   </p>
-                </div>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto divide-y divide-[var(--ink-faint)]/60">
+                    {playlists.map((pl) => {
+                      const isExpanded = managedPlaylist?.id === pl.id;
+                      const containsCurrent = pl.videoIds.includes(video.id);
+                      const validIds = pl.videoIds.filter((id) =>
+                        catalogVideos.some((v) => v.id === id)
+                      );
+                      return (
+                        <div key={pl.id} className="px-3 py-2.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            {editingPlaylistId === pl.id ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  commitEditingPlaylistName(pl.id);
+                                }}
+                                className="flex flex-1 items-center gap-1.5 min-w-0"
+                              >
+                                <input
+                                  type="text"
+                                  value={editingPlaylistName}
+                                  onChange={(e) => setEditingPlaylistName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                      setEditingPlaylistId(null);
+                                      setEditingPlaylistName('');
+                                    }
+                                  }}
+                                  maxLength={150}
+                                  autoFocus
+                                  className="w-full min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2 py-1 text-xs font-semibold text-[var(--ink)] focus:outline-none"
+                                />
+                                <button
+                                  type="submit"
+                                  aria-label="Save playlist name"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FF0000] text-white cursor-pointer"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                              </form>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setManagedPlaylistId((prev) => (prev === pl.id ? null : pl.id))
+                                }
+                                className="flex-1 min-w-0 text-left cursor-pointer"
+                              >
+                                <div className="text-xs font-bold text-[var(--ink)] truncate hover:text-[var(--accent-ink)]">
+                                  {pl.title}
+                                </div>
+                                <div className="text-[11px] text-[var(--ink-medium)] tabular-nums">
+                                  {pl.videoIds.length} {pl.videoIds.length === 1 ? 'video' : 'videos'}
+                                  {containsCurrent && ' · Includes current'}
+                                </div>
+                              </button>
+                            )}
 
-                <div className="flex items-center gap-1 shrink-0">
-                  {onToggleQueueLoop && (
-                    <button
-                      type="button"
-                      onClick={onToggleQueueLoop}
-                      title="Loop queue"
-                      aria-label="Loop playlist queue"
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                        activePlaylist.loop
-                          ? 'bg-[#FF0000]/15 text-[#FF0000]'
-                          : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      <Repeat className="h-4 w-4" />
-                    </button>
-                  )}
-                  {onToggleQueueShuffle && (
-                    <button
-                      type="button"
-                      onClick={onToggleQueueShuffle}
-                      title="Shuffle queue"
-                      aria-label="Shuffle playlist queue"
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                        activePlaylist.shuffle
-                          ? 'bg-[#FF0000]/15 text-[#FF0000]'
-                          : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      <Shuffle className="h-4 w-4" />
-                    </button>
-                  )}
-                  {onCloseQueue && (
-                    <button
-                      type="button"
-                      onClick={onCloseQueue}
-                      title="Close queue"
-                      aria-label="Close playlist queue"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {onPlayQueue && validIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onPlayQueue(pl.title, pl.videoIds, pl.id)}
+                                  title="Play playlist"
+                                  aria-label={`Play ${pl.title}`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                >
+                                  <Play className="h-3 w-3 fill-white" />
+                                  <span>Play</span>
+                                </button>
+                              )}
+                              {onToggleVideoInPlaylist && (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleVideoInPlaylist(pl.id, video.id)}
+                                  title={containsCurrent ? 'Remove current video' : 'Add current video'}
+                                  aria-label={containsCurrent ? `Remove current video from ${pl.title}` : `Add current video to ${pl.title}`}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-colors cursor-pointer ${
+                                    containsCurrent
+                                      ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                                      : 'border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                                  }`}
+                                >
+                                  {containsCurrent ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                                </button>
+                              )}
+                              {onRenamePlaylist && (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditingPlaylistName(pl.id, pl.title)}
+                                  title="Rename playlist"
+                                  aria-label={`Rename ${pl.title}`}
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              {onDeletePlaylist && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (managedPlaylistId === pl.id) setManagedPlaylistId(null);
+                                    onDeletePlaylist(pl.id);
+                                  }}
+                                  title="Delete playlist"
+                                  aria-label={`Delete ${pl.title}`}
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
-              <div className="max-h-72 overflow-y-auto divide-y divide-[var(--ink-faint)]/60">
-                {queueVideos.map((qVid, idx) => {
-                  const isCurrent = qVid.id === video.id;
-                  const qCh = channels[qVid.channelId];
-                  return (
-                    <button
-                      key={`queue-${qVid.id}-${idx}`}
-                      type="button"
-                      onClick={() => onPlayVideo(qVid)}
-                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer ${
-                        isCurrent
-                          ? 'bg-[#FF0000]/10'
-                          : 'hover:bg-[var(--card-hover)]'
-                      }`}
-                    >
-                      <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-[var(--ink-medium)] tabular-nums">
-                        {isCurrent ? (
-                          <Play className="h-3.5 w-3.5 text-[#FF0000] fill-[#FF0000] mx-auto" />
-                        ) : (
-                          idx + 1
-                        )}
-                      </span>
-                      <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg bg-black">
-                        <img
-                          src={qVid.poster}
-                          alt={qVid.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className={`line-clamp-2 text-xs font-semibold leading-snug ${
-                          isCurrent ? 'text-[var(--accent-ink)]' : 'text-[var(--ink)]'
-                        }`}>
-                          {qVid.title}
-                        </p>
-                        <p className="text-[10px] text-[var(--ink-medium)] truncate mt-0.5">
-                          {qCh?.name || qVid.author || 'Creator'} · {formatTime(qVid.duration)}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
+                          {/* Expanded Inline Editor for Reordering / Removing / Adding to Selected Playlist */}
+                          {isExpanded && (
+                            <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)]/60 p-2 space-y-2">
+                              {managedPlaylistVideos.length === 0 ? (
+                                <div className="py-2 text-center text-[11px] text-[var(--ink-medium)]">
+                                  No videos in this playlist yet. Click + above to add current video.
+                                </div>
+                              ) : (
+                                <div className="space-y-1 max-h-44 overflow-y-auto">
+                                  {managedPlaylistVideos.map((mVid, mIdx) => (
+                                    <div
+                                      key={`manage-${pl.id}-${mVid.id}-${mIdx}`}
+                                      className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-[var(--surface)]"
+                                    >
+                                      <span className="w-4 text-center text-[10px] font-mono text-[var(--ink-medium)] tabular-nums">
+                                        {mIdx + 1}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onPlayQueue
+                                            ? onPlayQueue(pl.title, pl.videoIds, pl.id, mVid.id)
+                                            : onPlayVideo(mVid)
+                                        }
+                                        className="flex-1 min-w-0 text-left text-[11px] font-semibold text-[var(--ink)] truncate hover:text-[var(--accent-ink)] cursor-pointer"
+                                      >
+                                        {mVid.title}
+                                      </button>
+                                      {onReorderPlaylistVideos && managedPlaylistVideos.length > 1 && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            disabled={mIdx === 0}
+                                            onClick={() => onReorderPlaylistVideos(pl.id, mIdx, mIdx - 1)}
+                                            aria-label={`Move ${mVid.title} up`}
+                                            className="p-0.5 text-[var(--ink-medium)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                          >
+                                            <ChevronUp className="h-3.5 w-3.5" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={mIdx === managedPlaylistVideos.length - 1}
+                                            onClick={() => onReorderPlaylistVideos(pl.id, mIdx, mIdx + 1)}
+                                            aria-label={`Move ${mVid.title} down`}
+                                            className="p-0.5 text-[var(--ink-medium)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
+                                          >
+                                            <ChevronDown className="h-3.5 w-3.5" />
+                                          </button>
+                                        </>
+                                      )}
+                                      {onRemoveVideoFromPlaylist && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onRemoveVideoFromPlaylist(pl.id, mVid.id)}
+                                          aria-label={`Remove ${mVid.title} from ${pl.title}`}
+                                          className="p-0.5 text-[var(--ink-medium)] hover:text-rose-500 cursor-pointer"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           <BookmarksPanel
             bookmarks={bookmarks}
@@ -813,7 +1440,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
               </button>
             </div>
 
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            <div className="space-y-1.5 max-h-56 overflow-y-auto">
               {playlists.length === 0 ? (
                 <p className="text-xs text-[var(--ink-medium)] py-2">
                   No playlists yet. Create one below to organize your favorite streams.
@@ -821,24 +1448,93 @@ export const WatchView: React.FC<WatchViewProps> = ({
               ) : (
                 playlists.map((pl) => {
                   const checked = pl.videoIds.includes(video.id);
+                  const validIds = pl.videoIds.filter((id) =>
+                    catalogVideos.some((v) => v.id === id)
+                  );
                   return (
-                    <button
+                    <div
                       key={pl.id}
-                      type="button"
-                      onClick={() => onToggleVideoInPlaylist?.(pl.id, video.id)}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                      className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--card-hover)] transition-colors"
                     >
-                      <span className="truncate">{pl.title}</span>
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded border ${
-                          checked
-                            ? 'bg-[#FF0000] border-[#FF0000] text-white'
-                            : 'border-[var(--ink-medium)]'
-                        }`}
-                      >
-                        {checked && <Check className="h-3 w-3" />}
-                      </span>
-                    </button>
+                      {editingPlaylistId === `modal-${pl.id}` ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (editingPlaylistName.trim() && onRenamePlaylist) {
+                              onRenamePlaylist(pl.id, editingPlaylistName.trim());
+                            }
+                            setEditingPlaylistId(null);
+                            setEditingPlaylistName('');
+                          }}
+                          className="flex flex-1 items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={editingPlaylistName}
+                            onChange={(e) => setEditingPlaylistName(e.target.value)}
+                            maxLength={150}
+                            autoFocus
+                            className="flex-1 min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2 py-1 text-xs font-medium text-[var(--ink)] focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0000] text-white cursor-pointer"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onToggleVideoInPlaylist?.(pl.id, video.id)}
+                            className="flex flex-1 items-center gap-2.5 min-w-0 py-1 text-left text-xs font-medium cursor-pointer"
+                          >
+                            <span
+                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                checked
+                                  ? 'bg-[#FF0000] border-[#FF0000] text-white'
+                                  : 'border-[var(--ink-medium)]'
+                              }`}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                            <span className="truncate">{pl.title}</span>
+                            <span className="text-[11px] text-[var(--ink-medium)] tabular-nums shrink-0">
+                              ({pl.videoIds.length})
+                            </span>
+                          </button>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onPlayQueue && validIds.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onPlayQueue(pl.title, pl.videoIds, pl.id);
+                                  setIsPlaylistPopoverOpen(false);
+                                }}
+                                title="Play playlist"
+                                aria-label={`Play ${pl.title}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[#FF0000] cursor-pointer"
+                              >
+                                <Play className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {onRenamePlaylist && (
+                              <button
+                                type="button"
+                                onClick={() => startEditingPlaylistName(`modal-${pl.id}`, pl.title)}
+                                title="Rename playlist"
+                                aria-label={`Rename ${pl.title}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[var(--ink)] cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   );
                 })
               )}
@@ -858,6 +1554,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   type="text"
                   value={newPlaylistTitle}
                   onChange={(e) => setNewPlaylistTitle(e.target.value)}
+                  maxLength={150}
                   placeholder="New playlist name..."
                   className="flex-1 min-h-[38px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
                 />

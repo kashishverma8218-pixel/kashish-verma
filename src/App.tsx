@@ -34,6 +34,7 @@ import {
   subscribeNotifications,
   subscribeUserPlaylists,
   createPlaylist,
+  renamePlaylistDoc,
   updatePlaylistVideosDoc,
   deletePlaylistDoc,
   toggleLike,
@@ -597,6 +598,25 @@ function MainApp() {
     localStorage.setItem('vio_streaming_playlists', JSON.stringify(playlists));
   }, [playlists]);
 
+  // Keep active playlist queue synchronized when the underlying saved playlist is edited or synced from Firestore
+  useEffect(() => {
+    setActivePlaylistState((prev) => {
+      if (!prev?.id) return prev;
+      const matched = playlists.find((pl) => pl.id === prev.id);
+      if (!matched) return null;
+      const sameTitle = matched.title === prev.title;
+      const sameIds =
+        matched.videoIds.length === prev.videoIds.length &&
+        matched.videoIds.every((id, idx) => id === prev.videoIds[idx]);
+      if (sameTitle && sameIds) return prev;
+      return {
+        ...prev,
+        title: matched.title,
+        videoIds: matched.videoIds,
+      };
+    });
+  }, [playlists]);
+
   useEffect(() => {
     localStorage.setItem('vio_streaming_search_history', JSON.stringify(searchHistory));
   }, [searchHistory]);
@@ -719,23 +739,36 @@ function MainApp() {
     [saveHistoryPref, currentUser]
   );
 
-  const handlePlayQueue = (title: string, videoIds: string[]) => {
+  const handlePlayQueue = (
+    title: string,
+    videoIds: string[],
+    playlistId?: string,
+    startVideoId?: string
+  ) => {
     const validVideos = videoIds
       .map((id) => videos.find((v) => v.id === id))
       .filter(Boolean) as VideoItem[];
     if (validVideos.length === 0) return;
+    const validIds = validVideos.map((v) => v.id);
     setActivePlaylistState({
+      id: playlistId,
       title,
-      videoIds: validVideos.map((v) => v.id),
+      videoIds: validIds,
       shuffle: false,
       loop: false,
     });
-    handlePlayVideo(validVideos[0]);
+    const startVideo =
+      (startVideoId ? validVideos.find((v) => v.id === startVideoId) : undefined) || validVideos[0];
+    handlePlayVideo(startVideo);
   };
 
-  const handleCreatePlaylist = (title: string, initialVideoId?: string) => {
-    const cleanTitle = title.trim();
-    if (!cleanTitle) return;
+  const handleCreatePlaylist = (
+    title: string,
+    initialVideoId?: string,
+    options?: { autoPlay?: boolean }
+  ): string | undefined => {
+    const cleanTitle = title.trim().slice(0, 150);
+    if (!cleanTitle) return undefined;
     const playlistId = `playlist-${Date.now()}`;
     const initialIds = initialVideoId ? [initialVideoId] : [];
     const newPlaylist: PlaylistItem = {
@@ -753,6 +786,34 @@ function MainApp() {
     if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
       createPlaylist(currentUser.uid, cleanTitle, '', true, playlistId, initialIds).catch(() => {});
     }
+
+    if (options?.autoPlay && initialIds.length > 0) {
+      handlePlayQueue(cleanTitle, initialIds, playlistId, initialIds[0]);
+    }
+    return playlistId;
+  };
+
+  const handleRenamePlaylist = (playlistId: string, newTitle: string) => {
+    const cleanTitle = newTitle.trim().slice(0, 150);
+    if (!cleanTitle) return;
+
+    if (playlistId === '__queue__') {
+      setActivePlaylistState((prev) => (prev ? { ...prev, title: cleanTitle } : prev));
+      return;
+    }
+
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, title: cleanTitle, updatedAt: Date.now() } : pl
+      )
+    );
+    setActivePlaylistState((prev) =>
+      prev && prev.id === playlistId ? { ...prev, title: cleanTitle } : prev
+    );
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      renamePlaylistDoc(playlistId, cleanTitle).catch(() => {});
+    }
   };
 
   const handleDeletePlaylist = (playlistId: string) => {
@@ -765,26 +826,132 @@ function MainApp() {
     }
   };
 
-  const handleToggleVideoInPlaylist = (playlistId: string, videoId: string) => {
-    let nextIdsForCloud: string[] | null = null;
+  const handleAddVideoToPlaylist = (playlistId: string, videoId: string) => {
+    if (!videoId) return;
+
+    if (playlistId === '__queue__') {
+      setActivePlaylistState((prev) => {
+        if (!prev || prev.videoIds.includes(videoId)) return prev;
+        return { ...prev, videoIds: [...prev.videoIds, videoId] };
+      });
+      return;
+    }
+
+    const target = playlists.find((pl) => pl.id === playlistId);
+    if (!target || target.videoIds.includes(videoId)) return;
+    const nextIds = [...target.videoIds, videoId];
+
     setPlaylists((prev) =>
-      prev.map((pl) => {
-        if (pl.id !== playlistId) return pl;
-        const exists = pl.videoIds.includes(videoId);
-        const nextIds = exists
-          ? pl.videoIds.filter((id) => id !== videoId)
-          : [...pl.videoIds, videoId];
-        nextIdsForCloud = nextIds;
-        return {
-          ...pl,
-          videoIds: nextIds,
-          updatedAt: Date.now(),
-        };
-      })
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, videoIds: nextIds, updatedAt: Date.now() } : pl
+      )
+    );
+    setActivePlaylistState((prev) =>
+      prev && prev.id === playlistId ? { ...prev, videoIds: nextIds } : prev
     );
 
-    if (nextIdsForCloud && currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
-      updatePlaylistVideosDoc(playlistId, nextIdsForCloud).catch(() => {});
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updatePlaylistVideosDoc(playlistId, nextIds).catch(() => {});
+    }
+  };
+
+  const handleRemoveVideoFromPlaylist = (playlistId: string, videoId: string) => {
+    if (playlistId === '__queue__') {
+      setActivePlaylistState((prev) => {
+        if (!prev) return prev;
+        const nextIds = prev.videoIds.filter((id) => id !== videoId);
+        return nextIds.length === 0 ? null : { ...prev, videoIds: nextIds };
+      });
+      return;
+    }
+
+    const target = playlists.find((pl) => pl.id === playlistId);
+    if (!target || !target.videoIds.includes(videoId)) return;
+    const nextIds = target.videoIds.filter((id) => id !== videoId);
+
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, videoIds: nextIds, updatedAt: Date.now() } : pl
+      )
+    );
+    setActivePlaylistState((prev) =>
+      prev && prev.id === playlistId ? { ...prev, videoIds: nextIds } : prev
+    );
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updatePlaylistVideosDoc(playlistId, nextIds).catch(() => {});
+    }
+  };
+
+  const handleReorderPlaylistVideos = (
+    playlistId: string,
+    fromIndex: number,
+    toIndex: number
+  ) => {
+    if (fromIndex === toIndex) return;
+
+    const reorderArray = (ids: string[]) => {
+      if (
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= ids.length ||
+        toIndex >= ids.length
+      ) {
+        return null;
+      }
+      const copy = [...ids];
+      const [moved] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, moved);
+      return copy;
+    };
+
+    if (playlistId === '__queue__') {
+      setActivePlaylistState((prev) => {
+        if (!prev) return prev;
+        const nextIds = reorderArray(prev.videoIds);
+        return nextIds ? { ...prev, videoIds: nextIds } : prev;
+      });
+      return;
+    }
+
+    const target = playlists.find((pl) => pl.id === playlistId);
+    if (!target) return;
+    const nextIds = reorderArray(target.videoIds);
+    if (!nextIds) return;
+
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, videoIds: nextIds, updatedAt: Date.now() } : pl
+      )
+    );
+    setActivePlaylistState((prev) =>
+      prev && prev.id === playlistId ? { ...prev, videoIds: nextIds } : prev
+    );
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updatePlaylistVideosDoc(playlistId, nextIds).catch(() => {});
+    }
+  };
+
+  const handleToggleVideoInPlaylist = (playlistId: string, videoId: string) => {
+    const target = playlists.find((pl) => pl.id === playlistId);
+    if (!target) return;
+    const exists = target.videoIds.includes(videoId);
+    const nextIds = exists
+      ? target.videoIds.filter((id) => id !== videoId)
+      : [...target.videoIds, videoId];
+
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId ? { ...pl, videoIds: nextIds, updatedAt: Date.now() } : pl
+      )
+    );
+    setActivePlaylistState((prev) =>
+      prev && prev.id === playlistId ? { ...prev, videoIds: nextIds } : prev
+    );
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updatePlaylistVideosDoc(playlistId, nextIds).catch(() => {});
     }
   };
 
@@ -1494,11 +1661,20 @@ function MainApp() {
         onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
         onToggleNotificationRead={handleToggleNotificationRead}
         onDeleteNotification={handleDeleteNotification}
-        onSelectVideo={(videoId) => {
-          const video = videos.find((v) => v.id === videoId);
-          if (video) handlePlayVideo(video);
+        onSelectVideo={(videoId, selectedVideo) => {
+          const existing = videos.find((v) => v.id === videoId);
+          const resolved = existing || selectedVideo;
+          if (resolved) {
+            if (!existing) {
+              setVideos((prev) => (prev.some((v) => v.id === resolved.id) ? prev : [resolved, ...prev]));
+            }
+            handlePlayVideo(resolved);
+          }
         }}
-        onSelectChannel={(channelId) => {
+        onSelectChannel={(channelId, selectedChannel) => {
+          if (selectedChannel && !channels[channelId]) {
+            setChannels((prev) => (prev[channelId] ? prev : { ...prev, [channelId]: selectedChannel }));
+          }
           handleSelectChannel(channelId);
           setMobileMenuOpen(false);
         }}
@@ -1510,6 +1686,7 @@ function MainApp() {
         }}
         videos={videos}
         channels={Object.values(channels)}
+        restrictedMode={restrictedModePref}
       />
 
       {/* Main Container with Sidebar + Content */}
@@ -1596,8 +1773,15 @@ function MainApp() {
               savedProgressSeconds={history.find((h) => h.videoId === activeVideo.id)?.progressSeconds ?? 0}
               onWatchProgress={handleWatchProgress}
               playlists={playlists}
+              allVideos={videos}
               onToggleVideoInPlaylist={handleToggleVideoInPlaylist}
               onCreatePlaylist={handleCreatePlaylist}
+              onRenamePlaylist={handleRenamePlaylist}
+              onDeletePlaylist={handleDeletePlaylist}
+              onAddVideoToPlaylist={handleAddVideoToPlaylist}
+              onRemoveVideoFromPlaylist={handleRemoveVideoFromPlaylist}
+              onReorderPlaylistVideos={handleReorderPlaylistVideos}
+              onPlayQueue={handlePlayQueue}
               ambientMode={ambientModePref}
               isTheaterMode={isTheaterMode}
               onToggleTheaterMode={() => setIsTheaterMode((prev) => !prev)}
@@ -1611,6 +1795,7 @@ function MainApp() {
               activePlaylist={
                 activePlaylistState
                   ? {
+                      id: activePlaylistState.id,
                       title: activePlaylistState.title,
                       videos: activePlaylistState.videoIds
                         .map((id) => videos.find((v) => v.id === id))
@@ -1962,8 +2147,12 @@ function MainApp() {
               onToggleWatchLater={handleToggleWatchLater}
               onRemoveFromHistory={handleRemoveFromHistory}
               onCreatePlaylist={(title) => handleCreatePlaylist(title)}
+              onRenamePlaylist={handleRenamePlaylist}
               onDeletePlaylist={handleDeletePlaylist}
               onToggleVideoInPlaylist={handleToggleVideoInPlaylist}
+              onAddVideoToPlaylist={handleAddVideoToPlaylist}
+              onRemoveVideoFromPlaylist={handleRemoveVideoFromPlaylist}
+              onReorderPlaylistVideos={handleReorderPlaylistVideos}
               onOpenReel={(reelId) => {
                 setInitialReelId(reelId);
                 setCurrentPage('reels');

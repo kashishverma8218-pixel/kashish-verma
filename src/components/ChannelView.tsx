@@ -30,7 +30,7 @@ interface ChannelViewProps {
   watchLaterIds: string[];
   onAddToPlaylist?: (playlistId: string, videoId: string) => void;
   onOpenReel?: (reelId: string) => void;
-  onPlayQueue?: (title: string, videoIds: string[]) => void;
+  onPlayQueue?: (title: string, videoIds: string[], playlistId?: string) => void;
 }
 
 export const ChannelView: React.FC<ChannelViewProps> = ({
@@ -486,7 +486,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
                       {onPlayQueue && (
                         <button
                           type="button"
-                          onClick={() => onPlayQueue(pl.title, pl.videoIds)}
+                          onClick={() => onPlayQueue(pl.title, pl.videoIds, pl.id)}
                           className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5 fill-white" />
