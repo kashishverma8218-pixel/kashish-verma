@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Lock, Mail, User, Sparkles, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isDemoLoginAvailable } from '../context/AuthContext';
 import { VioLogo } from './VioLogo';
 
 interface AuthModalProps {
@@ -55,7 +55,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       if (mode === 'signin') {
         await signInWithEmail(email.trim(), password);
-        setSuccessFeedback('Authenticated securely! Synchronizing user credentials & JWT session...');
+        setSuccessFeedback('Signed in securely with Firebase Authentication.');
       } else {
         if (!displayName.trim()) {
           setError('Please provide a display name.');
@@ -66,22 +66,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           ? handle.trim()
           : `@${handle.trim() || displayName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
         await signUpWithEmail(email.trim(), password, displayName.trim(), cleanHandle);
-        setSuccessFeedback('Creator account created! Initializing secure user profile & JWT token...');
+        setSuccessFeedback('Creator account created and verified with Firebase Authentication.');
       }
 
       setTimeout(() => {
         onClose();
       }, 700);
     } catch (err: any) {
-      console.error(err);
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+      if (err?.code === 'auth/user-not-found' || err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
         setError('Invalid email or password.');
-      } else if (err.code === 'auth/email-already-in-use') {
+      } else if (err?.code === 'auth/email-already-in-use') {
         setError('An account with this email already exists.');
-      } else if (err.code === 'auth/weak-password') {
+      } else if (err?.code === 'auth/weak-password') {
         setError('Password should be at least 6 characters.');
       } else {
-        setError(err.message || 'Authentication failed. Please try again.');
+        setError(err?.message || 'Authentication failed. Please try again.');
       }
     } finally {
       setLoading(false);
@@ -108,7 +107,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       await signInDemoUser();
       onClose();
     } catch (err: any) {
-      setError('Could not sign into demo account.');
+      setError(err?.message || 'Could not sign into demo account.');
     } finally {
       setLoading(false);
     }
@@ -148,17 +147,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {/* Instant Demo & Google Account Buttons */}
+        {/* Google & Optional Dev Demo Account Buttons */}
         <div className="mt-4 space-y-2.5">
-          <button
-            type="button"
-            onClick={handleDemo}
-            disabled={loading}
-            className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-amber-500 py-2.5 px-4 text-xs font-bold text-white shadow-md hover:opacity-95 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>1-Click Instant Demo Creator Login</span>
-          </button>
+          {isDemoLoginAvailable && (
+            <button
+              type="button"
+              onClick={handleDemo}
+              disabled={loading}
+              className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-amber-500 py-2.5 px-4 text-xs font-bold text-white shadow-md hover:opacity-95 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>1-Click Dev Creator Login</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -195,14 +196,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        {/* Security / JWT Handshake Badge */}
+        {/* Security / Firebase Auth Badge */}
         <div className="mb-3.5 flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)] text-[10px] text-[var(--ink-medium)]">
           <span className="flex items-center gap-1.5 font-medium">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-            Secure JWT Session & Role Validation
+            Verified Firebase Authentication Session
           </span>
           <span className="font-mono text-[9px] uppercase tracking-wider">
-            TLS 1.3 / Bearer
+            TLS 1.3 / ID Token
           </span>
         </div>
 

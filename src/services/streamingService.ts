@@ -5,6 +5,7 @@
  */
 
 import { auth, getOptionalAppCheckToken } from '../firebase';
+import { getApiConfigStatus, resolveApiUrl } from '../config/apiConfig';
 import { NotificationItem, VideoStreamQuality } from '../types/video';
 
 export const DEFAULT_PLAYABLE_VIDEO_URL =
@@ -84,6 +85,14 @@ export function sanitizePlayableVideoUrl(
       return LEGACY_SAMPLE_FILENAME_MAP[fileName];
     }
     return (itemId && CDN_STREAM_MIRRORS[itemId]?.[0]) || defaultFallback;
+  }
+
+  if (trimmed.startsWith('/api/')) {
+    try {
+      return resolveApiUrl(trimmed);
+    } catch {
+      return trimmed;
+    }
   }
 
   return trimmed;
@@ -317,8 +326,20 @@ export async function checkUploadPermissions(): Promise<UploadPermissionCheck> {
     };
   }
 
+  const apiConfig = getApiConfigStatus();
+  if (!apiConfig.isConfigured) {
+    return {
+      authorized: true,
+      uid: user.uid,
+      email: user.email,
+      storageReady: false,
+      transcoderReady: false,
+      message: apiConfig.error || 'Backend API URL is not configured.',
+    };
+  }
+
   try {
-    const res = await fetch('/api/health');
+    const res = await fetch(resolveApiUrl('/api/health'));
     if (!res.ok) {
       return {
         authorized: true,
@@ -379,7 +400,7 @@ export async function requestResumableUploadSession(params: {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${idToken}`,
   });
-  const res = await fetch('/api/uploads/session', {
+  const res = await fetch(resolveApiUrl('/api/uploads/session'), {
     method: 'POST',
     headers,
     body: JSON.stringify(params),
@@ -406,7 +427,7 @@ export async function verifyUploadedStorageObject(objectPath: string): Promise<{
   const headers = await buildProtectedHeaders({
     Authorization: `Bearer ${idToken}`,
   });
-  const res = await fetch(`/api/uploads/verify?objectPath=${encodeURIComponent(objectPath)}`, {
+  const res = await fetch(resolveApiUrl(`/api/uploads/verify?objectPath=${encodeURIComponent(objectPath)}`), {
     headers,
   });
   const data = await res.json().catch(() => ({}));
@@ -553,7 +574,7 @@ export class ResumableUploadController {
       'Content-Type': this.contentType,
       'Content-Range': probeRange,
     });
-    const proxyRes = await fetch('/api/uploads/chunk', {
+    const proxyRes = await fetch(resolveApiUrl('/api/uploads/chunk'), {
       method: 'PUT',
       headers: proxyHeaders,
     });
@@ -704,7 +725,7 @@ export class ResumableUploadController {
               'Content-Type': this.contentType,
               'Content-Range': contentRange,
             });
-            const proxyRes = await fetch('/api/uploads/chunk', {
+            const proxyRes = await fetch(resolveApiUrl('/api/uploads/chunk'), {
               method: 'PUT',
               headers: proxyHeaders,
               body: chunk,
@@ -828,7 +849,7 @@ export async function startVideoProcessing(params: {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${idToken}`,
   });
-  const res = await fetch(`/api/videos/${encodeURIComponent(params.videoId)}/process`, {
+  const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(params.videoId)}/process`), {
     method: 'POST',
     headers,
     body: JSON.stringify({
@@ -869,7 +890,7 @@ export async function getVideoProcessingStatus(videoId: string): Promise<{
     }
   }
   const headers = await buildProtectedHeaders(baseHeaders);
-  const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}/status`, { headers });
+  const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(videoId)}/status`), { headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new StreamingServiceError(
@@ -897,7 +918,7 @@ export async function fetchPlaybackSession(videoId: string): Promise<{
     }
   }
   const headers = await buildProtectedHeaders(baseHeaders);
-  const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}/playback`, { headers });
+  const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(videoId)}/playback`), { headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new StreamingServiceError(
@@ -906,7 +927,11 @@ export async function fetchPlaybackSession(videoId: string): Promise<{
       res.status
     );
   }
-  return data;
+  return {
+    ...data,
+    hlsUrl: data.hlsUrl ? resolveApiUrl(data.hlsUrl) : null,
+    fallbackUrl: data.fallbackUrl ? resolveApiUrl(data.fallbackUrl) : null,
+  };
 }
 
 /**
@@ -937,7 +962,7 @@ export async function recordVideoViewOnServer(videoId: string): Promise<{
 
   try {
     const headers = await buildProtectedHeaders(baseHeaders);
-    const res = await fetch(`/api/videos/${encodeURIComponent(videoId)}/view`, {
+    const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(videoId)}/view`), {
       method: 'POST',
       headers,
     });
@@ -986,7 +1011,7 @@ export async function createNotificationOnServer(notification: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${idToken}`,
     });
-    const res = await fetch('/api/notifications', {
+    const res = await fetch(resolveApiUrl('/api/notifications'), {
       method: 'POST',
       headers,
       body: JSON.stringify(notification),
@@ -1032,7 +1057,7 @@ export async function checkStreamingServerHealth(): Promise<{
 }> {
   const start = performance.now();
   try {
-    const res = await fetch('/api/health');
+    const res = await fetch(resolveApiUrl('/api/health'));
     const latencyMs = Math.round(performance.now() - start);
     if (res.ok) {
       const data = await res.json();

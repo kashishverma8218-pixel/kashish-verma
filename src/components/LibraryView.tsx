@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   History,
   ThumbsUp,
@@ -15,11 +15,13 @@ import {
   ChevronUp,
   ChevronDown,
   GripVertical,
-  Search
+  Search,
+  Download
 } from 'lucide-react';
 import { VideoItem, Channel, HistoryItem, PlaylistItem, ReelItem } from '../types/video';
 import { VideoCard } from './VideoCard';
 import { formatTime } from '../utils/formatTime';
+import { exportPlaylistToCsv } from '../utils/exportPlaylistCsv';
 
 export type LibraryTab = 'history' | 'liked' | 'watchLater' | 'playlists' | 'savedReels';
 
@@ -88,6 +90,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [addSearchQuery, setAddSearchQuery] = useState('');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [armedDragIndex, setArmedDragIndex] = useState<number | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -97,6 +102,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setIsRenamingSelected(false);
     setShowAddVideos(false);
     setAddSearchQuery('');
+    setExportNotice(null);
+    setDragIndex(null);
+    setDragOverIndex(null);
+    setArmedDragIndex(null);
   }, [selectedPlaylistId]);
 
   const historyVideos = history
@@ -112,11 +121,93 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const selectedPlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) || playlists[0] || null;
-  const selectedPlaylistVideos = selectedPlaylist
+  const selectedPlaylistEntries = selectedPlaylist
     ? (selectedPlaylist.videoIds
-        .map((id) => videos.find((v) => v.id === id))
-        .filter(Boolean) as VideoItem[])
+        .map((id, rawIndex) => {
+          const vid = videos.find((v) => v.id === id);
+          return vid ? { video: vid, rawIndex } : null;
+        })
+        .filter(Boolean) as { video: VideoItem; rawIndex: number }[])
     : [];
+  const selectedPlaylistVideos = selectedPlaylistEntries.map((entry) => entry.video);
+
+  const reorderSelectedPlaylistItems = (fromListIdx: number, toListIdx: number) => {
+    if (!selectedPlaylist || !onReorderPlaylistVideos || fromListIdx === toListIdx) return;
+    const fromEntry = selectedPlaylistEntries[fromListIdx];
+    const toEntry = selectedPlaylistEntries[toListIdx];
+    if (!fromEntry || !toEntry) return;
+    onReorderPlaylistVideos(selectedPlaylist.id, fromEntry.rawIndex, toEntry.rawIndex);
+  };
+
+  const handleTouchHandlePointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    idx: number
+  ) => {
+    if (
+      e.pointerType === 'mouse' ||
+      !onReorderPlaylistVideos ||
+      selectedPlaylistEntries.length < 2
+    ) {
+      return;
+    }
+    e.preventDefault();
+    setDragIndex(idx);
+    setDragOverIndex(idx);
+    let latestTarget = idx;
+
+    const findRowAtY = (clientY: number): number => {
+      for (let i = 0; i < selectedPlaylistEntries.length; i++) {
+        const el = rowRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (clientY >= rect.top && clientY <= rect.bottom) {
+          return i;
+        }
+      }
+      const firstRect = rowRefs.current[0]?.getBoundingClientRect();
+      if (firstRect && clientY < firstRect.top) return 0;
+      return selectedPlaylistEntries.length - 1;
+    };
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const target = findRowAtY(moveEvent.clientY);
+      latestTarget = target;
+      setDragOverIndex(target);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      setDragIndex(null);
+      setDragOverIndex(null);
+    };
+
+    const handlePointerUp = () => {
+      if (latestTarget !== idx) {
+        reorderSelectedPlaylistItems(idx, latestTarget);
+      }
+      cleanup();
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+  };
+
+  const handleExportPlaylistCsv = () => {
+    if (!selectedPlaylist || selectedPlaylistVideos.length === 0) return;
+    const exported = exportPlaylistToCsv(selectedPlaylist.title, selectedPlaylistVideos);
+    if (exported) {
+      const msg = `Exported "${selectedPlaylist.title}" (${selectedPlaylistVideos.length} ${
+        selectedPlaylistVideos.length === 1 ? 'video' : 'videos'
+      }) as CSV`;
+      setExportNotice(msg);
+      window.setTimeout(() => {
+        setExportNotice((curr) => (curr === msg ? null : curr));
+      }, 3000);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
@@ -492,7 +583,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {onAddVideoToPlaylist && (
                         <button
                           type="button"
@@ -507,6 +598,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           <span>Add videos</span>
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={selectedPlaylistVideos.length === 0}
+                        onClick={handleExportPlaylistCsv}
+                        title={
+                          selectedPlaylistVideos.length > 0
+                            ? 'Export playlist video titles and durations as CSV'
+                            : 'Add videos to export CSV'
+                        }
+                        aria-label="Export playlist as CSV"
+                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-40 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Export CSV</span>
+                      </button>
                       {selectedPlaylistVideos.length > 0 && onPlayQueue && (
                         <button
                           type="button"
@@ -525,6 +631,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {exportNotice && (
+                    <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      <span>{exportNotice}</span>
+                    </div>
+                  )}
 
                   {/* Add Videos Picker */}
                   {showAddVideos && onAddVideoToPlaylist && (() => {
@@ -597,51 +710,88 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     </div>
                   ) : (
                     <div className="divide-y divide-[var(--ink-faint)]/70 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)]/40">
-                      {selectedPlaylistVideos.map((video, idx) => {
+                      {selectedPlaylistEntries.map(({ video }, idx) => {
                         const ch = channelsMap[video.channelId];
-                        const isDropTarget = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
+                        const canReorder =
+                          Boolean(onReorderPlaylistVideos) && selectedPlaylistEntries.length > 1;
+                        const isDragging = dragIndex === idx;
+                        const isDropBefore =
+                          dragIndex !== null && dragOverIndex === idx && dragIndex > idx;
+                        const isDropAfter =
+                          dragIndex !== null && dragOverIndex === idx && dragIndex < idx;
                         return (
                           <div
                             key={`${selectedPlaylist.id}-${video.id}-${idx}`}
-                            draggable={Boolean(onReorderPlaylistVideos)}
-                            onDragStart={() => setDragIndex(idx)}
-                            onDragOver={(e) => {
-                              if (!onReorderPlaylistVideos) return;
-                              e.preventDefault();
+                            ref={(el) => {
+                              rowRefs.current[idx] = el;
+                            }}
+                            draggable={canReorder && armedDragIndex === idx}
+                            onDragStart={(e) => {
+                              if (!canReorder || armedDragIndex !== idx) {
+                                e.preventDefault();
+                                return;
+                              }
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', String(idx));
+                              setDragIndex(idx);
                               setDragOverIndex(idx);
                             }}
-                            onDragLeave={() => {
-                              if (dragOverIndex === idx) setDragOverIndex(null);
+                            onDragOver={(e) => {
+                              if (!canReorder || dragIndex === null) return;
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = 'move';
+                              if (dragOverIndex !== idx) {
+                                setDragOverIndex(idx);
+                              }
                             }}
                             onDrop={(e) => {
                               e.preventDefault();
-                              if (
-                                onReorderPlaylistVideos &&
-                                dragIndex !== null &&
-                                dragIndex !== idx
-                              ) {
-                                onReorderPlaylistVideos(selectedPlaylist.id, dragIndex, idx);
+                              if (canReorder && dragIndex !== null && dragIndex !== idx) {
+                                reorderSelectedPlaylistItems(dragIndex, idx);
                               }
                               setDragIndex(null);
                               setDragOverIndex(null);
+                              setArmedDragIndex(null);
                             }}
                             onDragEnd={() => {
                               setDragIndex(null);
                               setDragOverIndex(null);
+                              setArmedDragIndex(null);
                             }}
-                            className={`flex items-center gap-2.5 sm:gap-3 p-2.5 sm:p-3 transition-colors ${
-                              isDropTarget
+                            className={`flex items-center gap-2.5 sm:gap-3 p-2.5 sm:p-3 transition-all ${
+                              isDragging
+                                ? 'opacity-50 bg-[var(--surface)] scale-[0.99]'
+                                : isDropBefore
                                 ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/5'
+                                : isDropAfter
+                                ? 'border-b-2 border-b-[#FF0000] bg-[#FF0000]/5'
                                 : 'hover:bg-[var(--card-hover)]'
                             }`}
                           >
-                            {onReorderPlaylistVideos && (
-                              <span
-                                title="Drag to reorder"
-                                className="cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/60 hover:text-[var(--ink)] shrink-0"
+                            {canReorder && (
+                              <button
+                                type="button"
+                                onMouseDown={() => setArmedDragIndex(idx)}
+                                onMouseUp={() => setArmedDragIndex(null)}
+                                onPointerDown={(e) => handleTouchHandlePointerDown(e, idx)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'ArrowUp' && idx > 0) {
+                                    e.preventDefault();
+                                    reorderSelectedPlaylistItems(idx, idx - 1);
+                                  } else if (
+                                    e.key === 'ArrowDown' &&
+                                    idx < selectedPlaylistEntries.length - 1
+                                  ) {
+                                    e.preventDefault();
+                                    reorderSelectedPlaylistItems(idx, idx + 1);
+                                  }
+                                }}
+                                title="Drag to reorder (or press Up/Down arrows)"
+                                aria-label={`Reorder ${video.title}`}
+                                className="touch-none flex h-8 w-7 items-center justify-center rounded-lg cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/70 hover:bg-[var(--surface)] hover:text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#FF0000]/40 shrink-0"
                               >
                                 <GripVertical className="h-4 w-4" />
-                              </span>
+                              </button>
                             )}
 
                             <span className="w-6 shrink-0 text-center text-xs font-mono font-bold text-[var(--ink-medium)] tabular-nums">
@@ -666,6 +816,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 <img
                                   src={video.poster}
                                   alt={video.title}
+                                  draggable={false}
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover"
                                 />
@@ -684,12 +835,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             </button>
 
                             <div className="flex items-center gap-1 shrink-0">
-                              {onReorderPlaylistVideos && selectedPlaylistVideos.length > 1 && (
+                              {canReorder && (
                                 <>
                                   <button
                                     type="button"
                                     disabled={idx === 0}
-                                    onClick={() => onReorderPlaylistVideos(selectedPlaylist.id, idx, idx - 1)}
+                                    onClick={() => reorderSelectedPlaylistItems(idx, idx - 1)}
                                     title="Move up"
                                     aria-label={`Move ${video.title} up`}
                                     className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"
@@ -698,8 +849,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={idx === selectedPlaylistVideos.length - 1}
-                                    onClick={() => onReorderPlaylistVideos(selectedPlaylist.id, idx, idx + 1)}
+                                    disabled={idx === selectedPlaylistEntries.length - 1}
+                                    onClick={() => reorderSelectedPlaylistItems(idx, idx + 1)}
                                     title="Move down"
                                     aria-label={`Move ${video.title} down`}
                                     className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:opacity-25 cursor-pointer"

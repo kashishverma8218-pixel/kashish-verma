@@ -45,7 +45,7 @@ import {
   PictureInPicture2,
   ListVideo
 } from 'lucide-react';
-import { VideoItem, Bookmark, VideoFilters, AspectRatioMode, VideoStreamQuality, VideoChapter } from '../types/video';
+import { VideoItem, Bookmark, VideoFilters, AspectRatioMode, VideoStreamQuality, VideoChapter, Channel, PlaylistItem } from '../types/video';
 import { formatTime } from '../utils/formatTime';
 import { useVideoKeyboardShortcuts } from '../utils/useVideoKeyboardShortcuts';
 import {
@@ -66,6 +66,7 @@ import {
 } from '../services/streamingService';
 import { CloudInfrastructureModal } from './CloudInfrastructureModal';
 import { ChapterOverlay } from './ChapterOverlay';
+import { PlaylistOverlay, ActivePlayerPlaylist } from './PlaylistOverlay';
 import {
   parseChaptersFromDescription,
   getCurrentChapter,
@@ -99,6 +100,34 @@ interface VideoPlayerProps {
   playlistTitle?: string;
   playlistPositionText?: string;
   onOpenPlaylistDrawer?: () => void;
+  playlists?: PlaylistItem[];
+  activePlaylist?: ActivePlayerPlaylist | null;
+  catalogVideos?: VideoItem[];
+  channels?: Record<string, Channel>;
+  onPlayVideo?: (video: VideoItem) => void;
+  onPlayQueue?: (
+    title: string,
+    videoIds: string[],
+    playlistId?: string,
+    startVideoId?: string
+  ) => void;
+  onCreatePlaylist?: (
+    title: string,
+    initialVideoId?: string,
+    options?: { autoPlay?: boolean }
+  ) => string | undefined;
+  onSaveQueueAsPlaylist?: (title: string, videoIds?: string[]) => string | undefined;
+  onRenamePlaylist?: (playlistId: string, newTitle: string) => void;
+  onDeletePlaylist?: (playlistId: string) => void;
+  onAddVideoToPlaylist?: (playlistId: string, videoId: string) => void;
+  onRemoveVideoFromPlaylist?: (playlistId: string, videoId: string) => void;
+  onReorderPlaylistVideos?: (playlistId: string, fromIndex: number, toIndex: number) => void;
+  onEnsureQueueAndAddVideo?: (videoId: string, initialVideoId?: string) => void;
+  onToggleQueueLoop?: () => void;
+  onToggleQueueShuffle?: () => void;
+  onCloseQueue?: () => void;
+  onSyncPlaylists?: () => Promise<void> | void;
+  forceLoop?: boolean;
 }
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
@@ -125,6 +154,25 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   playlistTitle,
   playlistPositionText,
   onOpenPlaylistDrawer,
+  playlists = [],
+  activePlaylist = null,
+  catalogVideos = [],
+  channels = {},
+  onPlayVideo,
+  onPlayQueue,
+  onCreatePlaylist,
+  onSaveQueueAsPlaylist,
+  onRenamePlaylist,
+  onDeletePlaylist,
+  onAddVideoToPlaylist,
+  onRemoveVideoFromPlaylist,
+  onReorderPlaylistVideos,
+  onEnsureQueueAndAddVideo,
+  onToggleQueueLoop,
+  onToggleQueueShuffle,
+  onCloseQueue,
+  onSyncPlaylists,
+  forceLoop = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -253,8 +301,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isParsingUrl, setIsParsingUrl] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Video Chapters State & Navigation
+  // Video Chapters & Playlist Overlay State
   const [chaptersOverlayOpen, setChaptersOverlayOpen] = useState<boolean>(false);
+  const [playlistOverlayOpen, setPlaylistOverlayOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!playlistOverlayOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPlaylistOverlayOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [playlistOverlayOpen]);
 
   const chapters: VideoChapter[] = useMemo(() => {
     if (video.chapters && video.chapters.length > 0) {
@@ -688,11 +748,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsMuted(Boolean(video.isMutedAudio));
   }, [video.id, resolvedVideoUrl, video.isMutedAudio]);
 
+  const effectiveLoop = isLooping || Boolean(forceLoop);
+
   useEffect(() => {
     if (videoRef.current) {
-      videoRef.current.loop = isLooping;
+      videoRef.current.loop = effectiveLoop;
     }
-  }, [isLooping, video.id]);
+  }, [effectiveLoop, video.id]);
 
   const handleCopyVideoLink = async () => {
     const url = `${window.location.origin}${window.location.pathname}?v=${video.id}`;
@@ -1444,7 +1506,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           poster={video.poster}
           playsInline
           muted={isMuted || Boolean(video.isMutedAudio)}
-          loop={isLooping}
+          loop={effectiveLoop}
           crossOrigin={enableCors ? 'anonymous' : undefined}
           style={filterStyle}
           className={`transition-all duration-150 ${getVideoElementClasses()}`}
@@ -1455,7 +1517,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               const t = videoRef.current.currentTime;
               if (video.trimEnd && video.trimEnd > 0 && t >= video.trimEnd) {
                 const resetTarget = video.trimStart && video.trimStart > 0 ? video.trimStart : 0;
-                if (isLooping) {
+                if (effectiveLoop) {
                   videoRef.current.currentTime = resetTarget;
                   setCurrentTime(resetTarget);
                 } else {
@@ -1508,7 +1570,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           }}
           onPause={() => setIsPlaying(false)}
           onEnded={() => {
-            if (isLooping && videoRef.current) {
+            if (effectiveLoop && videoRef.current) {
               videoRef.current.currentTime = video.trimStart || 0;
               videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
               return;
@@ -1732,19 +1794,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {playlistTitle && onOpenPlaylistDrawer && (
+          {playlistTitle && (onPlayVideo || onOpenPlaylistDrawer) && (
             <button
               type="button"
               onClick={() => {
-                if (document.fullscreenElement) {
-                  document.exitFullscreen().catch(() => {});
+                if (onPlayVideo) {
+                  setChaptersOverlayOpen(false);
+                  setSettingsMenuOpen(false);
+                  setPlaylistOverlayOpen((prev) => !prev);
+                } else if (onOpenPlaylistDrawer) {
+                  if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                  }
+                  onOpenPlaylistDrawer();
                 }
-                onOpenPlaylistDrawer();
               }}
               title={`Playlist: ${playlistTitle}`}
-              className="flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium bg-white/15 text-white hover:bg-white/25 backdrop-blur-md transition-colors max-w-[180px] sm:max-w-[230px] cursor-pointer"
+              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium backdrop-blur-md transition-colors max-w-[180px] sm:max-w-[230px] cursor-pointer ${
+                playlistOverlayOpen
+                  ? 'bg-[#FF0000] text-white'
+                  : 'bg-white/15 text-white hover:bg-white/25'
+              }`}
             >
-              <ListVideo className="h-3.5 w-3.5 text-[#FF0000] shrink-0" />
+              <ListVideo className={`h-3.5 w-3.5 shrink-0 ${playlistOverlayOpen ? 'text-white' : 'text-[#FF0000]'}`} />
               <span className="truncate">{playlistTitle}</span>
               {playlistPositionText && (
                 <span className="text-[10px] text-white/75 tabular-nums shrink-0">
@@ -2048,19 +2120,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
           {/* Right Controls: Clean YouTube Layout (Playlist, CC, Unified Settings Gear, Bookmark, PiP, Fullscreen) */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-            {onOpenPlaylistDrawer && (
+            {(onPlayVideo || onOpenPlaylistDrawer) && (
               <button
                 type="button"
                 onClick={() => {
-                  if (document.fullscreenElement) {
-                    document.exitFullscreen().catch(() => {});
+                  if (onPlayVideo) {
+                    setChaptersOverlayOpen(false);
+                    setSettingsMenuOpen(false);
+                    setPlaylistOverlayOpen((prev) => !prev);
+                  } else if (onOpenPlaylistDrawer) {
+                    if (document.fullscreenElement) {
+                      document.exitFullscreen().catch(() => {});
+                    }
+                    onOpenPlaylistDrawer();
                   }
-                  onOpenPlaylistDrawer();
                 }}
                 title={playlistTitle ? `Playlist: ${playlistTitle}` : 'Playlists & Queue'}
                 aria-label="Open playlist controls"
                 className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer ${
-                  playlistTitle
+                  playlistOverlayOpen
+                    ? 'bg-[#FF0000] text-white'
+                    : playlistTitle
                     ? 'text-[#FF0000] bg-white/15 hover:bg-white/25'
                     : 'text-slate-200 hover:text-white hover:bg-white/10'
                 }`}
@@ -2786,6 +2866,37 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         onPrevChapter={handlePrevChapter}
         onNextChapter={handleNextChapter}
       />
+
+      {/* In-Player Playlist Overlay (Add, Reorder, Sequential Queue, Save & Load) */}
+      {onPlayVideo && (
+        <PlaylistOverlay
+          isOpen={playlistOverlayOpen}
+          onClose={() => setPlaylistOverlayOpen(false)}
+          currentVideo={video}
+          catalogVideos={catalogVideos}
+          channels={channels}
+          playlists={playlists}
+          activePlaylist={activePlaylist}
+          hasNextVideo={hasNextVideo}
+          hasPrevVideo={hasPrevVideo}
+          onNextVideo={onNextVideo}
+          onPrevVideo={onPrevVideo}
+          onPlayVideo={onPlayVideo}
+          onPlayQueue={onPlayQueue}
+          onCreatePlaylist={onCreatePlaylist}
+          onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
+          onRenamePlaylist={onRenamePlaylist}
+          onDeletePlaylist={onDeletePlaylist}
+          onAddVideoToPlaylist={onAddVideoToPlaylist}
+          onRemoveVideoFromPlaylist={onRemoveVideoFromPlaylist}
+          onReorderPlaylistVideos={onReorderPlaylistVideos}
+          onEnsureQueueAndAddVideo={onEnsureQueueAndAddVideo}
+          onToggleQueueLoop={onToggleQueueLoop}
+          onToggleQueueShuffle={onToggleQueueShuffle}
+          onCloseQueue={onCloseQueue}
+          onSyncPlaylists={onSyncPlaylists}
+        />
+      )}
 
       {/* Cloud Infrastructure & CDN Edge Status Modal */}
       <CloudInfrastructureModal

@@ -41,78 +41,84 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const DEMO_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80';
-const DEMO_BANNER = 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80';
+const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80';
+const DEFAULT_BANNER = 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80';
+
+export const isDemoLoginAvailable =
+  import.meta.env.DEV &&
+  Boolean(import.meta.env.VITE_DEV_DEMO_EMAIL && import.meta.env.VITE_DEV_DEMO_PASSWORD);
+
+export function formatFirebaseAuthError(err: unknown): Error & { code?: string } {
+  const code = (err as { code?: string } | null)?.code || '';
+  const fallbackMessage =
+    err instanceof Error && err.message ? err.message : 'Authentication failed. Please try again.';
+
+  let message = fallbackMessage;
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      message = 'Invalid email or password. Please check your credentials and try again.';
+      break;
+    case 'auth/email-already-in-use':
+      message = 'An account with this email already exists. Please sign in instead.';
+      break;
+    case 'auth/weak-password':
+      message = 'Password is too weak. Please choose at least 6 characters.';
+      break;
+    case 'auth/invalid-email':
+      message = 'Please enter a valid email address.';
+      break;
+    case 'auth/operation-not-allowed':
+      message =
+        'Email/Password sign-in is disabled in Firebase Authentication for this project. Please use Continue with Google, or enable Email/Password in Firebase Console → Authentication → Sign-in method.';
+      break;
+    case 'auth/configuration-not-found':
+      message = 'Firebase Authentication configuration was not found for this project.';
+      break;
+    case 'auth/network-request-failed':
+      message = 'Network error while connecting to Firebase Authentication. Please check your internet connection.';
+      break;
+    case 'auth/too-many-requests':
+      message = 'Too many authentication attempts. Please wait a moment and try again.';
+      break;
+    case 'auth/user-disabled':
+      message = 'This account has been disabled.';
+      break;
+    case 'auth/popup-closed-by-user':
+      message = 'Google Sign-In was canceled before completion.';
+      break;
+    case 'auth/popup-blocked':
+    case 'auth/operation-not-supported-in-this-environment':
+      message = 'Google Sign-In popup was blocked or unsupported in this environment. Please allow popups or use Email Sign-In.';
+      break;
+    case 'auth/unauthorized-domain':
+      message = 'This domain is not authorized for Firebase Authentication in this project.';
+      break;
+  }
+
+  const formatted = new Error(message) as Error & { code?: string };
+  if (code) formatted.code = code;
+  return formatted;
+}
+
+function clearLegacyLocalAuthArtifacts() {
+  try {
+    localStorage.removeItem('vio_auth_is_local');
+    localStorage.removeItem('vio_jwt_token');
+    sessionStorage.removeItem('vio_jwt_token');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    try {
-      const isLocal = localStorage.getItem('vio_auth_is_local') === 'true';
-      const saved = localStorage.getItem('vio_auth_profile');
-      if (isLocal && saved) {
-        const p = JSON.parse(saved);
-        return {
-          uid: p.uid,
-          email: p.email,
-          displayName: p.displayName,
-          photoURL: p.photoURL,
-        } as unknown as User;
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  });
-
-  const [jwtToken, setJwtToken] = useState<string | null>(() => {
-    try {
-      return sessionStorage.getItem('vio_jwt_token') || localStorage.getItem('vio_jwt_token');
-    } catch {
-      return null;
-    }
-  });
-
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
-    try {
-      const isLocal = localStorage.getItem('vio_auth_is_local') === 'true';
-      const saved = localStorage.getItem('vio_auth_profile');
-      if (isLocal && saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState<User | null>(() => auth.currentUser);
+  const [jwtToken, setJwtToken] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isFirebaseAuthenticated, setIsFirebaseAuthenticated] = useState<boolean>(() => Boolean(auth.currentUser?.uid));
 
-  // Helper to store JWT token securely
-  const storeJwtToken = (token: string) => {
-    setJwtToken(token);
-    try {
-      sessionStorage.setItem('vio_jwt_token', token);
-      localStorage.setItem('vio_jwt_token', token);
-    } catch (err) {
-      console.warn('Could not persist JWT token:', err);
-    }
-  };
-
-  const createJwtToken = (uid: string, email: string): string => {
-    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const payload = btoa(
-      JSON.stringify({
-        sub: uid,
-        email,
-        iss: 'https://vio.streaming.app',
-        aud: 'vio-api',
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + 86400 * 7,
-      })
-    );
-    const signature = btoa(`sig_${uid}_${Date.now()}`).slice(0, 24);
-    return `${header}.${payload}.${signature}`;
-  };
-
-  // Sync profile document from Firestore and persist locally
   const fetchOrCreateProfile = async (user: User, customDisplayName?: string, customHandle?: string) => {
     try {
       const userDocRef = doc(db, 'users', user.uid);
@@ -121,65 +127,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (userDoc.exists()) {
         const data = userDoc.data() as UserProfile;
         setUserProfile(data);
-        localStorage.setItem('vio_auth_profile', JSON.stringify(data));
         return data;
-      } else {
-        const defaultName = customDisplayName || user.displayName || user.email?.split('@')[0] || 'Creator';
-        const defaultHandle = customHandle || `@${defaultName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-        const newProfile: UserProfile = {
-          uid: user.uid,
-          email: user.email || '',
-          displayName: defaultName,
-          handle: defaultHandle,
-          photoURL: user.photoURL || DEMO_AVATAR,
-          bannerURL: DEMO_BANNER,
-          bio: 'Filmmaker, visual animator, and digital creator on Vio streaming.',
-          subscribersCount: 120,
-          createdAt: Date.now(),
-        };
-
-        await setDoc(userDocRef, newProfile);
-        setUserProfile(newProfile);
-        localStorage.setItem('vio_auth_profile', JSON.stringify(newProfile));
-        return newProfile;
       }
-    } catch (err) {
-      console.warn('Error fetching or creating user profile in Firestore:', err);
-      // Fallback local memory profile so user is never blocked
-      const fallback: UserProfile = {
+
+      const defaultName = customDisplayName || user.displayName || user.email?.split('@')[0] || 'Creator';
+      const sanitizedHandleSeed = defaultName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'creator';
+      const defaultHandle = customHandle || `@${sanitizedHandleSeed}`;
+      const newProfile: UserProfile = {
         uid: user.uid,
         email: user.email || '',
-        displayName: customDisplayName || user.displayName || user.email?.split('@')[0] || 'Creator Account',
-        handle: customHandle || `@${(customDisplayName || user.displayName || 'creator').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-        photoURL: user.photoURL || DEMO_AVATAR,
-        bannerURL: DEMO_BANNER,
-        bio: 'Digital creator on Vio streaming.',
-        subscribersCount: 120,
+        displayName: defaultName,
+        handle: defaultHandle,
+        photoURL: user.photoURL || DEFAULT_AVATAR,
+        bannerURL: DEFAULT_BANNER,
+        bio: 'Filmmaker, visual animator, and digital creator on Vio streaming.',
+        subscribersCount: 0,
         createdAt: Date.now(),
       };
-      setUserProfile(fallback);
-      localStorage.setItem('vio_auth_profile', JSON.stringify(fallback));
-      return fallback;
+
+      await setDoc(userDocRef, newProfile);
+      setUserProfile(newProfile);
+      return newProfile;
+    } catch (err) {
+      console.warn('Error fetching or creating user profile in Firestore:', err);
+      const defaultName = customDisplayName || user.displayName || user.email?.split('@')[0] || 'Creator';
+      const sanitizedHandleSeed = defaultName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'creator';
+      const fallbackProfile: UserProfile = {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: defaultName,
+        handle: customHandle || `@${sanitizedHandleSeed}`,
+        photoURL: user.photoURL || DEFAULT_AVATAR,
+        bannerURL: DEFAULT_BANNER,
+        bio: 'Digital creator on Vio streaming.',
+        subscribersCount: 0,
+        createdAt: Date.now(),
+      };
+      setUserProfile(fallbackProfile);
+      return fallbackProfile;
     }
   };
 
   useEffect(() => {
+    clearLegacyLocalAuthArtifacts();
+
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      clearLegacyLocalAuthArtifacts();
       if (user) {
-        localStorage.removeItem('vio_auth_is_local');
         setIsFirebaseAuthenticated(true);
         setCurrentUser(user);
+        try {
+          const idToken = await user.getIdToken();
+          setJwtToken(idToken);
+        } catch {
+          setJwtToken(null);
+        }
         await fetchOrCreateProfile(user);
       } else {
-        setIsFirebaseAuthenticated(false);
-        const isLocal = localStorage.getItem('vio_auth_is_local') === 'true';
-        const saved = localStorage.getItem('vio_auth_profile');
-        if (!isLocal || !saved) {
+        try {
           localStorage.removeItem('vio_auth_profile');
-          localStorage.removeItem('vio_auth_is_local');
-          setCurrentUser(null);
-          setUserProfile(null);
+        } catch {
+          // ignore
         }
+        setIsFirebaseAuthenticated(false);
+        setCurrentUser(null);
+        setUserProfile(null);
+        setJwtToken(null);
       }
       setLoading(false);
     });
@@ -190,87 +203,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithEmail = async (email: string, pass: string) => {
     try {
       const cred = await signInWithEmailAndPassword(auth, email, pass);
+      setIsFirebaseAuthenticated(true);
       setCurrentUser(cred.user);
-      const token = await cred.user.getIdToken().catch(() => createJwtToken(cred.user.uid, cred.user.email || email));
-      storeJwtToken(token);
+      const token = await cred.user.getIdToken();
+      setJwtToken(token);
       await fetchOrCreateProfile(cred.user);
-    } catch (err: any) {
-      if (
-        err?.code === 'auth/operation-not-allowed' ||
-        err?.code === 'auth/configuration-not-found' ||
-        err?.code === 'auth/network-request-failed'
-      ) {
-        const dummyUser = {
-          uid: `user-${Date.now()}`,
-          email,
-          displayName: email.split('@')[0],
-          photoURL: DEMO_AVATAR,
-        } as unknown as User;
-        setCurrentUser(dummyUser);
-        const token = createJwtToken(dummyUser.uid, email);
-        storeJwtToken(token);
-        const profile: UserProfile = {
-          uid: dummyUser.uid,
-          email,
-          displayName: email.split('@')[0],
-          handle: `@${email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-          photoURL: DEMO_AVATAR,
-          bannerURL: DEMO_BANNER,
-          bio: 'Creator on Vio streaming platform.',
-          subscribersCount: 140,
-          createdAt: Date.now(),
-        };
-        setUserProfile(profile);
-        localStorage.setItem('vio_auth_is_local', 'true');
-        localStorage.setItem('vio_auth_profile', JSON.stringify(profile));
-        return;
-      }
-      throw err;
+    } catch (err) {
+      throw formatFirebaseAuthError(err);
     }
   };
 
   const signUpWithEmail = async (email: string, pass: string, displayName: string, handle: string) => {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      setIsFirebaseAuthenticated(true);
       setCurrentUser(cred.user);
       if (displayName) {
         await updateProfile(cred.user, { displayName });
       }
-      const token = await cred.user.getIdToken().catch(() => createJwtToken(cred.user.uid, cred.user.email || email));
-      storeJwtToken(token);
+      const token = await cred.user.getIdToken();
+      setJwtToken(token);
       await fetchOrCreateProfile(cred.user, displayName, handle);
-    } catch (err: any) {
-      if (
-        err?.code === 'auth/operation-not-allowed' ||
-        err?.code === 'auth/configuration-not-found' ||
-        err?.code === 'auth/network-request-failed'
-      ) {
-        const dummyUser = {
-          uid: `user-${Date.now()}`,
-          email,
-          displayName: displayName || email.split('@')[0],
-          photoURL: DEMO_AVATAR,
-        } as unknown as User;
-        setCurrentUser(dummyUser);
-        const token = createJwtToken(dummyUser.uid, email);
-        storeJwtToken(token);
-        const profile: UserProfile = {
-          uid: dummyUser.uid,
-          email,
-          displayName: displayName || email.split('@')[0],
-          handle: handle || `@${(displayName || email.split('@')[0]).toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-          photoURL: DEMO_AVATAR,
-          bannerURL: DEMO_BANNER,
-          bio: 'Creator on Vio streaming platform.',
-          subscribersCount: 150,
-          createdAt: Date.now(),
-        };
-        setUserProfile(profile);
-        localStorage.setItem('vio_auth_is_local', 'true');
-        localStorage.setItem('vio_auth_profile', JSON.stringify(profile));
-        return;
-      }
-      throw err;
+    } catch (err) {
+      throw formatFirebaseAuthError(err);
     }
   };
 
@@ -279,144 +234,102 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cred = await signInWithPopup(auth, googleProvider);
       setIsFirebaseAuthenticated(true);
       setCurrentUser(cred.user);
-      const token = await cred.user.getIdToken().catch(() => createJwtToken(cred.user.uid, cred.user.email || ''));
-      storeJwtToken(token);
+      const token = await cred.user.getIdToken();
+      setJwtToken(token);
       await fetchOrCreateProfile(cred.user);
-    } catch (err: any) {
-      if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
-        throw new Error('Google Sign-In popup was blocked by browser. Please use Email Sign-In or Demo Account.');
-      }
-      throw err;
+    } catch (err) {
+      throw formatFirebaseAuthError(err);
     }
   };
 
   const signInDemoUser = async () => {
-    const demoEmail = 'creator.demo@vio.stream';
-    const demoPass = 'DemoPassword123!';
-    try {
-      await signInWithEmail(demoEmail, demoPass);
-    } catch {
-      try {
-        await signUpWithEmail(demoEmail, demoPass, 'Alex Rivers', '@alexrivers');
-      } catch {
-        const dummyUser = {
-          uid: 'demo-user-alex-rivers',
-          email: demoEmail,
-          displayName: 'Alex Rivers',
-          photoURL: DEMO_AVATAR,
-        } as unknown as User;
-        setCurrentUser(dummyUser);
-        const token = createJwtToken(dummyUser.uid, demoEmail);
-        storeJwtToken(token);
-        const demoProfile: UserProfile = {
-          uid: 'demo-user-alex-rivers',
-          email: demoEmail,
-          displayName: 'Alex Rivers',
-          handle: '@alexrivers',
-          photoURL: DEMO_AVATAR,
-          bannerURL: DEMO_BANNER,
-          bio: 'Digital creator, animator and filmmaker on Vio streaming.',
-          subscribersCount: 1540,
-          createdAt: Date.now(),
-        };
-        setUserProfile(demoProfile);
-        localStorage.setItem('vio_auth_is_local', 'true');
-        localStorage.setItem('vio_auth_profile', JSON.stringify(demoProfile));
-      }
+    if (!import.meta.env.DEV) {
+      throw new Error('Demo login is disabled in production builds. Please sign in with Google or Email/Password.');
     }
+    const devEmail = (import.meta.env.VITE_DEV_DEMO_EMAIL || '').trim();
+    const devPassword = import.meta.env.VITE_DEV_DEMO_PASSWORD || '';
+    if (!devEmail || !devPassword) {
+      throw new Error(
+        'Development demo credentials are not configured. Set VITE_DEV_DEMO_EMAIL and VITE_DEV_DEMO_PASSWORD locally or sign in with Firebase.'
+      );
+    }
+    await signInWithEmail(devEmail, devPassword);
   };
 
   const signOutUser = async () => {
     try {
       await signOut(auth);
-    } catch {
-      // ignore
+    } finally {
+      clearLegacyLocalAuthArtifacts();
+      try {
+        localStorage.removeItem('vio_auth_profile');
+      } catch {
+        // ignore
+      }
+      setJwtToken(null);
+      setUserProfile(null);
+      setCurrentUser(null);
+      setIsFirebaseAuthenticated(false);
     }
-    localStorage.removeItem('vio_auth_profile');
-    localStorage.removeItem('vio_auth_is_local');
-    localStorage.removeItem('vio_jwt_token');
-    sessionStorage.removeItem('vio_jwt_token');
-    setJwtToken(null);
-    setUserProfile(null);
-    setCurrentUser(null);
-    setIsFirebaseAuthenticated(false);
   };
 
   const updateUserProfileData = async (updates: Partial<UserProfile>) => {
-    if (!currentUser && !userProfile) return;
-    const activeUid = currentUser?.uid || userProfile?.uid || 'local-user';
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) {
+      throw new Error('You must be signed in to update your profile.');
+    }
 
-    if (auth.currentUser && auth.currentUser.uid === activeUid) {
-      const userDocRef = doc(db, 'users', activeUid);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    await updateDoc(userDocRef, updates);
+
+    if (updates.displayName || (updates.photoURL && updates.photoURL.startsWith('http'))) {
       try {
-        await updateDoc(userDocRef, updates);
-      } catch (err) {
-        console.warn('Could not update Firestore user doc:', err);
-      }
-
-      if (updates.displayName || (updates.photoURL && updates.photoURL.startsWith('http'))) {
-        try {
-          await updateProfile(auth.currentUser, {
-            displayName: updates.displayName,
-            photoURL: updates.photoURL && updates.photoURL.startsWith('http') ? updates.photoURL : undefined,
-          });
-        } catch {
-          // ignore if Firebase Auth rejects data URI or offline
-        }
+        await updateProfile(firebaseUser, {
+          displayName: updates.displayName,
+          photoURL: updates.photoURL && updates.photoURL.startsWith('http') ? updates.photoURL : undefined,
+        });
+      } catch {
+        // ignore if Firebase Auth rejects data URI or offline
       }
     }
 
     setUserProfile((prev) => {
       const base: UserProfile = prev || {
-        uid: activeUid,
-        email: currentUser?.email || '',
-        displayName: 'Creator',
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || 'Creator',
         handle: '@creator',
-        photoURL: DEMO_AVATAR,
-        bannerURL: DEMO_BANNER,
+        photoURL: firebaseUser.photoURL || DEFAULT_AVATAR,
+        bannerURL: DEFAULT_BANNER,
         bio: '',
         subscribersCount: 0,
         createdAt: Date.now(),
       };
-      const merged = { ...base, ...updates };
-      try {
-        localStorage.setItem('vio_auth_profile', JSON.stringify(merged));
-      } catch (err) {
-        console.warn('Could not persist profile locally:', err);
-      }
-      return merged;
+      return { ...base, ...updates };
     });
 
-    if (currentUser && (updates.displayName !== undefined || updates.photoURL !== undefined)) {
-      setCurrentUser((prev) =>
-        prev
-          ? ({
-              ...prev,
-              displayName: updates.displayName ?? prev.displayName,
-              photoURL: updates.photoURL ?? prev.photoURL,
-            } as User)
-          : prev
-      );
+    if (updates.displayName !== undefined || updates.photoURL !== undefined) {
+      setCurrentUser(auth.currentUser);
     }
   };
 
   const verifyBackendSession = async (): Promise<{ success: boolean; token: string | null }> => {
-    if (!jwtToken) return { success: false, token: null };
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) {
+      setJwtToken(null);
+      return { success: false, token: null };
+    }
+
     try {
-      // Verify token locally and simulate backend API handshake with Authorization header
-      const parts = jwtToken.split('.');
-      if (parts.length === 3) {
-        const payload = JSON.parse(atob(parts[1]));
-        const isExpired = payload.exp && payload.exp < Date.now() / 1000;
-        return { success: !isExpired, token: jwtToken };
-      }
-      return { success: true, token: jwtToken };
+      const freshIdToken = await firebaseUser.getIdToken(true);
+      setJwtToken(freshIdToken);
+      return { success: Boolean(freshIdToken), token: freshIdToken };
     } catch {
       return { success: false, token: null };
     }
   };
 
-  const isAuthenticated = Boolean(currentUser || userProfile || jwtToken);
+  const isAuthenticated = Boolean(auth.currentUser && currentUser);
 
   return (
     <AuthContext.Provider

@@ -15,6 +15,7 @@ import {
   Sliders,
   PlaySquare
 } from 'lucide-react';
+import { resolveApiUrl } from '../config/apiConfig';
 
 interface CloudInfrastructureModalProps {
   isOpen: boolean;
@@ -67,7 +68,7 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
   const fetchStatus = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/infrastructure/status');
+      const res = await fetch(resolveApiUrl('/api/infrastructure/status'));
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -126,7 +127,7 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
     setTestingPing(true);
     const start = performance.now();
     try {
-      await fetch('/api/health');
+      await fetch(resolveApiUrl('/api/health'));
       const elapsed = Math.round(performance.now() - start);
       setPingLatency(Math.max(12, elapsed));
     } catch {

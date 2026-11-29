@@ -8,7 +8,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
-ca-app-pub-7864026646346343~1411946052
+        <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
@@ -23,10 +23,10 @@ ca-app-pub-7864026646346343~1411946052
 
         </activity>
 
-        <!-- Google Mobile Ads / AdMob App ID (Official Google Test ID) -->
+        <!-- Google Mobile Ads / AdMob App ID injected per buildType (debug vs release) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="${admobAppId}"/>
 
         <provider
             android:name="androidx.core.content.FileProvider"

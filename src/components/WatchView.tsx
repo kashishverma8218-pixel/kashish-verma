@@ -28,7 +28,9 @@ import {
   ChevronDown,
   GripVertical,
   Search,
-  Trash2
+  Trash2,
+  Save,
+  RefreshCw
 } from 'lucide-react';
 import { VideoItem, Channel, Comment, VideoFilters, AspectRatioMode, Bookmark, PlaylistItem } from '../types/video';
 import { VideoPlayer } from './VideoPlayer';
@@ -38,6 +40,7 @@ import { ShareModal } from './ShareModal';
 import { ReportModal } from './ReportModal';
 import { formatTime } from '../utils/formatTime';
 import { formatViews, formatSubscribers } from '../data/mockData';
+import { exportPlaylistToCsv } from '../utils/exportPlaylistCsv';
 
 interface WatchViewProps {
   video: VideoItem;
@@ -82,11 +85,14 @@ interface WatchViewProps {
     initialVideoId?: string,
     options?: { autoPlay?: boolean }
   ) => string | undefined;
+  onSaveQueueAsPlaylist?: (title: string, videoIds?: string[]) => string | undefined;
   onRenamePlaylist?: (playlistId: string, newTitle: string) => void;
   onDeletePlaylist?: (playlistId: string) => void;
   onAddVideoToPlaylist?: (playlistId: string, videoId: string) => void;
   onRemoveVideoFromPlaylist?: (playlistId: string, videoId: string) => void;
   onReorderPlaylistVideos?: (playlistId: string, fromIndex: number, toIndex: number) => void;
+  onEnsureQueueAndAddVideo?: (videoId: string, initialVideoId?: string) => void;
+  onSyncPlaylists?: () => Promise<void> | void;
   onPlayQueue?: (
     title: string,
     videoIds: string[],
@@ -152,11 +158,14 @@ export const WatchView: React.FC<WatchViewProps> = ({
   allVideos,
   onToggleVideoInPlaylist,
   onCreatePlaylist,
+  onSaveQueueAsPlaylist,
   onRenamePlaylist,
   onDeletePlaylist,
   onAddVideoToPlaylist,
   onRemoveVideoFromPlaylist,
   onReorderPlaylistVideos,
+  onEnsureQueueAndAddVideo,
+  onSyncPlaylists,
   onPlayQueue,
   ambientMode = false,
   isTheaterMode = false,
@@ -187,6 +196,9 @@ export const WatchView: React.FC<WatchViewProps> = ({
   const [editingPlaylistName, setEditingPlaylistName] = useState('');
   const [showAddVideosDrawer, setShowAddVideosDrawer] = useState(false);
   const [addVideoSearch, setAddVideoSearch] = useState('');
+  const [showSidebarSaveForm, setShowSidebarSaveForm] = useState(false);
+  const [sidebarSaveTitle, setSidebarSaveTitle] = useState('');
+  const [isSyncingPlaylists, setIsSyncingPlaylists] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [autoplayNext, setAutoplayNext] = useState<boolean>(() => {
@@ -278,6 +290,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
 
   const queueVideos = activePlaylist?.videos || [];
   const queueIndex = queueVideos.findIndex((v) => v.id === video.id);
+  const isPlaylistActive = Boolean(activePlaylist && queueVideos.length > 0);
 
   let prevVideo: VideoItem | undefined = undefined;
   let nextQueueVideo: VideoItem | undefined = undefined;
@@ -302,7 +315,11 @@ export const WatchView: React.FC<WatchViewProps> = ({
     }
   }
 
-  const nextVideo = nextQueueVideo || recommendedVideos[0];
+  const nextVideo = isPlaylistActive ? nextQueueVideo : recommendedVideos[0];
+  const hasNextVideo = isPlaylistActive
+    ? Boolean(nextQueueVideo)
+    : Boolean(recommendedVideos[0] && autoplayNext);
+  const forceLoop = Boolean(activePlaylist?.loop && queueVideos.length === 1);
   const nextChannelName = nextVideo ? (channels[nextVideo.channelId]?.name || nextVideo.author) : undefined;
 
   const catalogVideos = allVideos && allVideos.length > 0 ? allVideos : [video, ...recommendedVideos];
@@ -351,8 +368,9 @@ export const WatchView: React.FC<WatchViewProps> = ({
         setAspectRatio={setAspectRatio}
         onNextVideo={() => nextVideo && onPlayVideo(nextVideo)}
         onPrevVideo={() => prevVideo && onPlayVideo(prevVideo)}
-        hasNextVideo={Boolean(nextVideo && (autoplayNext || queueVideos.length > 1))}
+        hasNextVideo={hasNextVideo}
         hasPrevVideo={Boolean(prevVideo)}
+        forceLoop={forceLoop}
         externalSeekTime={seekTime}
         onExternalSeekConsumed={() => setSeekTime(null)}
         onTimeUpdate={handlePlayerTimeUpdate}
@@ -370,6 +388,24 @@ export const WatchView: React.FC<WatchViewProps> = ({
             : undefined
         }
         onOpenPlaylistDrawer={handleOpenPlaylistPanel}
+        playlists={playlists}
+        activePlaylist={activePlaylist}
+        catalogVideos={catalogVideos}
+        channels={channels}
+        onPlayVideo={onPlayVideo}
+        onPlayQueue={onPlayQueue}
+        onCreatePlaylist={onCreatePlaylist}
+        onSaveQueueAsPlaylist={onSaveQueueAsPlaylist}
+        onRenamePlaylist={onRenamePlaylist}
+        onDeletePlaylist={onDeletePlaylist}
+        onAddVideoToPlaylist={onAddVideoToPlaylist}
+        onRemoveVideoFromPlaylist={onRemoveVideoFromPlaylist}
+        onReorderPlaylistVideos={onReorderPlaylistVideos}
+        onEnsureQueueAndAddVideo={onEnsureQueueAndAddVideo}
+        onToggleQueueLoop={onToggleQueueLoop}
+        onToggleQueueShuffle={onToggleQueueShuffle}
+        onCloseQueue={onCloseQueue}
+        onSyncPlaylists={onSyncPlaylists}
       />
     </div>
   );
@@ -823,16 +859,54 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             <Plus className="h-4 w-4" />
                           </button>
                         )}
+                        {onSaveQueueAsPlaylist && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSidebarSaveTitle(
+                                activePlaylist.id
+                                  ? `${activePlaylist.title} (Copy)`
+                                  : activePlaylist.title
+                              );
+                              setShowSidebarSaveForm((prev) => !prev);
+                            }}
+                            title={activePlaylist.id ? 'Save a copy' : 'Save queue as playlist'}
+                            aria-label="Save playlist"
+                            className={`flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                              showSidebarSaveForm
+                                ? 'bg-emerald-600 text-white'
+                                : !activePlaylist.id
+                                ? 'bg-emerald-600/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600/25'
+                                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            <span>{activePlaylist.id ? 'Copy' : 'Save'}</span>
+                          </button>
+                        )}
+                        {queueVideos.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => exportPlaylistToCsv(activePlaylist.title, queueVideos)}
+                            title="Export playlist titles and durations as CSV"
+                            aria-label="Export playlist as CSV"
+                            className="flex h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Export</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
                             setShowAddVideosDrawer(false);
+                            setShowSidebarSaveForm(false);
                             setPlaylistPanelMode('library');
                           }}
-                          title="All playlists"
+                          title="Load or create playlists"
                           className="h-8 px-2 rounded-lg text-[11px] font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                         >
-                          All
+                          Load
                         </button>
                         {onCloseQueue && (
                           <button
@@ -847,6 +921,39 @@ export const WatchView: React.FC<WatchViewProps> = ({
                         )}
                       </div>
                     </div>
+
+                    {/* Save Queue as Named Playlist Inline Form */}
+                    {showSidebarSaveForm && onSaveQueueAsPlaylist && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const clean = sidebarSaveTitle.trim();
+                          if (!clean) return;
+                          const ids = queueVideos.length > 0 ? queueVideos.map((v) => v.id) : [video.id];
+                          onSaveQueueAsPlaylist(clean, ids);
+                          setSidebarSaveTitle('');
+                          setShowSidebarSaveForm(false);
+                        }}
+                        className="flex items-center gap-2 border-b border-[var(--ink-faint)] bg-[var(--bg)]/60 px-3 py-2.5"
+                      >
+                        <input
+                          type="text"
+                          value={sidebarSaveTitle}
+                          onChange={(e) => setSidebarSaveTitle(e.target.value)}
+                          maxLength={150}
+                          placeholder="Save playlist as..."
+                          autoFocus
+                          className="flex-1 min-w-0 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!sidebarSaveTitle.trim()}
+                          className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer shrink-0"
+                        >
+                          Save
+                        </button>
+                      </form>
+                    )}
 
                     {/* Quick Add Videos Drawer inside Active Playlist */}
                     {showAddVideosDrawer && onAddVideoToPlaylist && (
@@ -1078,15 +1185,36 @@ export const WatchView: React.FC<WatchViewProps> = ({
                       ({playlists.length})
                     </span>
                   </div>
-                  {activePlaylist && (
-                    <button
-                      type="button"
-                      onClick={() => setPlaylistPanelMode('queue')}
-                      className="text-[11px] font-bold text-[#FF0000] hover:underline shrink-0 cursor-pointer"
-                    >
-                      Back to playing
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onSyncPlaylists && (
+                      <button
+                        type="button"
+                        disabled={isSyncingPlaylists}
+                        onClick={async () => {
+                          setIsSyncingPlaylists(true);
+                          try {
+                            await onSyncPlaylists();
+                          } finally {
+                            setIsSyncingPlaylists(false);
+                          }
+                        }}
+                        title="Reload saved playlists"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] disabled:opacity-50 cursor-pointer"
+                      >
+                        <RefreshCw className={`h-3 w-3 ${isSyncingPlaylists ? 'animate-spin' : ''}`} />
+                        <span>Reload</span>
+                      </button>
+                    )}
+                    {activePlaylist && (
+                      <button
+                        type="button"
+                        onClick={() => setPlaylistPanelMode('queue')}
+                        className="text-[11px] font-bold text-[#FF0000] hover:underline shrink-0 cursor-pointer"
+                      >
+                        Back to playing
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Create & Name New Playlist */}

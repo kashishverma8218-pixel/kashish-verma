@@ -16,12 +16,60 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    def testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+    def releaseAdmobAppId = (System.getenv("ADMOB_APP_ID") ?: (project.findProperty("VIO_ADMOB_APP_ID") ?: "")).toString().trim()
+
+    def releaseKeystorePath = (System.getenv("ANDROID_KEYSTORE_PATH") ?: (project.findProperty("VIO_KEYSTORE_PATH") ?: "")).toString().trim()
+    def releaseKeystorePassword = (System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: (project.findProperty("VIO_KEYSTORE_PASSWORD") ?: "")).toString()
+    def releaseKeyAlias = (System.getenv("ANDROID_KEY_ALIAS") ?: (project.findProperty("VIO_KEY_ALIAS") ?: "")).toString().trim()
+    def releaseKeyPassword = (System.getenv("ANDROID_KEY_PASSWORD") ?: (project.findProperty("VIO_KEY_PASSWORD") ?: "")).toString()
+
+    def hasReleaseSigning = releaseKeystorePath && file(releaseKeystorePath).exists() && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+
+    signingConfigs {
         release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            manifestPlaceholders = [admobAppId: testAdmobAppId]
+        }
+        release {
+            manifestPlaceholders = [admobAppId: releaseAdmobAppId ?: "MISSING_PRODUCTION_ADMOB_APP_ID"]
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+
+    gradle.taskGraph.whenReady { taskGraph ->
+        def isReleaseTask = taskGraph.allTasks.any { task ->
+            task.project == project && (
+                task.name.equalsIgnoreCase("assembleRelease") ||
+                task.name.equalsIgnoreCase("bundleRelease") ||
+                task.name.equalsIgnoreCase("packageRelease") ||
+                task.name.equalsIgnoreCase("packageReleaseBundle")
+            )
+        }
+        if (isReleaseTask) {
+            if (!releaseAdmobAppId || releaseAdmobAppId == testAdmobAppId) {
+                throw new GradleException("Production release blocked: set real ADMOB_APP_ID env var (or VIO_ADMOB_APP_ID Gradle property). Google test AdMob ID cannot be used in release builds.")
+            }
+            if (!hasReleaseSigning) {
+                throw new GradleException("Production release blocked: configure ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD env vars (or VIO_KEYSTORE_* Gradle properties).")
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

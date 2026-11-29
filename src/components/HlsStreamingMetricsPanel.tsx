@@ -22,6 +22,7 @@ import {
   Film
 } from 'lucide-react';
 import { VideoItem } from '../types/video';
+import { resolveApiUrl } from '../config/apiConfig';
 
 interface HlsStreamingMetricsPanelProps {
   videos?: VideoItem[];
@@ -121,7 +122,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
     let timer: number;
     const fetchLiveStats = async () => {
       try {
-        const res = await fetch('/api/infrastructure/status');
+        const res = await fetch(resolveApiUrl('/api/infrastructure/status'));
         if (res.ok) {
           const json = await res.json();
           setMetrics((prev) => ({

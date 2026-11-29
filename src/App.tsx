@@ -33,6 +33,7 @@ import {
   subscribeComments,
   subscribeNotifications,
   subscribeUserPlaylists,
+  fetchUserPlaylists,
   createPlaylist,
   renamePlaylistDoc,
   updatePlaylistVideosDoc,
@@ -748,7 +749,18 @@ function MainApp() {
     const validVideos = videoIds
       .map((id) => videos.find((v) => v.id === id))
       .filter(Boolean) as VideoItem[];
-    if (validVideos.length === 0) return;
+    if (validVideos.length === 0) {
+      if (playlistId) {
+        setActivePlaylistState({
+          id: playlistId,
+          title,
+          videoIds: [],
+          shuffle: false,
+          loop: false,
+        });
+      }
+      return;
+    }
     const validIds = validVideos.map((v) => v.id);
     setActivePlaylistState({
       id: playlistId,
@@ -760,6 +772,75 @@ function MainApp() {
     const startVideo =
       (startVideoId ? validVideos.find((v) => v.id === startVideoId) : undefined) || validVideos[0];
     handlePlayVideo(startVideo);
+  };
+
+  const handleSaveQueueAsPlaylist = (
+    title: string,
+    videoIds?: string[]
+  ): string | undefined => {
+    const cleanTitle = title.trim().slice(0, 150);
+    if (!cleanTitle) return undefined;
+    const rawIds =
+      videoIds && videoIds.length > 0
+        ? videoIds
+        : activePlaylistState?.videoIds ?? (activeVideoId ? [activeVideoId] : []);
+    const cleanIds = Array.from(
+      new Set(rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 128))
+    ).slice(0, 500);
+
+    const playlistId = `playlist-${Date.now()}`;
+    const newPlaylist: PlaylistItem = {
+      id: playlistId,
+      userId: currentUser?.uid,
+      title: cleanTitle,
+      description: '',
+      videoIds: cleanIds,
+      isPublic: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    setPlaylists((prev) => [newPlaylist, ...prev]);
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      createPlaylist(currentUser.uid, cleanTitle, '', true, playlistId, cleanIds).catch(() => {});
+    }
+
+    setActivePlaylistState((prev) => ({
+      id: playlistId,
+      title: cleanTitle,
+      videoIds: cleanIds,
+      shuffle: prev?.shuffle ?? false,
+      loop: prev?.loop ?? false,
+    }));
+    return playlistId;
+  };
+
+  const handleEnsureQueueAndAddVideo = (videoId: string, initialVideoId?: string) => {
+    if (!videoId) return;
+    if (activePlaylistState) {
+      handleAddVideoToPlaylist(activePlaylistState.id || '__queue__', videoId);
+      return;
+    }
+    const ids = Array.from(
+      new Set([initialVideoId, videoId].filter((id): id is string => typeof id === 'string' && id.length > 0))
+    ).slice(0, 500);
+    if (ids.length === 0) return;
+    setActivePlaylistState({
+      title: 'Current Queue',
+      videoIds: ids,
+      shuffle: false,
+      loop: false,
+    });
+  };
+
+  const handleSyncPlaylistsFromCloud = async () => {
+    if (!currentUser?.uid || auth.currentUser?.uid !== currentUser.uid) return;
+    const cloudPlaylists = await fetchUserPlaylists(currentUser.uid);
+    setPlaylists((prev) => {
+      const cloudIds = new Set(cloudPlaylists.map((p) => p.id));
+      const localOnly = prev.filter((p) => !p.userId && !cloudIds.has(p.id));
+      return [...cloudPlaylists, ...localOnly];
+    });
   };
 
   const handleCreatePlaylist = (
@@ -1776,11 +1857,14 @@ function MainApp() {
               allVideos={videos}
               onToggleVideoInPlaylist={handleToggleVideoInPlaylist}
               onCreatePlaylist={handleCreatePlaylist}
+              onSaveQueueAsPlaylist={handleSaveQueueAsPlaylist}
               onRenamePlaylist={handleRenamePlaylist}
               onDeletePlaylist={handleDeletePlaylist}
               onAddVideoToPlaylist={handleAddVideoToPlaylist}
               onRemoveVideoFromPlaylist={handleRemoveVideoFromPlaylist}
               onReorderPlaylistVideos={handleReorderPlaylistVideos}
+              onEnsureQueueAndAddVideo={handleEnsureQueueAndAddVideo}
+              onSyncPlaylists={currentUser?.uid ? handleSyncPlaylistsFromCloud : undefined}
               onPlayQueue={handlePlayQueue}
               ambientMode={ambientModePref}
               isTheaterMode={isTheaterMode}

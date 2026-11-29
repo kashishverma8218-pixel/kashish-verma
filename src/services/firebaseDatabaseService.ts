@@ -1547,6 +1547,35 @@ export function subscribeUserPlaylists(
   );
 }
 
+export async function fetchUserPlaylists(userId: string): Promise<PlaylistItem[]> {
+  if (!auth.currentUser || auth.currentUser.uid !== userId) {
+    return [];
+  }
+  const path = `${COLLECTIONS.PLAYLISTS}?userId=${userId}`;
+  try {
+    const q = query(collection(db, COLLECTIONS.PLAYLISTS), where('userId', '==', userId), limit(50));
+    const snap = await getDocs(q);
+    const items: PlaylistItem[] = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      items.push({
+        id: d.id,
+        userId: data.userId,
+        title: data.title || 'Untitled Playlist',
+        description: data.description || '',
+        videoIds: Array.isArray(data.videoIds) ? data.videoIds : [],
+        isPublic: data.isPublic ?? true,
+        createdAt: getCreatedAtMillis(data.createdAt) || Date.now(),
+        updatedAt: getCreatedAtMillis(data.updatedAt) || Date.now(),
+      });
+    });
+    items.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+    return items;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
 export async function renamePlaylistDoc(
   playlistId: string,
   title: string
