@@ -5,11 +5,15 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  signInWithCredential,
+  GoogleAuthProvider,
   signOut,
   updateProfile
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { GoogleSignIn, ErrorCode as GoogleSignInErrorCode } from '@capawesome/capacitor-google-sign-in';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, googleProvider, db } from '../firebase';
+import { auth, googleProvider, googleWebClientId, db } from '../firebase';
 
 export interface UserProfile {
   uid: string;
@@ -95,11 +99,41 @@ export function formatFirebaseAuthError(err: unknown): Error & { code?: string }
     case 'auth/unauthorized-domain':
       message = 'This domain is not authorized for Firebase Authentication in this project.';
       break;
+    case GoogleSignInErrorCode.SignInCanceled:
+      if (/developer_error|10:|sha|oauth|client|cannot find a matching/i.test(fallbackMessage)) {
+        message = `Google Sign-In configuration incomplete on Android (${fallbackMessage}). Verify Android OAuth client, SHA-1/SHA-256, and google-services.json.`;
+      } else {
+        message = 'Google Sign-In was canceled before completion.';
+      }
+      break;
+    case GoogleSignInErrorCode.NoCredentialAvailable:
+      message = 'No Google account is available on this Android device. Please sign in to a Google account in device settings and try again.';
+      break;
+    case GoogleSignInErrorCode.ProviderConfigurationError:
+      message = 'Google Play Services or Credential Provider is unavailable or misconfigured on this device.';
+      break;
   }
 
   const formatted = new Error(message) as Error & { code?: string };
   if (code) formatted.code = code;
   return formatted;
+}
+
+let nativeGoogleSignInInitPromise: Promise<void> | null = null;
+
+async function ensureNativeGoogleSignInInitialized(): Promise<void> {
+  if (!googleWebClientId) {
+    throw new Error('Google Web OAuth Client ID is missing in Firebase configuration.');
+  }
+  if (!nativeGoogleSignInInitPromise) {
+    nativeGoogleSignInInitPromise = GoogleSignIn.initialize({
+      clientId: googleWebClientId,
+    }).catch((err) => {
+      nativeGoogleSignInInitPromise = null;
+      throw err;
+    });
+  }
+  await nativeGoogleSignInInitPromise;
 }
 
 function clearLegacyLocalAuthArtifacts() {
@@ -231,7 +265,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = async () => {
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
+      let cred;
+      if (Capacitor.isNativePlatform()) {
+        await ensureNativeGoogleSignInInitialized();
+        const nativeResult = await GoogleSignIn.signIn();
+        const idToken = nativeResult?.idToken;
+        if (!idToken) {
+          throw new Error(
+            'Native Google Sign-In did not return a valid ID token. Please verify android/app/google-services.json and SHA-1/SHA-256 configuration in Firebase Console.'
+          );
+        }
+        const credential = GoogleAuthProvider.credential(idToken);
+        cred = await signInWithCredential(auth, credential);
+      } else {
+        cred = await signInWithPopup(auth, googleProvider);
+      }
+
       setIsFirebaseAuthenticated(true);
       setCurrentUser(cred.user);
       const token = await cred.user.getIdToken();
@@ -258,6 +307,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOutUser = async () => {
     try {
+      if (Capacitor.isNativePlatform()) {
+        await GoogleSignIn.signOut().catch(() => {});
+      }
       await signOut(auth);
     } finally {
       clearLegacyLocalAuthArtifacts();

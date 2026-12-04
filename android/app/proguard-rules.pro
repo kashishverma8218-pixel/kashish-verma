@@ -12,10 +12,30 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve line number information for debugging and Play Console stack traces
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
+-renamesourcefileattribute SourceFile
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# MainActivity and Capacitor bridge / plugins
+-keep class com.viostreaming.app.MainActivity { *; }
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod public <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Native Google Sign-In (@capawesome/capacitor-google-sign-in) & AndroidX Credentials / Google ID
+-keep class io.capawesome.capacitorjs.plugins.googlesignin.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn androidx.credentials.**
+
+# Google Mobile Ads (AdMob)
+-keep class com.google.android.gms.ads.** { *; }
+-keep public class com.google.ads.** { *; }
+
+# Keep Parcelable & Serialization signatures used by Play Services / AndroidX
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}

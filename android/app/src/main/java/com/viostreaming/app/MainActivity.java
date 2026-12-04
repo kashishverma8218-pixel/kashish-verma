@@ -12,15 +12,22 @@ import com.google.android.gms.ads.nativead.NativeAd;
 
 public class MainActivity extends BridgeActivity {
     private static final String TAG = "MainActivity";
-    
-    // Google official sample Native Ad Unit ID for testing (replace with your production ID in release)
-    private static final String AD_UNIT_ID = "ca-app-pub-3940256099942544/2247696110";
-    
+    private static final String GOOGLE_TEST_ADMOB_PREFIX = "ca-app-pub-3940256099942544";
+
     private NativeAd loadedNativeAd;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        String adUnitId = BuildConfig.ADMOB_NATIVE_AD_UNIT_ID != null
+            ? BuildConfig.ADMOB_NATIVE_AD_UNIT_ID.trim()
+            : "";
+
+        if (adUnitId.isEmpty() || (!BuildConfig.DEBUG && adUnitId.startsWith(GOOGLE_TEST_ADMOB_PREFIX))) {
+            Log.w(TAG, "Skipping native ad load: missing or invalid AdMob ad unit ID for this build.");
+            return;
+        }
 
         // 1. Initialize Google Mobile Ads SDK
         MobileAds.initialize(this, initializationStatus -> {
@@ -28,7 +35,7 @@ public class MainActivity extends BridgeActivity {
         });
 
         // 2. Build AdLoader for Native Ads with error handling and ad request
-        AdLoader adLoader = new AdLoader.Builder(this, AD_UNIT_ID)
+        AdLoader adLoader = new AdLoader.Builder(this, adUnitId)
             .forNativeAd(nativeAd -> {
                 // Prevent memory leaks if activity was destroyed while loading
                 if (isDestroyed()) {

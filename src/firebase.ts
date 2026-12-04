@@ -16,6 +16,11 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+export const googleWebClientId = (
+  import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ||
+  (firebaseConfig as { oAuthClientId?: string }).oAuthClientId ||
+  ''
+).trim();
 
 function createFirestoreInstance(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId || undefined;
