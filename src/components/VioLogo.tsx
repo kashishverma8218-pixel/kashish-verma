@@ -25,20 +25,20 @@ export const VioLogo: React.FC<VioLogoProps> = ({
 
   return (
     <div className={`flex items-center gap-2 select-none shrink-0 ${className}`}>
-      {/* Official Vio Brand Logo Mark (preserved unmodified) */}
+      {/* Official Vio Brand Logo Mark (transparent background, unmodified icon) */}
       <img
-        src="/assets/logo.png"
+        src="/assets/logo.png?v=2"
         alt="Vio"
         referrerPolicy="no-referrer"
-        className={`${iconSizes[size]} shrink-0 object-contain transition-transform duration-200 group-hover:scale-105`}
+        className={`${iconSizes[size]} shrink-0 object-contain bg-transparent drop-shadow-[0_2px_8px_rgba(113,59,255,0.22)] transition-transform duration-200 group-hover:scale-105`}
       />
 
       {showWordmark && (
-        <div className="flex items-center gap-1.5 sm:gap-2 leading-none whitespace-nowrap">
-          <span className={`font-display font-extrabold ${textSizes[size]} tracking-[-0.03em] vio-gradient-text uppercase`}>
-            VIO
+        <div className="flex items-baseline gap-1 leading-none whitespace-nowrap">
+          <span className={`font-sans font-extrabold ${textSizes[size]} tracking-[-0.04em] text-[var(--ink)]`}>
+            Vio
           </span>
-          <span className="hidden min-[360px]:inline font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.16em] text-[var(--ink-medium)]">
+          <span className="hidden sm:inline font-sans text-[11px] font-medium tracking-tight text-[var(--ink-medium)]">
             streaming
           </span>
         </div>

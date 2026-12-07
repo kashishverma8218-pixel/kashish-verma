@@ -92,7 +92,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       <nav
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--border-subtle)] vio-glass px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-colors"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[var(--border-subtle)] bg-[var(--bg)]/96 backdrop-blur-xl px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-colors"
       >
         <div className="flex items-center justify-around max-w-md mx-auto">
           {/* 1. Home Tab */}

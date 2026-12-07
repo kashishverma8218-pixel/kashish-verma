@@ -351,7 +351,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <X className="h-5 w-5" />
               </button>
-              <VioLogo size="sm" />
+              <VioLogo size="sm" showWordmark={true} />
             </div>
 
             {/* Mobile Account Quick Card */}

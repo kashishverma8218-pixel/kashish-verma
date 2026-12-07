@@ -732,7 +732,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="Vio streaming Home"
               className="flex items-center focus:outline-none group overflow-visible py-0.5 cursor-pointer"
             >
-              <VioLogo size="md" showWordmark={false} />
+              <VioLogo size="md" showWordmark={true} />
             </button>
           </div>
 

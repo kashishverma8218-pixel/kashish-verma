@@ -52,11 +52,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       <div className="relative z-10 flex flex-col items-center text-center px-4 animate-in fade-in zoom-in-95 duration-300">
         <div className="relative mb-6">
           <div className="absolute -inset-1 rounded-[1.75rem] bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] opacity-30 blur-md" />
-          <div className="relative h-24 w-24 sm:h-32 sm:w-32 rounded-3xl p-3 bg-white dark:bg-[#0F172D] border border-[var(--ink-faint)] shadow-2xl flex items-center justify-center overflow-hidden">
+          <div className="relative h-24 w-24 sm:h-32 sm:w-32 rounded-3xl p-2 flex items-center justify-center overflow-visible">
             <img
-              src="/assets/logo.png"
+              src="/assets/logo.png?v=2"
               alt="Vio Streaming Logo"
-              className="w-full h-full object-contain filter drop-shadow-sm"
+              className="w-full h-full object-contain drop-shadow-[0_10px_28px_rgba(113,59,255,0.35)]"
             />
           </div>
         </div>
