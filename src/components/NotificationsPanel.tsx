@@ -94,9 +94,9 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   const getTypeIcon = (type: NotificationItem['type']) => {
     switch (type) {
       case 'upload':
-        return <Film className="h-3.5 w-3.5 text-red-500" />;
+        return <Film className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />;
       case 'reply':
-        return <MessageSquare className="h-3.5 w-3.5 text-sky-500" />;
+        return <MessageSquare className="h-3.5 w-3.5 text-[#713BFF]" />;
       case 'milestone':
         return <Sparkles className="h-3.5 w-3.5 text-amber-500" />;
       case 'subscription':
@@ -120,7 +120,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
               Notifications
             </h3>
             {unreadCount > 0 && (
-              <span className="rounded-full bg-[#FF0000] px-2 py-0.5 text-[10px] font-bold text-white">
+              <span className="rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2 py-0.5 text-[10px] font-bold text-white">
                 {unreadCount} new
               </span>
             )}
@@ -170,7 +170,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
               onClick={() => setActiveTab(tab.id as any)}
               className={`min-h-[34px] rounded-lg px-3 py-1 font-semibold whitespace-nowrap transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-[#FF0000] text-white font-bold shadow-xs'
+                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white font-bold shadow-xs'
                   : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--surface)]'
               }`}
             >
@@ -205,13 +205,13 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                 key={item.id}
                 onClick={() => handleClickItem(item)}
                 className={`group relative flex items-start gap-3 p-3.5 transition-colors cursor-pointer hover:bg-[var(--card-hover)] ${
-                  !item.read ? 'bg-[#FF0000]/[0.05]' : ''
+                  !item.read ? 'bg-[#155EEF]/[0.05] dark:bg-[#00CFE8]/[0.06]' : ''
                 }`}
               >
                 {/* Unread indicator dot */}
                 <div className="pt-2 shrink-0 w-2 flex justify-center">
                   {!item.read && (
-                    <div className="h-2 w-2 rounded-full bg-[#FF0000]" />
+                    <div className="h-2 w-2 rounded-full bg-[#155EEF] dark:bg-[#00CFE8]" />
                   )}
                 </div>
 
@@ -370,7 +370,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                     setNotifyUploads(next);
                     localStorage.setItem('vio_pref_notify_uploads', String(next));
                   }}
-                  className="h-4 w-4 rounded accent-[#FF0000]"
+                  className="h-4 w-4 rounded accent-[#155EEF]"
                 />
               </label>
 
@@ -391,7 +391,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                     setNotifyReplies(next);
                     localStorage.setItem('vio_pref_notify_replies', String(next));
                   }}
-                  className="h-4 w-4 rounded accent-[#FF0000]"
+                  className="h-4 w-4 rounded accent-[#155EEF]"
                 />
               </label>
 
@@ -412,7 +412,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                     setNotifyMilestones(next);
                     localStorage.setItem('vio_pref_notify_milestones', String(next));
                   }}
-                  className="h-4 w-4 rounded accent-[#FF0000]"
+                  className="h-4 w-4 rounded accent-[#155EEF]"
                 />
               </label>
             </div>
@@ -420,7 +420,7 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setShowSettingsModal(false)}
-                className="min-h-[40px] rounded-xl bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors"
+                className="min-h-[40px] rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-4 py-2 text-xs font-bold text-white transition-all cursor-pointer"
               >
                 Save Preferences
               </button>

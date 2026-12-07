@@ -1542,7 +1542,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 onClick={() => handleSelectPublishTarget('reel')}
                 className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
                   publishTarget === 'reel'
-                    ? 'bg-[#FF0000] text-white font-semibold'
+                    ? 'bg-[#155EEF] text-white font-semibold'
                     : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -1599,12 +1599,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 onClick={() => handleSelectPublishTarget('video')}
                 className={`flex items-center gap-3 min-h-[54px] rounded-2xl border p-3 text-left transition-all cursor-pointer ${
                   publishTarget === 'video'
-                    ? 'border-[#3EA6FF] bg-[#3EA6FF]/12 shadow-xs'
+                    ? 'border-[#00CFE8] bg-[#00CFE8]/12 shadow-xs'
                     : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                 }`}
               >
                 <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  publishTarget === 'video' ? 'bg-[#3EA6FF] text-black' : 'bg-[var(--card-hover)] text-[var(--ink)]'
+                  publishTarget === 'video' ? 'bg-[#00CFE8] text-black' : 'bg-[var(--card-hover)] text-[var(--ink)]'
                 }`}>
                   <Video className="h-5 w-5" />
                 </div>
@@ -1619,12 +1619,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 onClick={() => handleSelectPublishTarget('reel')}
                 className={`flex items-center gap-3 min-h-[54px] rounded-2xl border p-3 text-left transition-all cursor-pointer ${
                   publishTarget === 'reel'
-                    ? 'border-[#FF0000] bg-[#FF0000]/12 shadow-xs'
+                    ? 'border-[#155EEF] bg-[#155EEF]/12 shadow-xs'
                     : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                 }`}
               >
                 <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  publishTarget === 'reel' ? 'bg-[#FF0000] text-white' : 'bg-[var(--card-hover)] text-[var(--ink)]'
+                  publishTarget === 'reel' ? 'bg-[#155EEF] text-white' : 'bg-[var(--card-hover)] text-[var(--ink)]'
                 }`}>
                   <Clapperboard className="h-5 w-5" />
                 </div>
@@ -1661,7 +1661,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 }}
                 className={`min-h-[42px] flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
                   sourceTab === 'record'
-                    ? 'bg-[#FF0000] text-white shadow-xs'
+                    ? 'bg-[#155EEF] text-white shadow-xs'
                     : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
                 }`}
               >
@@ -1695,16 +1695,16 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className={`w-full max-w-2xl flex flex-col items-center justify-center text-center rounded-2xl border-2 border-dashed px-6 py-9 sm:py-12 cursor-pointer transition-all ${
                   isDragging
-                    ? 'border-[#3EA6FF] bg-[#3EA6FF]/10 scale-[1.01]'
+                    ? 'border-[#00CFE8] bg-[#00CFE8]/10 scale-[1.01]'
                     : 'border-[var(--ink-faint)] hover:border-[var(--ink-medium)] bg-[var(--surface)]/50'
                 }`}
               >
                 <div
                   className={`flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-full mb-5 transition-transform ${
-                    isDragging ? 'bg-[#3EA6FF]/20 scale-105' : 'bg-[var(--card-hover)]'
+                    isDragging ? 'bg-[#00CFE8]/20 scale-105' : 'bg-[var(--card-hover)]'
                   }`}
                 >
-                  <Upload className={`h-10 w-10 sm:h-11 sm:w-11 ${isDragging ? 'text-[#3EA6FF]' : 'text-[var(--ink-medium)]'}`} />
+                  <Upload className={`h-10 w-10 sm:h-11 sm:w-11 ${isDragging ? 'text-[#00CFE8]' : 'text-[var(--ink-medium)]'}`} />
                 </div>
 
                 <p className="text-base font-bold text-[var(--ink)]">
@@ -1727,7 +1727,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       e.stopPropagation();
                       fileInputRef.current?.click();
                     }}
-                    className="min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#FF0000] text-white px-6 py-2.5 text-sm font-bold hover:bg-[#CC0000] active:scale-95 transition-all shadow-sm cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#155EEF] text-white px-6 py-2.5 text-sm font-bold hover:bg-[#0F4ACC] active:scale-95 transition-all shadow-sm cursor-pointer"
                   >
                     <FolderOpen className="h-4 w-4" />
                     <span>{publishTarget === 'reel' ? 'Choose Short / Reel' : 'Open Gallery / Files'}</span>
@@ -1741,7 +1741,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     }}
                     className="min-h-[44px] inline-flex items-center gap-2 rounded-full border border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] px-5 py-2.5 text-sm font-semibold hover:bg-[var(--card-hover)] transition-all cursor-pointer"
                   >
-                    <Camera className="h-4 w-4 text-[#FF0000]" />
+                    <Camera className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                     <span>{t('upload.recordTab', 'Record Video')}</span>
                   </button>
                 </div>
@@ -1789,7 +1789,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2 z-20">
                       <div className="flex items-center gap-2">
                         {recordingState === 'recording' || recordingState === 'paused' ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-3 py-1 text-xs font-mono font-bold text-white shadow-md tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-3 py-1 text-xs font-mono font-bold text-white shadow-md tabular-nums">
                             <span className={`h-2 w-2 rounded-full bg-white ${recordingState === 'recording' ? 'animate-pulse' : ''}`} />
                             {recordingState === 'paused' ? 'PAUSED' : 'REC'} {formatTime(recordSeconds)}
                           </span>
@@ -1800,7 +1800,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-white border border-white/15">
-                            <Camera className="h-3.5 w-3.5 text-[#FF0000]" />
+                            <Camera className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                             <span>{publishTarget === 'reel' ? '9:16 Reels Camera' : '16:9 Studio Camera'}</span>
                           </span>
                         )}
@@ -1833,7 +1833,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 text-white p-6 text-center z-30">
                         {cameraStarting ? (
                           <>
-                            <Loader2 className="h-8 w-8 animate-spin text-[#FF0000] mb-2" />
+                            <Loader2 className="h-8 w-8 animate-spin text-[#155EEF] dark:text-[#00CFE8] mb-2" />
                             <p className="text-xs font-semibold">Starting camera & microphone...</p>
                           </>
                         ) : (
@@ -1851,7 +1851,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setSourceTab('gallery')}
-                                className="rounded-full bg-[#FF0000] text-white px-4 py-1.5 text-xs font-bold cursor-pointer"
+                                className="rounded-full bg-[#155EEF] text-white px-4 py-1.5 text-xs font-bold cursor-pointer"
                               >
                                 Open Gallery
                               </button>
@@ -1867,7 +1867,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 <div className="p-3.5 border-t border-[var(--ink-faint)] bg-[var(--bg)]/60 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-                      <Sliders className="h-3.5 w-3.5 text-[#FF0000]" />
+                      <Sliders className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                       {t('upload.filters', 'Video Filters')} ({activeFilterPreset.label})
                     </span>
                     <span className="text-[11px] text-[var(--ink-medium)]">
@@ -1885,7 +1885,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           onClick={() => setSelectedFilterId(preset.id)}
                           className={`flex items-center gap-2 shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
                             isSel
-                              ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                              ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                               : 'border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                           }`}
                         >
@@ -1908,7 +1908,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         type="button"
                         disabled={!cameraReady}
                         onClick={handleStartRecording}
-                        className="min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white px-6 py-2 text-xs font-bold shadow-md disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center gap-2 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white px-6 py-2 text-xs font-bold shadow-md disabled:opacity-40 active:scale-95 transition-all cursor-pointer"
                       >
                         <span className="h-3 w-3 rounded-full bg-white" />
                         <span>{t('upload.startRecording', 'Start Recording')}</span>
@@ -1929,7 +1929,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <button
                         type="button"
                         onClick={handleStopRecording}
-                        className="min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white px-6 py-2 text-xs font-bold shadow-md cursor-pointer"
+                        className="min-h-[42px] inline-flex items-center gap-2 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white px-6 py-2 text-xs font-bold shadow-md cursor-pointer"
                       >
                         <Square className="h-3.5 w-3.5 fill-white" />
                         <span>{t('upload.stopRecording', 'Stop & Preview')}</span>
@@ -1969,7 +1969,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setSourceTab('gallery')}
-                    className="text-xs font-medium text-[#3EA6FF] hover:underline"
+                    className="text-xs font-medium text-[#00CFE8] hover:underline"
                   >
                     Back to Gallery upload
                   </button>
@@ -1983,7 +1983,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       placeholder="https://media.w3.org/2010/05/bunny/movie.mp4"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
-                      className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-10 pr-3 text-base sm:text-sm text-[var(--ink)] focus:border-[#3EA6FF] focus:outline-none"
+                      className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-10 pr-3 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
                     />
                   </div>
                   <button
@@ -2056,9 +2056,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         <div
                           className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-all ${
                             isCompleted
-                              ? 'bg-[#3EA6FF] text-black'
+                              ? 'bg-[#00CFE8] text-black'
                               : isCurrent
-                              ? 'border-2 border-[#3EA6FF] bg-[var(--bg)] text-[#3EA6FF]'
+                              ? 'border-2 border-[#00CFE8] bg-[var(--bg)] text-[#00CFE8]'
                               : 'border-2 border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink-medium)] group-hover:border-[var(--ink-medium)]'
                           }`}
                         >
@@ -2068,7 +2068,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       {idx < STEPS.length - 1 && (
                         <div
                           className={`h-[2px] flex-1 mx-1 rounded-full transition-colors ${
-                            idx < currentStepIndex ? 'bg-[#3EA6FF]' : 'bg-[var(--ink-faint)]'
+                            idx < currentStepIndex ? 'bg-[#00CFE8]' : 'bg-[var(--ink-faint)]'
                           }`}
                         />
                       )}
@@ -2125,7 +2125,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handlePublish()}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] text-white px-3.5 py-1.5 text-xs font-bold hover:bg-[#CC0000] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] text-white px-3.5 py-1.5 text-xs font-bold hover:bg-[#0F4ACC] cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Retry Upload</span>
@@ -2179,7 +2179,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           type="button"
                           disabled={isPublishing}
                           onClick={resetSourceSelection}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3EA6FF] hover:underline disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#00CFE8] hover:underline disabled:opacity-50"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                           <span>Change video</span>
@@ -2187,7 +2187,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       </div>
 
                       {/* Title Box */}
-                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#3EA6FF] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
+                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#00CFE8] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
                         <div className="flex items-center justify-between mb-1">
                           <label htmlFor="yt-video-title" className="text-xs font-medium text-[var(--ink-medium)]">
                             Title (required)
@@ -2220,7 +2220,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       </div>
 
                       {/* Description / Caption Box */}
-                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#3EA6FF] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
+                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#00CFE8] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
                         <div className="flex items-center justify-between mb-1">
                           <label htmlFor="yt-video-desc" className="text-xs font-medium text-[var(--ink-medium)]">
                             {publishTarget === 'reel' ? 'Caption (for Shorts & Reels)' : 'Description (optional)'}
@@ -2245,10 +2245,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       </div>
 
                       {/* Hashtags Box (Highlighted for Shorts/Reels, supported for Long Videos too) */}
-                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#FF0000] bg-[var(--surface)] px-3.5 py-2.5 space-y-2 transition-colors">
+                      <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#155EEF] bg-[var(--surface)] px-3.5 py-2.5 space-y-2 transition-colors">
                         <div className="flex items-center justify-between">
                           <label htmlFor="yt-hashtags" className="text-xs font-medium text-[var(--ink-medium)] flex items-center gap-1.5">
-                            <Hash className="h-3.5 w-3.5 text-[#FF0000]" />
+                            <Hash className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                             <span>{publishTarget === 'reel' ? 'Shorts & Reels Hashtags' : 'Hashtags (optional)'}</span>
                           </label>
                           <span className="text-[11px] text-[var(--ink-medium)]">{parsedHashtags.length} added</span>
@@ -2279,7 +2279,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 }}
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                                   active
-                                    ? 'bg-[#FF0000]/15 text-[#FF0000] border border-[#FF0000]/40'
+                                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/40'
                                     : 'bg-[var(--card-hover)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
                                 }`}
                               >
@@ -2304,7 +2304,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               <button
                                 type="button"
                                 onClick={handleCapturePreviewFrame}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[#3EA6FF] hover:text-[#3EA6FF] transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink)] hover:border-[#00CFE8] hover:text-[#00CFE8] transition-colors cursor-pointer"
                               >
                                 <Aperture className="h-3.5 w-3.5" />
                                 <span>Capture Frame</span>
@@ -2330,7 +2330,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             disabled={isUploadingThumb}
                             className={`aspect-video flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-xs transition-colors p-2 cursor-pointer ${
                               customThumbnailUrl
-                                ? 'border-[#3EA6FF] bg-[#3EA6FF]/10 text-[#3EA6FF]'
+                                ? 'border-[#00CFE8] bg-[#00CFE8]/10 text-[#00CFE8]'
                                 : 'border-[var(--ink-faint)] hover:border-[var(--ink-medium)] bg-[var(--surface)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -2400,7 +2400,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                            <Sliders className="h-3.5 w-3.5 text-[#FF0000]" />
+                            <Sliders className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                             {t('upload.filters', 'Video Filters')}
                           </span>
                           <span className="text-[11px] font-medium text-[var(--ink-medium)]">
@@ -2418,7 +2418,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 onClick={() => setSelectedFilterId(preset.id)}
                                 className={`flex items-center gap-1.5 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
                                   isSel
-                                    ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                                    ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                                     : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                                 }`}
                               >
@@ -2440,7 +2440,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             id="yt-category"
                             value={category}
                             onChange={(e) => setCategory(e.target.value)}
-                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#3EA6FF] focus:outline-none"
+                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
                           >
                             {CATEGORIES.filter((c) => c !== 'All' && c !== 'Recently Uploaded' && c !== 'Custom Feed' && c !== 'Reels' && c !== 'Trending').map((c) => (
                               <option key={c} value={c}>
@@ -2459,7 +2459,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             id="yt-language"
                             value={videoLanguage}
                             onChange={(e) => setVideoLanguage(e.target.value)}
-                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#3EA6FF] focus:outline-none"
+                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
                           >
                             {CONTENT_LANGUAGES.map((lang) => (
                               <option key={lang} value={lang}>
@@ -2477,7 +2477,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             id="yt-channel"
                             value={channelId}
                             onChange={(e) => setChannelId(e.target.value)}
-                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#3EA6FF] focus:outline-none"
+                            className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
                           >
                             {channels.map((ch) => (
                               <option key={ch.id} value={ch.id}>
@@ -2509,7 +2509,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             onClick={() => handleSelectPublishTarget('video')}
                             className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
                               publishTarget === 'video'
-                                ? 'border-[#3EA6FF] bg-[#3EA6FF]/10'
+                                ? 'border-[#00CFE8] bg-[#00CFE8]/10'
                                 : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                             }`}
                           >
@@ -2524,7 +2524,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             onClick={() => handleSelectPublishTarget('reel')}
                             className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
                               publishTarget === 'reel'
-                                ? 'border-[#FF0000] bg-[#FF0000]/10'
+                                ? 'border-[#155EEF] bg-[#155EEF]/10'
                                 : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                             }`}
                           >
@@ -2540,7 +2540,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-4 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-                            <Scissors className="h-4 w-4 text-[#FF0000]" />
+                            <Scissors className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                             <span>Trim Clip</span>
                           </div>
                           <div className="flex items-center gap-2">
@@ -2564,7 +2564,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                       : videoDuration
                                   );
                                 }}
-                                className="text-[11px] font-semibold text-[#3EA6FF] hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-[#00CFE8] hover:underline cursor-pointer"
                               >
                                 Reset trim
                               </button>
@@ -2578,7 +2578,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             <button
                               type="button"
                               onClick={() => setTrimEnd(Math.min(videoDuration, trimStart + MAX_SHORTS_DURATION_SECONDS))}
-                              className="shrink-0 rounded-full bg-[#FF0000] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                              className="shrink-0 rounded-full bg-[#155EEF] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
                             >
                               Auto-trim 3:00
                             </button>
@@ -2619,7 +2619,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                   previewVideoRef.current.currentTime = Math.max(0, nextStart);
                                 }
                               }}
-                              className="w-full accent-[#3EA6FF] cursor-pointer"
+                              className="w-full accent-[#00CFE8] cursor-pointer"
                             />
                           </div>
 
@@ -2653,7 +2653,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 const nextEnd = Math.max(trimStart + 1, parseFloat(e.target.value));
                                 setTrimEnd(Math.min(videoDuration, nextEnd));
                               }}
-                              className="w-full accent-[#FF0000] cursor-pointer"
+                              className="w-full accent-[#155EEF] cursor-pointer"
                             />
                           </div>
                         </div>
@@ -2663,7 +2663,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-4 space-y-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-                            <Crop className="h-4 w-4 text-[#3EA6FF]" />
+                            <Crop className="h-4 w-4 text-[#00CFE8]" />
                             <span>Crop &amp; Aspect Framing</span>
                           </div>
                           <div className="flex items-center rounded-lg bg-[var(--card-hover)] p-0.5 text-[11px] font-semibold">
@@ -2680,7 +2680,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               type="button"
                               onClick={() => setCropFit('cover')}
                               className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                                cropFit === 'cover' ? 'bg-[#FF0000] text-white' : 'text-[var(--ink-medium)]'
+                                cropFit === 'cover' ? 'bg-[#155EEF] text-white' : 'text-[var(--ink-medium)]'
                               }`}
                             >
                               Fill / Crop
@@ -2696,7 +2696,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               onClick={() => setCropAspect(ratio)}
                               className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
                                 cropAspect === ratio
-                                  ? 'border-[#3EA6FF] bg-[#3EA6FF]/15 text-[#3EA6FF]'
+                                  ? 'border-[#00CFE8] bg-[#00CFE8]/15 text-[#00CFE8]'
                                   : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                               }`}
                             >
@@ -2725,7 +2725,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             aria-checked={isMutedAudio}
                             onClick={() => setIsMutedAudio((m) => !m)}
                             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
-                              isMutedAudio ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                              isMutedAudio ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                             }`}
                           >
                             <span
@@ -2748,7 +2748,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           value={tagInput}
                           onChange={(e) => setTagInput(e.target.value)}
                           onKeyDown={handleAddTag}
-                          className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3.5 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#3EA6FF] focus:outline-none"
+                          className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3.5 py-2 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
                         />
                         <div className="flex flex-wrap gap-1.5">
                           {tags.map((tag) => (
@@ -2787,7 +2787,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               key={opt.id}
                               className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-xs ${
                                 commentsControl === opt.id
-                                  ? 'border-[#3EA6FF] bg-[#3EA6FF]/10 font-semibold'
+                                  ? 'border-[#00CFE8] bg-[#00CFE8]/10 font-semibold'
                                   : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)]'
                               }`}
                             >
@@ -2796,7 +2796,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 name="commentsControl"
                                 checked={commentsControl === opt.id}
                                 onChange={() => setCommentsControl(opt.id as any)}
-                                className="accent-[#3EA6FF]"
+                                className="accent-[#00CFE8]"
                               />
                               <span>{opt.label}</span>
                             </label>
@@ -2845,7 +2845,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             aria-checked={hideLikes}
                             onClick={() => setHideLikes(!hideLikes)}
                             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
-                              hideLikes ? 'bg-[#3EA6FF]' : 'bg-[var(--ink-faint)]'
+                              hideLikes ? 'bg-[#00CFE8]' : 'bg-[var(--ink-faint)]'
                             }`}
                           >
                             <span
@@ -2870,7 +2870,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             aria-checked={allowRemix}
                             onClick={() => setAllowRemix(!allowRemix)}
                             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
-                              allowRemix ? 'bg-[#3EA6FF]' : 'bg-[var(--ink-faint)]'
+                              allowRemix ? 'bg-[#00CFE8]' : 'bg-[var(--ink-faint)]'
                             }`}
                           >
                             <span
@@ -2895,7 +2895,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             aria-checked={ageRestricted}
                             onClick={() => setAgeRestricted(!ageRestricted)}
                             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors cursor-pointer ${
-                              ageRestricted ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                              ageRestricted ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                             }`}
                           >
                             <span
@@ -3020,7 +3020,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 key={opt.id}
                                 className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${
                                   isSelected
-                                    ? 'border-[#3EA6FF] bg-[#3EA6FF]/10'
+                                    ? 'border-[#00CFE8] bg-[#00CFE8]/10'
                                     : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)]'
                                 }`}
                               >
@@ -3029,7 +3029,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                   name="visibility"
                                   checked={isSelected}
                                   onChange={() => setVisibility(opt.id)}
-                                  className="mt-1 accent-[#3EA6FF]"
+                                  className="mt-1 accent-[#00CFE8]"
                                 />
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
@@ -3061,7 +3061,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           aria-checked={notifySubscribers}
                           onClick={() => setNotifySubscribers(!notifySubscribers)}
                           className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
-                            notifySubscribers ? 'bg-[#3EA6FF]' : 'bg-[var(--ink-faint)]'
+                            notifySubscribers ? 'bg-[#00CFE8]' : 'bg-[var(--ink-faint)]'
                           }`}
                         >
                           <span
@@ -3165,7 +3165,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-[11px] text-[var(--ink-medium)]">Video link</div>
-                          <div className="text-xs font-medium text-[#3EA6FF] truncate mt-0.5">
+                          <div className="text-xs font-medium text-[#00CFE8] truncate mt-0.5">
                             {previewShareLink}
                           </div>
                         </div>
@@ -3225,8 +3225,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         uploadPhase === 'uploading' ||
                         uploadPhase === 'verifying' ||
                         uploadPhase === 'processing'
-                      ? 'bg-[#FF0000]'
-                      : 'bg-[#3EA6FF]'
+                      ? 'bg-[#155EEF]'
+                      : 'bg-[#00CFE8]'
                   }`}
                   style={{
                     width: `${
@@ -3252,7 +3252,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   uploadPhase === 'uploading' ||
                   uploadPhase === 'verifying' ||
                   uploadPhase === 'processing' ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#FF0000] shrink-0" />
+                    <Loader2 className="h-4 w-4 animate-spin text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
                   ) : uploadPhase === 'paused' ? (
                     <Pause className="h-4 w-4 text-amber-500 shrink-0" />
                   ) : uploadPhase === 'completed' ? (
@@ -3260,7 +3260,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   ) : uploadPhase === 'failed' ? (
                     <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4 text-[#3EA6FF] shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-[#00CFE8] shrink-0" />
                   )}
 
                   <span className="truncate font-medium text-[var(--ink)]">
@@ -3319,7 +3319,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handlePublish()}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] hover:bg-[#CC0000] px-4 py-1.5 text-xs font-bold text-white shadow-sm cursor-pointer"
+                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] px-4 py-1.5 text-xs font-bold text-white shadow-sm cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>Retry Upload</span>
@@ -3352,7 +3352,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         }}
                         className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors disabled:opacity-40 cursor-pointer"
                       >
-                        <Zap className="h-3.5 w-3.5 text-[#FF0000]" />
+                        <Zap className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                         <span>
                           {!currentUser
                             ? signingInGoogle
@@ -3390,7 +3390,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       className={`min-h-[40px] inline-flex items-center gap-2 rounded-full px-6 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer ${
                         isPublishing || signingInGoogle
                           ? 'bg-[var(--ink-faint)] text-[var(--ink-medium)] cursor-not-allowed'
-                          : 'bg-[#FF0000] hover:bg-[#CC0000] active:scale-95'
+                          : 'bg-[#155EEF] hover:bg-[#0F4ACC] active:scale-95'
                       }`}
                     >
                       {isPublishing ? (

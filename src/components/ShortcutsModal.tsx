@@ -48,7 +48,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({ isOpen, onClose 
       >
         <div className="flex items-center justify-between pb-4 border-b border-[var(--ink-faint)]">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0000]/10 text-[#FF0000]">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]">
               <Keyboard className="h-4 w-4" />
             </div>
             <h3 className="text-base font-bold text-[var(--ink)]">

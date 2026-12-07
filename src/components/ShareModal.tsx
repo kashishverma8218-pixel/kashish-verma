@@ -98,7 +98,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between gap-2 pb-4 border-b border-[var(--ink-faint)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FF0000]/15 text-[var(--accent-ink)]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#155EEF]/15 text-[var(--accent-ink)]">
               <Share2 className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -159,7 +159,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   readOnly
                   value={shareUrl}
                   onClick={(e) => (e.target as HTMLInputElement).select()}
-                  className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-xs font-mono text-[var(--ink)] select-all focus:outline-none focus:border-[#FF0000]"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-xs font-mono text-[var(--ink)] select-all focus:outline-none focus:border-[#155EEF]"
                 />
                 <button
                   type="button"
@@ -167,7 +167,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   className={`min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer ${
                     copiedLink
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-[#FF0000] text-white hover:bg-[#CC0000]'
+                      : 'bg-[#155EEF] text-white hover:bg-[#0F4ACC]'
                   }`}
                 >
                   {copiedLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -183,7 +183,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   type="checkbox"
                   checked={includeTimestamp}
                   onChange={(e) => setIncludeTimestamp(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#FF0000]"
+                  className="h-4 w-4 rounded accent-[#155EEF]"
                 />
                 <Clock className="h-4 w-4 text-[var(--ink-medium)]" />
                 <span>
@@ -202,7 +202,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                   <button
                     type="button"
                     onClick={handleNativeShare}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-ink)]/40 bg-[#FF0000]/10 px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[#FF0000]/20 transition-colors cursor-pointer"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-ink)]/40 bg-[#155EEF]/10 px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[#155EEF]/20 transition-colors cursor-pointer"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>System Share</span>
@@ -244,7 +244,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 rows={3}
                 value={embedCode}
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3 text-xs font-mono text-[var(--ink)] select-all focus:outline-none focus:border-[#FF0000] resize-none"
+                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3 text-xs font-mono text-[var(--ink)] select-all focus:outline-none focus:border-[#155EEF] resize-none"
               />
             </div>
 
@@ -255,7 +255,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 className={`min-h-[44px] w-full sm:w-auto flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer ${
                   copiedEmbed
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-[#FF0000] text-white hover:bg-[#CC0000]'
+                    : 'bg-[#155EEF] text-white hover:bg-[#0F4ACC]'
                 }`}
               >
                 {copiedEmbed ? <Check className="h-4 w-4" /> : <Code className="h-4 w-4" />}

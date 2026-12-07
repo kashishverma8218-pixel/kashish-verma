@@ -348,7 +348,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <h1 className="text-xl font-black text-[var(--ink)] tracking-tight">
                   {channel.name} Studio
                 </h1>
-                <span className="rounded-md bg-[#FF0000]/15 px-2 py-0.5 text-[10px] font-bold text-[#FF0000] uppercase tracking-wider">
+                <span className="rounded-md bg-[#155EEF]/15 px-2 py-0.5 text-[10px] font-bold text-[#155EEF] dark:text-[#00CFE8] uppercase tracking-wider">
                   Creator Dashboard
                 </span>
               </div>
@@ -374,7 +374,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             <button
               type="button"
               onClick={() => onOpenUpload('reel')}
-              className="min-h-[44px] flex items-center gap-2 rounded-full bg-[#FF0000] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#CC0000] active:scale-95 transition-all cursor-pointer"
+              className="min-h-[44px] flex items-center gap-2 rounded-full bg-[#155EEF] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] active:scale-95 transition-all cursor-pointer"
             >
               <Clapperboard className="h-4 w-4" />
               <span>Upload Shorts / Reels</span>
@@ -401,9 +401,9 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`min-h-[38px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`min-h-[38px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isSel
-                    ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
+                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -450,7 +450,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
               <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
                 <span>Followers</span>
-                <Users className="h-4 w-4 text-[#FF0000]" />
+                <Users className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
               </div>
               <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
                 {channel.subscribersCount.toLocaleString()}
@@ -512,7 +512,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   <div className="flex-1 space-y-3">
                     <h4
                       onClick={() => onPlayVideo(latestVideo)}
-                      className="text-base font-bold text-[var(--ink)] hover:text-[#FF0000] transition-colors cursor-pointer line-clamp-2"
+                      className="text-base font-bold text-[var(--ink)] hover:text-[#155EEF] transition-colors cursor-pointer line-clamp-2"
                     >
                       {latestVideo.title}
                     </h4>
@@ -556,7 +556,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 </div>
               ) : (
                 <div className="py-12 px-4 text-center">
-                  <div className="h-14 w-14 rounded-2xl bg-[#FF0000]/10 text-[#FF0000] flex items-center justify-center mx-auto mb-3 shadow-xs">
+                  <div className="h-14 w-14 rounded-2xl bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] flex items-center justify-center mx-auto mb-3 shadow-xs">
                     <Film className="h-7 w-7" />
                   </div>
                   <h4 className="text-sm font-bold text-[var(--ink)]">No Videos Uploaded Yet</h4>
@@ -566,7 +566,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenUpload('video')}
-                    className="mt-4 px-5 py-2 min-h-[42px] rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+                    className="mt-4 px-5 py-2 min-h-[42px] rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
                   >
                     Upload First Video
                   </button>
@@ -584,7 +584,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenUpload('video')}
-                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#FF0000]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#155EEF]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)] text-[var(--bg)] shadow-xs group-hover:scale-105 transition-transform">
@@ -595,16 +595,16 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <div className="text-[11px] text-[var(--ink-medium)] truncate">16:9 widescreen · MP4, MOV, WebM</div>
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#FF0000] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#155EEF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onOpenUpload('reel')}
-                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#FF0000]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#155EEF]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF0000] text-white shadow-xs group-hover:scale-105 transition-transform">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#155EEF] text-white shadow-xs group-hover:scale-105 transition-transform">
                       <Clapperboard className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
@@ -612,16 +612,16 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <div className="text-[11px] text-[var(--ink-medium)] truncate">9:16 vertical feed · Up to 3 min</div>
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#FF0000] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#155EEF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('customization')}
-                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#3EA6FF]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-3.5 hover:border-[#00CFE8]/40 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3EA6FF] text-[#0F0F0F] shadow-xs group-hover:scale-105 transition-transform">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00CFE8] text-[#080D1C] shadow-xs group-hover:scale-105 transition-transform">
                       <Paintbrush className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
@@ -629,7 +629,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <div className="text-[11px] text-[var(--ink-medium)] truncate">Update banner, avatar & bio</div>
                     </div>
                   </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#3EA6FF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#00CFE8] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
                 </button>
 
                 <button
@@ -656,7 +656,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FF0000] text-white shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#155EEF] text-white shadow-sm">
                   <Activity className="h-5 w-5" />
                 </div>
                 <div>
@@ -702,7 +702,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               </div>
               <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
                 <span className="text-[11px] font-medium text-[var(--ink-medium)] block mb-0.5">Failed Jobs</span>
-                <div className={`text-xl font-black font-mono tabular-nums ${failedVideosCount > 0 ? 'text-[#FF0000]' : 'text-[var(--ink)]'}`}>
+                <div className={`text-xl font-black font-mono tabular-nums ${failedVideosCount > 0 ? 'text-[#155EEF] dark:text-[#00CFE8]' : 'text-[var(--ink)]'}`}>
                   {failedVideosCount}
                 </div>
                 <span className="text-[10px] text-[var(--ink-medium)]">Needs attention</span>
@@ -785,7 +785,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenUpload(contentMediaType === 'reels' ? 'reel' : 'video')}
-                className="min-h-[42px] flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#CC0000] shrink-0 cursor-pointer"
+                className="min-h-[42px] flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#0F4ACC] shrink-0 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{contentMediaType === 'reels' ? 'Upload Short / Reel' : 'Upload Long Video'}</span>
@@ -848,7 +848,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                               <div className="min-w-0 flex-1">
                                 <h4
                                   onClick={() => onPlayReel?.(reel.id)}
-                                  className="font-bold text-[var(--ink)] hover:text-[#FF0000] transition-colors cursor-pointer line-clamp-1"
+                                  className="font-bold text-[var(--ink)] hover:text-[#155EEF] transition-colors cursor-pointer line-clamp-1"
                                 >
                                   {reel.title}
                                 </h4>
@@ -892,7 +892,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                     onDeleteReel?.(reel.id);
                                     setConfirmDeleteId(null);
                                   }}
-                                  className="min-h-[34px] rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                  className="min-h-[34px] rounded-lg bg-[#155EEF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                                 >
                                   Confirm Delete
                                 </button>
@@ -911,7 +911,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                   onClick={() => onPlayReel?.(reel.id)}
                                   title="Play Reel"
                                   aria-label={`Play ${reel.title}`}
-                                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#3EA6FF] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#00CFE8] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                                 >
                                   <Play className="h-4 w-4" />
                                 </button>
@@ -921,7 +921,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                     onClick={() => setConfirmDeleteId(reel.id)}
                                     title="Delete Reel"
                                     aria-label={`Delete ${reel.title}`}
-                                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#FF0000] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                                    className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#155EEF] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </button>
@@ -959,7 +959,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenUpload('video')}
-                  className="px-4 py-1.5 min-h-[38px] rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+                  className="px-4 py-1.5 min-h-[38px] rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
                 >
                   Upload Long Video
                 </button>
@@ -1015,7 +1015,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             <div className="min-w-0 flex-1">
                               <h4
                                 onClick={() => onPlayVideo(vid)}
-                                className="font-bold text-[var(--ink)] hover:text-[#FF0000] transition-colors cursor-pointer line-clamp-1"
+                                className="font-bold text-[var(--ink)] hover:text-[#155EEF] transition-colors cursor-pointer line-clamp-1"
                               >
                                 {vid.title}
                               </h4>
@@ -1072,7 +1072,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                   onDeleteVideo(vid.id);
                                   setConfirmDeleteId(null);
                                 }}
-                                className="min-h-[34px] rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                className="min-h-[34px] rounded-lg bg-[#155EEF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                               >
                                 Confirm Delete
                               </button>
@@ -1091,7 +1091,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                 onClick={() => onPlayVideo(vid)}
                                 title="Play Video"
                                 aria-label={`Play ${vid.title}`}
-                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#3EA6FF] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#00CFE8] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                               >
                                 <Play className="h-4 w-4" />
                               </button>
@@ -1118,7 +1118,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                 onClick={() => setConfirmDeleteId(vid.id)}
                                 title="Delete Video"
                                 aria-label={`Delete ${vid.title}`}
-                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#FF0000] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-[#155EEF] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -1178,7 +1178,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                           {formatViews(item.views).replace(' views', '')}
                         </span>
                         <div
-                          className="w-full max-w-[48px] rounded-t-xl bg-[#FF0000] group-hover:bg-[#CC0000] transition-all shadow-xs"
+                          className="w-full max-w-[48px] rounded-t-xl bg-[#155EEF] group-hover:bg-[#0F4ACC] transition-all shadow-xs"
                           style={{ height: `${heightPct}%` }}
                           title={`${item.title}: ${item.views.toLocaleString()} views`}
                         />
@@ -1289,7 +1289,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     onClick={() => onDeleteComment(comment.videoId, comment.id)}
                     title="Delete Comment"
                     aria-label="Delete Comment"
-                    className="p-2 rounded-lg text-[var(--ink-medium)] hover:text-[#FF0000] hover:bg-[var(--card-hover)] shrink-0 transition-colors cursor-pointer"
+                    className="p-2 rounded-lg text-[var(--ink-medium)] hover:text-[#155EEF] hover:bg-[var(--card-hover)] shrink-0 transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1328,7 +1328,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 type="text"
                 value={channelName}
                 onChange={(e) => setChannelName(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 required
               />
             </div>
@@ -1341,7 +1341,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 type="text"
                 value={channelHandle}
                 onChange={(e) => setChannelHandle(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 required
               />
             </div>
@@ -1354,7 +1354,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 rows={3}
                 value={channelBio}
                 onChange={(e) => setChannelBio(e.target.value)}
-                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none resize-none"
+                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none resize-none"
               />
             </div>
 
@@ -1373,7 +1373,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   type="button"
                   onClick={() => avatarUploadRef.current?.click()}
                   disabled={customUploading !== null}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#FF0000] hover:text-[#FF0000] transition-colors cursor-pointer"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#155EEF] hover:text-[#155EEF] transition-colors cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{customUploading === 'avatar' ? 'Uploading...' : 'Upload Photo'}</span>
@@ -1402,7 +1402,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   value={channelAvatar.startsWith('data:') ? '' : channelAvatar}
                   placeholder="Or paste avatar image URL..."
                   onChange={(e) => setChannelAvatar(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                  className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 />
               </div>
             </div>
@@ -1416,7 +1416,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   type="button"
                   onClick={() => bannerUploadRef.current?.click()}
                   disabled={customUploading !== null}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#FF0000] hover:text-[#FF0000] transition-colors cursor-pointer"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#155EEF] hover:text-[#155EEF] transition-colors cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   <span>{customUploading === 'banner' ? 'Uploading...' : 'Upload Banner'}</span>
@@ -1448,7 +1448,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 value={channelBanner.startsWith('data:') ? '' : channelBanner}
                 placeholder="Or paste banner image URL..."
                 onChange={(e) => setChannelBanner(e.target.value)}
-                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               />
             </div>
 
@@ -1456,7 +1456,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <button
                 type="submit"
                 disabled={customUploading !== null}
-                className="min-h-[44px] w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#FF0000] px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#CC0000] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-[#155EEF] px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
               >
                 <Save className="h-4 w-4" />
                 <span>Save Channel Changes</span>
@@ -1596,7 +1596,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
                   <span>Watch Page Ads</span>
-                  <Play className="h-4 w-4 text-[#FF0000]" />
+                  <Play className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                 </div>
                 <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
                   {watchAdsSplit.formattedCreatorShare}
@@ -1609,7 +1609,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
                   <span>Reels Feed Ads</span>
-                  <Clapperboard className="h-4 w-4 text-[#3EA6FF]" />
+                  <Clapperboard className="h-4 w-4 text-[#00CFE8]" />
                 </div>
                 <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
                   {reelsAdsSplit.formattedCreatorShare}
@@ -1658,7 +1658,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <span className="text-xs font-bold text-[var(--ink)]">
                       Tier 1: Fan Funding, Memberships & Super Thanks
                     </span>
-                    <span className="text-[11px] font-bold text-[#3EA6FF] tabular-nums">
+                    <span className="text-[11px] font-bold text-[#00CFE8] tabular-nums">
                       500 followers · 3 uploads
                     </span>
                   </div>
@@ -1671,7 +1671,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                        <div className="h-full bg-[#3EA6FF] rounded-full transition-all" style={{ width: `${tier1SubsPct}%` }} />
+                        <div className="h-full bg-[#00CFE8] rounded-full transition-all" style={{ width: `${tier1SubsPct}%` }} />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1720,7 +1720,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                        <div className="h-full bg-[#FF0000] rounded-full transition-all" style={{ width: `${tier2SubsPct}%` }} />
+                        <div className="h-full bg-[#155EEF] rounded-full transition-all" style={{ width: `${tier2SubsPct}%` }} />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1732,7 +1732,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                          <div className="h-full bg-[#3EA6FF] rounded-full transition-all" style={{ width: `${Math.max(4, tier2HoursPct)}%` }} />
+                          <div className="h-full bg-[#00CFE8] rounded-full transition-all" style={{ width: `${Math.max(4, tier2HoursPct)}%` }} />
                         </div>
                       </div>
                       <div>
@@ -2009,8 +2009,8 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             <span
                               className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
                                 item.kind === 'reel'
-                                  ? 'bg-[#FF0000]/15 text-[#FF0000]'
-                                  : 'bg-[#3EA6FF]/15 text-[#3EA6FF]'
+                                  ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                                  : 'bg-[#00CFE8]/15 text-[#00CFE8]'
                               }`}
                             >
                               {item.kind === 'reel' ? 'Reel' : 'Video'}
@@ -2066,7 +2066,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF0000] text-white shadow-md">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#155EEF] text-white shadow-md">
                   <SlidersHorizontal className="h-6 w-6" />
                 </div>
                 <div>
@@ -2074,7 +2074,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <h2 className="text-xl font-black text-[var(--ink)]">
                       Color & Framing Lab
                     </h2>
-                    <span className="rounded-md bg-[#FF0000]/10 px-2.5 py-0.5 text-xs font-bold text-[#FF0000]">
+                    <span className="rounded-md bg-[#155EEF]/10 px-2.5 py-0.5 text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]">
                       Studio Preview
                     </span>
                   </div>
@@ -2152,7 +2152,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 {/* Left: Video Preview Canvas */}
                 <div className="lg:col-span-8 rounded-3xl border border-[var(--ink-faint)] bg-black p-4 shadow-xl flex flex-col items-center justify-center relative overflow-hidden">
                   <div
-                    className={`relative overflow-hidden rounded-2xl bg-[#181818] transition-all duration-300 ${
+                    className={`relative overflow-hidden rounded-2xl bg-[#0F172D] transition-all duration-300 ${
                       aiTools.shortsFormat
                         ? 'w-[min(280px,100%)] aspect-[9/16] max-h-[65vh]'
                         : 'w-full aspect-video max-h-[460px]'
@@ -2191,7 +2191,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     {/* Active Processing Indicator */}
                     {isProcessingAI && (
                       <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-3 z-30 animate-in fade-in">
-                        <RefreshCw className="h-8 w-8 animate-spin text-[#FF0000]" />
+                        <RefreshCw className="h-8 w-8 animate-spin text-[#155EEF] dark:text-[#00CFE8]" />
                         <span className="text-sm font-bold">Applying color LUT & framing preset...</span>
                       </div>
                     )}
@@ -2199,7 +2199,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 
                   {/* Status Banner */}
                   {aiStatusMsg && (
-                    <div className="mt-3 px-3 py-1 rounded-full bg-[#FF0000] text-white text-xs font-semibold shadow-md animate-in fade-in">
+                    <div className="mt-3 px-3 py-1 rounded-full bg-[#155EEF] text-white text-xs font-semibold shadow-md animate-in fade-in">
                       {aiStatusMsg}
                     </div>
                   )}
@@ -2209,7 +2209,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <div className="lg:col-span-4 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-                      <SlidersHorizontal className="h-4 w-4 text-[#FF0000]" />
+                      <SlidersHorizontal className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                       Studio Adjustments
                     </h3>
                     <p className="text-[11px] text-[var(--ink-medium)] mt-0.5">
@@ -2285,7 +2285,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                               style={{ width: '40px', height: '40px' }}
                               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                                 isActive
-                                  ? 'bg-[#FF0000] text-white shadow-sm'
+                                  ? 'bg-[#155EEF] text-white shadow-sm'
                                   : 'bg-[var(--bg)] hover:bg-[var(--card-hover)] border border-[var(--ink-faint)] text-[var(--ink)]'
                               }`}
                             >
@@ -2305,7 +2305,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             onClick={() => toggleTool(tool.key)}
                             className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-all cursor-pointer ${
                               isActive
-                                ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                                ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)]'
                             }`}
                           >
@@ -2322,7 +2322,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       type="button"
                       onClick={handleRunRender}
                       disabled={isProcessingAI}
-                      className="flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-xl bg-[#FF0000] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#CC0000] disabled:opacity-50 transition-all cursor-pointer"
+                      className="flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] disabled:opacity-50 transition-all cursor-pointer"
                     >
                       <Save className="h-4 w-4" />
                       <span>Apply Preview Preset</span>

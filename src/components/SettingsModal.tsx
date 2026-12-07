@@ -169,7 +169,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setActiveTab('account')}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === 'account'
-                    ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -182,7 +182,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setActiveTab('playback')}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === 'playback'
-                    ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -195,7 +195,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setActiveTab('notifications')}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === 'notifications'
-                    ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -208,7 +208,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setActiveTab('privacy')}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === 'privacy'
-                    ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -221,7 +221,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 onClick={() => setActiveTab('appearance')}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   activeTab === 'appearance'
-                    ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                    ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                     : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -273,9 +273,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {currentUser ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-14 w-14 rounded-full overflow-hidden ring-2 ring-[#FF0000]/40 shrink-0 bg-[#FF0000]/15 flex items-center justify-center">
+                    <div className="h-14 w-14 rounded-full overflow-hidden ring-2 ring-[#155EEF]/40 shrink-0 bg-[#155EEF]/15 flex items-center justify-center">
                       {avatarFailed || !(userProfile?.photoURL || currentUser.photoURL) ? (
-                        <span className="text-lg font-bold text-[#FF0000]">
+                        <span className="text-lg font-bold text-[#155EEF] dark:text-[#00CFE8]">
                           {(userProfile?.displayName || currentUser.displayName || 'V').charAt(0).toUpperCase()}
                         </span>
                       ) : (
@@ -330,7 +330,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               ) : (
                 <div className="p-6 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] text-center">
-                  <div className="h-12 w-12 mx-auto mb-3 rounded-full bg-[#FF0000] text-white flex items-center justify-center shadow-lg">
+                  <div className="h-12 w-12 mx-auto mb-3 rounded-full bg-[#155EEF] text-white flex items-center justify-center shadow-lg">
                     <User className="h-6 w-6" />
                   </div>
                   <h4 className="text-base font-bold text-[var(--ink)]">Sign in to your Vio streaming account</h4>
@@ -343,7 +343,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClose();
                       onOpenAuth?.();
                     }}
-                    className="mt-4 min-h-[42px] px-5 py-2 rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer"
+                    className="mt-4 min-h-[42px] px-5 py-2 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold shadow-md transition-all active:scale-95 cursor-pointer"
                   >
                     Sign in to Vio streaming
                   </button>
@@ -357,7 +357,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="text-xs font-semibold text-[var(--ink)]">Channel Membership & Revenue</div>
                     <div className="text-[11px] text-[var(--ink-medium)]">Track 30% creator payouts & follower perks</div>
                   </div>
-                  <span className="text-xs font-bold text-[#FF0000]">Active</span>
+                  <span className="text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]">Active</span>
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:bg-[var(--card-hover)] transition-colors">
@@ -384,7 +384,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   onClick={handleAutoplayToggle}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    autoplayNext ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    autoplayNext ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -409,7 +409,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => handleQualityChange(q)}
                       className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                         defaultQuality === q
-                          ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                          ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                           : 'border-[var(--ink-faint)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                       }`}
                     >
@@ -429,7 +429,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   onClick={handleAmbientToggle}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    ambientMode ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    ambientMode ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -450,7 +450,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   onClick={handleSubtitlesToggle}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    subtitlesEnabled ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    subtitlesEnabled ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -465,7 +465,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)]">
                 <div>
                   <div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-                    <Server className="h-3.5 w-3.5 text-[#FF0000] shrink-0" />
+                    <Server className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
                     <span>Cloud Streaming & HLS Transcoding</span>
                   </div>
                   <div className="text-[11px] text-[var(--ink-medium)]">Adaptive bitrate ladder (360p–1080p) & storage inspection</div>
@@ -498,7 +498,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    notifyUploads ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    notifyUploads ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -523,7 +523,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    notifyReplies ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    notifyReplies ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -548,7 +548,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    notifyMilestones ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    notifyMilestones ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -573,7 +573,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    notifySound ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    notifySound ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -603,7 +603,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    saveHistory ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    saveHistory ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -648,7 +648,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     showSavedBadge();
                   }}
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    restrictedMode ? 'bg-[#FF0000]' : 'bg-[var(--ink-faint)]'
+                    restrictedMode ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                   }`}
                 >
                   <span
@@ -675,7 +675,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                     className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       isDarkMode
-                        ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                        ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                         : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)] text-[var(--ink)]'
                     }`}
                   >
@@ -694,7 +694,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }}
                     className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       !isDarkMode
-                        ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                        ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                         : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)] text-[var(--ink)]'
                     }`}
                   >
@@ -709,7 +709,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div className="p-4 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
-                  <Globe className="h-4 w-4 text-[#FF0000]" />
+                  <Globe className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                   <span>{t('nav.language', 'Language')} & Region</span>
                 </div>
                 <p className="text-[11px] text-[var(--ink-medium)]">
@@ -726,7 +726,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }}
                       className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer ${
                         language === opt.code
-                          ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                          ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                           : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)] text-[var(--ink)]'
                       }`}
                     >

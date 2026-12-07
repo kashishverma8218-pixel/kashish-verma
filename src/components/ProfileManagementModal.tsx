@@ -122,7 +122,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--ink-faint)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF0000] text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#155EEF] text-white">
               <User className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -182,7 +182,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                       e.currentTarget.src = PRESET_AVATARS[0];
                     }
                   }}
-                  className="h-16 w-16 rounded-full object-cover ring-2 ring-[#FF0000] shadow-md bg-[var(--bg)]"
+                  className="h-16 w-16 rounded-full object-cover ring-2 ring-[#155EEF] shadow-md bg-[var(--bg)]"
                 />
                 <button
                   type="button"
@@ -190,7 +190,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                   disabled={uploadingField !== null}
                   title="Choose photo from device"
                   aria-label="Choose photo from device"
-                  className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0F0F0F] text-white border border-white/15 shadow-md hover:bg-[#FF0000] hover:text-white transition-colors cursor-pointer"
+                  className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#080D1C] text-white border border-white/15 shadow-md hover:bg-[#155EEF] hover:text-white transition-colors cursor-pointer"
                 >
                   {uploadingField === 'avatar' ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -213,7 +213,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                     type="button"
                     onClick={() => avatarFileInputRef.current?.click()}
                     disabled={uploadingField !== null}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[#FF0000] transition-colors cursor-pointer"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[#155EEF] transition-colors cursor-pointer"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>{uploadingField === 'avatar' ? 'Uploading...' : 'Choose Photo'}</span>
@@ -228,7 +228,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                   placeholder="Or paste image URL..."
                   value={photoURL.startsWith('data:') ? '' : photoURL}
                   onChange={(e) => setPhotoURL(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                  className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 />
 
                 <div className="space-y-1.5">
@@ -243,7 +243,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                         onClick={() => setPhotoURL(preset)}
                         aria-label={`Select preset avatar ${idx + 1}`}
                         className={`h-9 w-9 rounded-full overflow-hidden ring-2 transition-transform active:scale-95 cursor-pointer ${
-                          photoURL === preset ? 'ring-[#FF0000] scale-105' : 'ring-[var(--ink-faint)]'
+                          photoURL === preset ? 'ring-[#155EEF] scale-105' : 'ring-[var(--ink-faint)]'
                         }`}
                       >
                         <img
@@ -269,7 +269,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
             />
           </div>
 
@@ -282,7 +282,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
               required
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
             />
           </div>
 
@@ -295,7 +295,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Tell viewers about your channel..."
-              className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none resize-none"
+              className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none resize-none"
             />
           </div>
 
@@ -308,7 +308,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                 type="button"
                 onClick={() => bannerFileInputRef.current?.click()}
                 disabled={uploadingField !== null}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#FF0000] transition-colors cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#155EEF] transition-colors cursor-pointer"
               >
                 <ImageIcon className="h-3.5 w-3.5" />
                 <span>{uploadingField === 'banner' ? 'Uploading...' : 'Upload Banner Image'}</span>
@@ -341,7 +341,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
               value={bannerURL.startsWith('data:') ? '' : bannerURL}
               onChange={(e) => setBannerURL(e.target.value)}
               placeholder="Or paste banner image URL..."
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
             />
           </div>
 
@@ -361,7 +361,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
             <button
               type="submit"
               disabled={loading || uploadingField !== null}
-              className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#CC0000] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-[#155EEF] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
               <span>{loading ? 'Saving...' : 'Save Changes'}</span>

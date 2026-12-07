@@ -210,16 +210,28 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+    <div className="mx-auto max-w-[1680px] px-3.5 sm:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
+      {/* Library Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
+            Library
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--ink-medium)] mt-0.5 tabular-nums">
+            {historyVideos.length} watched · {watchLaterVideos.length} saved · {playlists.length} playlists · {savedReels.length} reels
+          </p>
+        </div>
+      </div>
+
       {/* Tab Navigation */}
-      <div className="flex items-center gap-2 border-b border-[var(--ink-faint)] pb-3 overflow-x-auto scrollbar-none">
+      <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab('history')}
-          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'history'
-              ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
-              : 'text-[var(--ink-medium)] hover:bg-[var(--ink-faint)] hover:text-[var(--ink)]'
+              ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
+              : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
           }`}
         >
           <History className="h-4 w-4" />
@@ -229,10 +241,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('liked')}
-          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'liked'
-              ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
-              : 'text-[var(--ink-medium)] hover:bg-[var(--ink-faint)] hover:text-[var(--ink)]'
+              ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
+              : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
           }`}
         >
           <ThumbsUp className="h-4 w-4" />
@@ -242,10 +254,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('watchLater')}
-          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'watchLater'
-              ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
-              : 'text-[var(--ink-medium)] hover:bg-[var(--ink-faint)] hover:text-[var(--ink)]'
+              ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
+              : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
           }`}
         >
           <Clock className="h-4 w-4" />
@@ -255,10 +267,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('playlists')}
-          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'playlists'
-              ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
-              : 'text-[var(--ink-medium)] hover:bg-[var(--ink-faint)] hover:text-[var(--ink)]'
+              ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
+              : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
           }`}
         >
           <ListVideo className="h-4 w-4" />
@@ -268,10 +280,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('savedReels')}
-          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+          className={`min-h-[40px] flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
             activeTab === 'savedReels'
-              ? 'bg-[var(--ink)] text-[var(--bg)] shadow-xs'
-              : 'text-[var(--ink-medium)] hover:bg-[var(--ink-faint)] hover:text-[var(--ink)]'
+              ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm shadow-[#155EEF]/25'
+              : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
           }`}
         >
           <Bookmark className="h-4 w-4" />
@@ -334,7 +346,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <button
                 type="button"
                 onClick={() => onPlayQueue('Liked Videos', likedVideos.map((v) => v.id))}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] transition-colors shrink-0 cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5 fill-white" />
                 <span>Play all</span>
@@ -377,7 +389,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               <button
                 type="button"
                 onClick={() => onPlayQueue('Watch Later', watchLaterVideos.map((v) => v.id))}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] transition-colors shrink-0 cursor-pointer"
               >
                 <Play className="h-3.5 w-3.5 fill-white" />
                 <span>Play all</span>
@@ -435,12 +447,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   value={newPlaylistTitle}
                   onChange={(e) => setNewPlaylistTitle(e.target.value)}
                   placeholder="Create new playlist..."
-                  className="min-h-[40px] w-full sm:w-56 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                  className="min-h-[40px] w-full sm:w-56 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!newPlaylistTitle.trim()}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-40 shrink-0 cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-40 shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Create</span>
@@ -469,7 +481,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       key={pl.id}
                       className={`flex items-center justify-between gap-3 rounded-2xl border p-3 transition-colors ${
                         isActive
-                          ? 'border-[#FF0000] bg-[var(--surface-elevated)]'
+                          ? 'border-[#155EEF] bg-[var(--surface-elevated)]'
                           : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                       }`}
                     >
@@ -540,11 +552,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             onChange={(e) => setRenameDraft(e.target.value)}
                             maxLength={150}
                             autoFocus
-                            className="flex-1 min-w-0 rounded-xl border border-[#FF0000] bg-[var(--bg)] px-3 py-1.5 text-sm font-bold text-[var(--ink)] focus:outline-none"
+                            className="flex-1 min-w-0 rounded-xl border border-[#155EEF] bg-[var(--bg)] px-3 py-1.5 text-sm font-bold text-[var(--ink)] focus:outline-none"
                           />
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
                             <span>Save</span>
@@ -590,7 +602,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           onClick={() => setShowAddVideos((prev) => !prev)}
                           className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                             showAddVideos
-                              ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                              ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                               : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                           }`}
                         >
@@ -623,7 +635,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                               selectedPlaylist.id
                             )
                           }
-                          className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
+                          className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] transition-colors shrink-0 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5 fill-white" />
                           <span>Play all</span>
@@ -658,7 +670,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                             value={addSearchQuery}
                             onChange={(e) => setAddSearchQuery(e.target.value)}
                             placeholder="Search videos to add to this playlist..."
-                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-9 pr-3 py-2 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-9 pr-3 py-2 text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                           />
                         </div>
                         <div className="max-h-52 overflow-y-auto divide-y divide-[var(--ink-faint)]/60">
@@ -691,7 +703,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onAddVideoToPlaylist(selectedPlaylist.id, cand.id)}
-                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
                                   <span>Add</span>
@@ -762,9 +774,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                               isDragging
                                 ? 'opacity-50 bg-[var(--surface)] scale-[0.99]'
                                 : isDropBefore
-                                ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/5'
+                                ? 'border-t-2 border-t-[#155EEF] bg-[#155EEF]/5'
                                 : isDropAfter
-                                ? 'border-b-2 border-b-[#FF0000] bg-[#FF0000]/5'
+                                ? 'border-b-2 border-b-[#155EEF] bg-[#155EEF]/5'
                                 : 'hover:bg-[var(--card-hover)]'
                             }`}
                           >
@@ -788,7 +800,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                                 }}
                                 title="Drag to reorder (or press Up/Down arrows)"
                                 aria-label={`Reorder ${video.title}`}
-                                className="touch-none flex h-8 w-7 items-center justify-center rounded-lg cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/70 hover:bg-[var(--surface)] hover:text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#FF0000]/40 shrink-0"
+                                className="touch-none flex h-8 w-7 items-center justify-center rounded-lg cursor-grab active:cursor-grabbing text-[var(--ink-medium)]/70 hover:bg-[var(--surface)] hover:text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#155EEF]/40 shrink-0"
                               >
                                 <GripVertical className="h-4 w-4" />
                               </button>
@@ -932,7 +944,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     )}
 
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-xl">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#155EEF] text-white shadow-xl">
                         <Play className="h-5 w-5 fill-white ml-0.5" />
                       </div>
                     </div>

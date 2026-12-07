@@ -38,7 +38,7 @@ export const VideoInfoModal: React.FC<VideoInfoModalProps> = ({
       >
         <div className="flex items-center justify-between pb-4 border-b border-[var(--ink-faint)]">
           <div className="flex items-center gap-2">
-            <Info className="h-5 w-5 text-[#3EA6FF]" />
+            <Info className="h-5 w-5 text-[#00CFE8]" />
             <h3 className="text-base font-bold text-[var(--ink)]">
               Video Inspector & Media Stats
             </h3>

@@ -91,10 +91,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const navItemClass = (active: boolean) =>
-    `flex w-full items-center gap-5 px-3 py-2.5 rounded-[10px] text-[14px] transition-colors whitespace-nowrap ${
+    `flex w-full items-center gap-4 px-3 py-2.5 rounded-xl text-[13.5px] transition-all duration-150 whitespace-nowrap cursor-pointer ${
       active
-        ? 'bg-[var(--card-hover)] text-[var(--ink)] font-semibold'
-        : 'text-[var(--ink)]/90 font-normal hover:bg-[var(--card-hover)]/70'
+        ? 'bg-[#155EEF]/10 dark:bg-[#155EEF]/20 text-[#155EEF] dark:text-[#00CFE8] font-semibold'
+        : 'text-[var(--ink)]/85 font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
     }`;
 
   const renderFullGuideSections = (isMobileDrawer: boolean) => (
@@ -269,10 +269,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={opt.code}
                 type="button"
                 onClick={() => setLanguage(opt.code)}
-                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
                   language === opt.code
-                    ? 'bg-[#FF0000] text-white'
-                    : 'bg-[var(--card-hover)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-xs'
+                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
                 }`}
               >
                 {opt.nativeLabel}
@@ -425,71 +425,71 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* DESKTOP SIDEBAR */}
       {isCollapsed ? (
-        /* YouTube 72px Mini Guide Rail */
-        <aside className="sticky top-14 z-30 hidden md:flex flex-col items-center bg-[var(--bg)] py-2 w-[72px] shrink-0 h-[calc(100vh-56px)] overflow-y-auto px-1 gap-1">
+        /* 72px Mini Guide Rail */
+        <aside className="sticky top-14 z-30 hidden md:flex flex-col items-center bg-[var(--bg)] border-r border-[var(--border-subtle)] py-2.5 w-[72px] shrink-0 h-[calc(100vh-56px)] overflow-y-auto px-1.5 gap-1">
           <button
             onClick={() => onNavigate('home')}
-            className={`flex flex-col items-center justify-center rounded-[10px] py-3.5 px-1 w-full text-[10px] font-medium transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'home'
-                ? 'text-[var(--ink)] bg-[var(--card-hover)] font-semibold'
-                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)]/70 hover:text-[var(--ink)]'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
             }`}
           >
             <Home className="h-5 w-5" />
-            <span className="mt-1.5">{t('nav.home', 'Home')}</span>
+            <span className="mt-1.5 truncate max-w-full">{t('nav.home', 'Home')}</span>
           </button>
 
           <button
             onClick={() => onNavigate('reels')}
-            className={`flex flex-col items-center justify-center rounded-[10px] py-3.5 px-1 w-full text-[10px] font-medium transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'reels'
-                ? 'text-[var(--ink)] bg-[var(--card-hover)] font-semibold'
-                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)]/70 hover:text-[var(--ink)]'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
             }`}
           >
             <Sparkles className="h-5 w-5" />
-            <span className="mt-1.5">{t('nav.reelsShort', 'Reels')}</span>
+            <span className="mt-1.5 truncate max-w-full">{t('nav.reelsShort', 'Reels')}</span>
           </button>
 
           <button
             onClick={() => onNavigate('subscriptions')}
-            className={`flex flex-col items-center justify-center rounded-[10px] py-3.5 px-1 w-full text-[10px] font-medium transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'subscriptions'
-                ? 'text-[var(--ink)] bg-[var(--card-hover)] font-semibold'
-                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)]/70 hover:text-[var(--ink)]'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
             }`}
           >
             <Tv className="h-5 w-5" />
-            <span className="mt-1.5">{t('nav.following', 'Following')}</span>
+            <span className="mt-1.5 truncate max-w-full">{t('nav.following', 'Following')}</span>
           </button>
 
           <button
             onClick={() => onNavigate('history')}
-            className={`flex flex-col items-center justify-center rounded-[10px] py-3.5 px-1 w-full text-[10px] font-medium transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'history' || currentPage === 'liked' || currentPage === 'watchLater' || currentPage === 'playlists'
-                ? 'text-[var(--ink)] bg-[var(--card-hover)] font-semibold'
-                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)]/70 hover:text-[var(--ink)]'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
             }`}
           >
             <UserCircle2 className="h-5 w-5" />
-            <span className="mt-1.5">{t('nav.you', 'You')}</span>
+            <span className="mt-1.5 truncate max-w-full">{t('nav.you', 'You')}</span>
           </button>
 
           <button
             onClick={() => onNavigate('studio')}
-            className={`flex flex-col items-center justify-center rounded-[10px] py-3.5 px-1 w-full text-[10px] font-medium transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'studio'
-                ? 'text-[var(--ink)] bg-[var(--card-hover)] font-semibold'
-                : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)]/70 hover:text-[var(--ink)]'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
             }`}
           >
             <LayoutDashboard className="h-5 w-5" />
-            <span className="mt-1.5">{t('nav.studioShort', 'Studio')}</span>
+            <span className="mt-1.5 truncate max-w-full">{t('nav.studioShort', 'Studio')}</span>
           </button>
         </aside>
       ) : (
-        /* YouTube 240px Expanded Guide */
-        <aside className="sticky top-14 z-30 hidden md:flex flex-col bg-[var(--bg)] px-3 py-3 w-[240px] shrink-0 h-[calc(100vh-56px)] overflow-y-auto scrollbar-thin">
+        /* 240px Expanded Guide */
+        <aside className="sticky top-14 z-30 hidden md:flex flex-col bg-[var(--bg)] border-r border-[var(--border-subtle)] px-3 py-3 w-[240px] shrink-0 h-[calc(100vh-56px)] overflow-y-auto scrollbar-thin">
           {renderFullGuideSections(false)}
         </aside>
       )}

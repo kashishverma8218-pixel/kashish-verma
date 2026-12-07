@@ -138,16 +138,16 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-3xl bg-[var(--surface)] border border-[var(--ink-faint)]">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FF0000] text-white shadow-md">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-md shadow-[#155EEF]/25">
             <SlidersHorizontal className="h-6 w-6" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-[var(--ink)] tracking-tight">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
                 Custom Discovery Feed
               </h1>
-              <span className="rounded-md bg-[#FF0000]/10 text-[#FF0000] text-xs px-2.5 py-0.5 font-bold">
-                Live Ranking
+              <span className="text-xs font-semibold text-[#155EEF] dark:text-[#00CFE8]">
+                · Live Ranking
               </span>
             </div>
             <p className="text-xs text-[var(--ink-medium)] mt-1">
@@ -163,7 +163,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
             onClick={() => setAlgoMode('smart')}
             className={`flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               algoMode === 'smart'
-                ? 'bg-[#FF0000] text-white shadow-sm'
+                ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm'
                 : 'bg-[var(--bg)] border border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
             }`}
           >
@@ -176,7 +176,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
             onClick={() => setAlgoMode('viral')}
             className={`flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               algoMode === 'viral'
-                ? 'bg-[#FF0000] text-white shadow-sm'
+                ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm'
                 : 'bg-[var(--bg)] border border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
             }`}
           >
@@ -189,7 +189,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
             onClick={() => setAlgoMode('fresh')}
             className={`flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               algoMode === 'fresh'
-                ? 'bg-[#FF0000] text-white shadow-sm'
+                ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm'
                 : 'bg-[var(--bg)] border border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
             }`}
           >
@@ -202,7 +202,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
             onClick={() => setAlgoMode('underrated')}
             className={`flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               algoMode === 'underrated'
-                ? 'bg-[#FF0000] text-white shadow-sm'
+                ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm'
                 : 'bg-[var(--bg)] border border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
             }`}
           >
@@ -215,7 +215,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
       {/* Category Filter Chips */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs scrollbar-none">
         <span className="flex items-center gap-1.5 font-bold text-[var(--ink-medium)] uppercase tracking-wider text-[11px] shrink-0 mr-1">
-          <SlidersHorizontal className="h-4 w-4 text-[#FF0000]" />
+          <SlidersHorizontal className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
           Filter:
         </span>
         {filterCategories.map((cat) => (
@@ -237,7 +237,7 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
       {/* Video Grid */}
       {visibleVideos.length === 0 ? (
         <div className="py-20 text-center text-[var(--ink-medium)]">
-          <Film className="h-8 w-8 mx-auto mb-2 text-[#FF0000]" />
+          <Film className="h-8 w-8 mx-auto mb-2 text-[#155EEF] dark:text-[#00CFE8]" />
           <p className="text-base font-bold text-[var(--ink)]">
             No videos match this category filter
           </p>
@@ -267,16 +267,16 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
       <div ref={loadMoreRef} className="py-6 flex flex-col items-center justify-center">
         {isLoadingMore ? (
           <div className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[var(--surface)] text-[var(--ink)] text-xs font-bold border border-[var(--ink-faint)]">
-            <RefreshCw className="h-4 w-4 animate-spin text-[#FF0000]" />
+            <RefreshCw className="h-4 w-4 animate-spin text-[#155EEF] dark:text-[#00CFE8]" />
             <span>Loading more recommendations...</span>
           </div>
         ) : visibleCount < scoredVideos.length ? (
           <button
             type="button"
             onClick={handleLoadMore}
-            className="flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--ink-faint)] hover:bg-[#FF0000] hover:text-white hover:border-[#FF0000] text-[var(--ink)] text-xs font-bold transition-all shadow-xs group cursor-pointer"
+            className="flex items-center gap-2 min-h-[42px] px-6 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--ink-faint)] hover:bg-[#155EEF] hover:text-white hover:border-[#155EEF] text-[var(--ink)] text-xs font-bold transition-all shadow-xs group cursor-pointer"
           >
-            <TrendingUp className="h-4 w-4 text-[#FF0000] group-hover:text-white transition-colors" />
+            <TrendingUp className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] group-hover:text-white transition-colors" />
             <span>Load More ({scoredVideos.length - visibleCount} remaining)</span>
           </button>
         ) : (

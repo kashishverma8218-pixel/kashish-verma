@@ -181,7 +181,7 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
 
         {/* Mini Progress Bar */}
         <div className="absolute bottom-0 inset-x-0 h-1 bg-white/25">
-          <div className="h-full bg-[#FF0000] transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8] transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
@@ -205,7 +205,7 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
             type="button"
             onClick={togglePlay}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF0000] text-white hover:bg-[#CC0000] active:scale-95 transition-all cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white hover:brightness-110 active:scale-95 shadow-md shadow-[#155EEF]/25 transition-all cursor-pointer"
           >
             {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
           </button>

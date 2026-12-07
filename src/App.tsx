@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Clapperboard, Play, Clock, Check, CheckCircle2, Flame } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
@@ -71,7 +71,6 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_REELS,
   INITIAL_REEL_COMMENTS,
-  formatViews
 } from './data/mockData';
 import {
   VideoItem,
@@ -99,7 +98,7 @@ const DEFAULT_FILTERS: VideoFilters = {
 
 function MainApp() {
   const { currentUser, userProfile, updateUserProfileData } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatViewsLocalized, formatRelativeTime } = useLanguage();
 
   // Theme State (Defaults to clean Light Mode canvas; honors explicit user toggle)
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -413,7 +412,7 @@ function MainApp() {
     if (isDarkMode) {
       root.classList.add('dark');
       localStorage.setItem('vio_streaming_theme_v4', 'dark');
-      if (themeColorMeta) themeColorMeta.setAttribute('content', '#0F0F0F');
+      if (themeColorMeta) themeColorMeta.setAttribute('content', '#080D1C');
     } else {
       root.classList.remove('dark');
       localStorage.setItem('vio_streaming_theme_v4', 'light');
@@ -1700,7 +1699,7 @@ function MainApp() {
   const creatorChannel = channels[creatorChannelId] || channels['channel-blender'] || Object.values(channels)[0];
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col antialiased selection:bg-[#FF0000] selection:text-white transition-colors">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col antialiased selection:bg-[#155EEF] selection:text-white transition-colors">
       {/* Vio App Splash Screen on Opening */}
       {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
 
@@ -1768,6 +1767,8 @@ function MainApp() {
         videos={videos}
         channels={Object.values(channels)}
         restrictedMode={restrictedModePref}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
       />
 
       {/* Main Container with Sidebar + Content */}
@@ -1907,14 +1908,26 @@ function MainApp() {
               return Math.min(1, Math.max(0, entry.progressSeconds / video.duration));
             };
 
+            const showFeaturedHero =
+              !activeSearchTerm &&
+              selectedCategory === 'All' &&
+              filteredVideos.length > 0;
+            const featuredVideo = showFeaturedHero
+              ? filteredVideos.find((v) => v.isTrending) || filteredVideos[0]
+              : null;
+            const featuredChannel = featuredVideo ? channels[featuredVideo.channelId] : undefined;
+            const feedVideos = featuredVideo
+              ? filteredVideos.filter((v) => v.id !== featuredVideo.id)
+              : filteredVideos;
+
             const showReelsShelf =
               !activeSearchTerm &&
               visibleReels.length > 0 &&
               (selectedCategory === 'All' || selectedCategory === 'Recently Uploaded');
 
-            const topVideos = showReelsShelf ? filteredVideos.slice(0, 4) : filteredVideos;
-            const remainingVideos = showReelsShelf ? filteredVideos.slice(4) : [];
-            const mobileDeferredTopVideos = showReelsShelf ? filteredVideos.slice(1, 4) : [];
+            const topVideos = showReelsShelf ? feedVideos.slice(0, 4) : feedVideos;
+            const remainingVideos = showReelsShelf ? feedVideos.slice(4) : [];
+            const mobileDeferredTopVideos = showReelsShelf ? feedVideos.slice(1, 4) : [];
 
             return (
               <div className="min-h-full bg-[var(--bg)]">
@@ -1931,64 +1944,173 @@ function MainApp() {
                   }}
                 />
 
-                <div className="px-3.5 sm:px-6 pt-1 pb-4 sm:py-6 space-y-5 sm:space-y-8">
+                <div className="px-3.5 sm:px-6 pt-3 pb-6 sm:py-6 space-y-6 sm:space-y-9 max-w-[1680px] mx-auto">
                   {activeSearchTerm && (
-                    <div className="flex items-center justify-between pb-3 border-b border-[var(--ink-faint)]">
+                    <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-subtle)]">
                       <p className="text-sm font-semibold text-[var(--ink)]">
-                        Results for <span className="text-[var(--accent-ink)]">"{activeSearchTerm}"</span>
+                        {t('home.resultsFor', 'Results for')}{' '}
+                        <span className="text-[#155EEF] dark:text-[#00CFE8]">"{activeSearchTerm}"</span>
                       </p>
                       <button
                         onClick={() => {
                           setActiveSearchTerm('');
                           setSearchQuery('');
                         }}
-                        className="text-xs font-medium text-[var(--ink-medium)] hover:text-[var(--ink)] px-3 py-1.5 rounded-full bg-[var(--card-hover)] transition-colors"
+                        className="text-xs font-semibold text-[var(--ink-medium)] hover:text-[var(--ink)] px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                       >
-                        Clear search
+                        {t('home.clearSearch', 'Clear search')}
                       </button>
                     </div>
                   )}
 
                   {filteredVideos.length === 0 ? (
-                    <div className="py-20 text-center text-[var(--ink-medium)]">
+                    <div className="py-24 text-center text-[var(--ink-medium)]">
                       <p className="text-base font-semibold text-[var(--ink)]">{t('home.noMatchingVideos', 'No matching videos found')}</p>
-                      <p className="text-xs mt-1">{t('home.tryAnother', 'Try another search query or category.')}</p>
+                      <p className="text-xs mt-1.5">{t('home.tryAnother', 'Try another search query or category.')}</p>
                     </div>
                   ) : (
                     <>
-                      {/* Primary Video Row / Grid (Mobile: 1 featured video before Shorts & Reels; Tablet/Desktop: full top row) */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-7 sm:gap-y-8">
-                        {topVideos.map((video, index) => (
-                          <div
-                            key={video.id}
-                            className={showReelsShelf && index > 0 ? 'hidden sm:block' : ''}
-                          >
-                            <VideoCard
-                              video={video}
-                              channel={channels[video.channelId]}
-                              onPlay={handlePlayVideo}
-                              onSelectChannel={handleSelectChannel}
-                              onToggleWatchLater={handleToggleWatchLater}
-                              isWatchLater={watchLaterIds.includes(video.id)}
-                              watchProgress={getWatchProgress(video)}
-                              playlists={playlists}
-                              onAddToPlaylist={handleToggleVideoInPlaylist}
-                              onCreatePlaylist={handleCreatePlaylist}
+                      {/* Featured Cinematic Spotlight Hero (Single Focal Anchor on Home) */}
+                      {featuredVideo && (
+                        <section
+                          aria-label={t('home.featured', 'Featured Premiere')}
+                          className="group relative overflow-hidden rounded-3xl bg-[#080D1C] border border-[var(--border-subtle)] shadow-xl shadow-[#080D1C]/10 dark:shadow-black/40"
+                        >
+                          <div className="relative aspect-[16/10] sm:aspect-[21/9] lg:aspect-[24/9] w-full overflow-hidden">
+                            <img
+                              src={featuredVideo.poster}
+                              alt={featuredVideo.title}
+                              referrerPolicy="no-referrer"
+                              onClick={() => handlePlayVideo(featuredVideo)}
+                              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.02] cursor-pointer"
                             />
-                          </div>
-                        ))}
-                      </div>
+                            {/* Measured multi-stop scrim for crisp WCAG AA legibility */}
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D1C] via-[#080D1C]/55 to-[#080D1C]/15" />
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080D1C]/90 via-[#080D1C]/45 to-transparent" />
 
-                      {/* YouTube-style Shorts & Reels Horizontal Shelf */}
-                      {showReelsShelf && (
-                        <section className="pt-4 pb-2 border-t border-[var(--ink-faint)]">
-                          <div className="flex items-center justify-between mb-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0000] text-white">
-                                <Sparkles className="h-4 w-4" />
+                            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-7 lg:p-9 flex flex-col justify-end max-w-2xl">
+                              <p className="text-xs font-semibold tracking-wide text-[#00CFE8] mb-1.5">
+                                {t('home.featured', 'Featured Premiere')} · {featuredVideo.category}
+                              </p>
+                              <h1
+                                onClick={() => handlePlayVideo(featuredVideo)}
+                                className="font-display text-xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-[1.12] line-clamp-2 [text-wrap:balance] cursor-pointer"
+                              >
+                                {featuredVideo.title}
+                              </h1>
+                              <p className="hidden sm:block mt-2 text-xs sm:text-sm text-white/75 line-clamp-2 max-w-xl leading-relaxed">
+                                {featuredVideo.description}
+                              </p>
+
+                              {/* Creator + Localized Metadata (Unboxed) */}
+                              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/80 tabular-nums">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectChannel(featuredVideo.channelId)}
+                                  className="inline-flex items-center gap-2 font-semibold text-white hover:text-[#00CFE8] transition-colors cursor-pointer"
+                                >
+                                  {featuredChannel?.avatar && (
+                                    <img
+                                      src={featuredChannel.avatar}
+                                      alt={featuredChannel.name}
+                                      referrerPolicy="no-referrer"
+                                      className="h-6 w-6 rounded-full object-cover ring-1 ring-white/30"
+                                    />
+                                  )}
+                                  <span>{featuredChannel?.name || featuredVideo.author}</span>
+                                  {featuredChannel?.verified && (
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#00CFE8]" />
+                                  )}
+                                </button>
+                                <span aria-hidden="true" className="text-white/40">·</span>
+                                <span>{formatViewsLocalized(featuredVideo.views)}</span>
+                                <span aria-hidden="true" className="text-white/40">·</span>
+                                <span>
+                                  {featuredVideo.createdAt
+                                    ? formatRelativeTime(featuredVideo.createdAt)
+                                    : featuredVideo.publishedAt}
+                                </span>
                               </div>
-                              <h2 className="text-[18px] font-bold tracking-tight text-[var(--ink)]">
-                                {t('home.shortsAndReels', 'Reels')}
+
+                              {/* Primary Actions */}
+                              <div className="mt-4 flex items-center gap-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlayVideo(featuredVideo)}
+                                  className="inline-flex items-center gap-2 min-h-[40px] rounded-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#155EEF] bg-[length:200%_100%] hover:bg-right px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#155EEF]/35 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+                                >
+                                  <Play className="h-4 w-4 fill-white" />
+                                  <span>{t('home.watchNow', 'Watch now')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleWatchLater(featuredVideo.id)}
+                                  className="inline-flex items-center gap-1.5 min-h-[40px] rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/20 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
+                                >
+                                  {watchLaterIds.includes(featuredVideo.id) ? (
+                                    <>
+                                      <Check className="h-4 w-4 text-[#00CFE8]" />
+                                      <span>{t('home.saved', 'Saved')}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Clock className="h-4 w-4" />
+                                      <span>{t('home.saveForLater', 'Save')}</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Primary Video Row / Grid */}
+                      {topVideos.length > 0 && (
+                        <section className="space-y-4">
+                          {!activeSearchTerm && (
+                            <div className="flex items-center justify-between">
+                              <h2 className="text-[17px] sm:text-[19px] font-bold tracking-tight text-[var(--ink)]">
+                                {selectedCategory === 'All'
+                                  ? t('home.recommended', 'Recommended for you')
+                                  : t(`cat.${selectedCategory}`, selectedCategory)}
+                              </h2>
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-5 gap-y-7 sm:gap-y-8">
+                            {topVideos.map((video, index) => (
+                              <div
+                                key={video.id}
+                                className={showReelsShelf && index > 0 ? 'hidden sm:block' : ''}
+                              >
+                                <VideoCard
+                                  video={video}
+                                  channel={channels[video.channelId]}
+                                  onPlay={handlePlayVideo}
+                                  onSelectChannel={handleSelectChannel}
+                                  onToggleWatchLater={handleToggleWatchLater}
+                                  isWatchLater={watchLaterIds.includes(video.id)}
+                                  watchProgress={getWatchProgress(video)}
+                                  playlists={playlists}
+                                  onAddToPlaylist={handleToggleVideoInPlaylist}
+                                  onCreatePlaylist={handleCreatePlaylist}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Shorts & Reels Horizontal Shelf */}
+                      {showReelsShelf && (
+                        <section className="pt-6 pb-2 border-t border-[var(--border-subtle)]">
+                          <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm">
+                                <Clapperboard className="h-4 w-4" />
+                              </div>
+                              <h2 className="text-[17px] sm:text-[19px] font-bold tracking-tight text-[var(--ink)]">
+                                {t('home.shortsAndReels', 'Shorts & Reels')}
                               </h2>
                             </div>
                             <button
@@ -1996,13 +2118,13 @@ function MainApp() {
                                 setInitialReelId(undefined);
                                 setCurrentPage('reels');
                               }}
-                              className="rounded-full px-2.5 py-1 text-[13px] font-semibold text-[var(--link)] hover:bg-[var(--link)]/10 transition-colors cursor-pointer"
+                              className="rounded-full px-3 py-1.5 text-xs sm:text-[13px] font-semibold text-[var(--link)] hover:bg-[#155EEF]/10 dark:hover:bg-[#00CFE8]/12 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               {t('home.viewAll', 'View all')}
                             </button>
                           </div>
 
-                          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-3.5">
+                          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
                             {visibleReels.slice(0, 6).map((reel) => (
                               <button
                                 key={reel.id}
@@ -2010,40 +2132,63 @@ function MainApp() {
                                   setInitialReelId(reel.id);
                                   setCurrentPage('reels');
                                 }}
-                                className="group text-left flex flex-col focus:outline-none w-[42.5vw] max-w-[178px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+                                className="group text-left flex flex-col focus:outline-none w-[42.5vw] max-w-[180px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer"
                               >
-                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-[var(--thumb-bg)]">
+                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15">
                                   <img
-                                    src={reel.poster || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80'}
+                                    src={reel.poster || ''}
                                     alt={reel.title}
                                     referrerPolicy="no-referrer"
                                     onError={(e) => {
-                                      const target = e.currentTarget as HTMLImageElement;
-                                      const fallback = 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
-                                      if (target.src !== fallback) target.src = fallback;
+                                      e.currentTarget.style.display = 'none';
                                     }}
-                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                    className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                                   />
-                                  <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent pointer-events-none" />
+                                  <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#080D1C]/85 via-[#080D1C]/30 to-transparent pointer-events-none" />
+                                  <div className="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between text-white">
+                                    <span className="text-[11px] font-semibold tabular-nums drop-shadow-xs">
+                                      {formatViewsLocalized(reel.views)}
+                                    </span>
+                                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <Play className="h-3 w-3 fill-white ml-0.5" />
+                                    </span>
+                                  </div>
                                 </div>
-                                <h3 className="mt-2 text-[14px] font-semibold text-[var(--ink)] line-clamp-2 leading-snug">
+                                <h3 className="mt-2.5 text-[13.5px] font-semibold text-[var(--ink)] line-clamp-2 leading-snug group-hover:text-[#155EEF] dark:group-hover:text-[#00CFE8] transition-colors">
                                   {reel.title}
                                 </h3>
-                                <span className="mt-0.5 text-[12px] text-[var(--ink-medium)] tabular-nums">
-                                  {formatViews(reel.views)}
-                                </span>
                               </button>
                             ))}
                           </div>
                         </section>
                       )}
 
-                      {/* Remaining Videos Grid (includes mobile deferred cards 2-4 right below Shorts & Reels) */}
+                      {/* Remaining Videos Grid */}
                       {(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-7 sm:gap-y-8 pt-2 sm:pt-4 border-t border-[var(--ink-faint)]">
-                          {mobileDeferredTopVideos.map((video) => (
-                            <div key={`m-${video.id}`} className="sm:hidden">
+                        <section className="space-y-4 pt-6 border-t border-[var(--border-subtle)]">
+                          <h2 className="text-[17px] sm:text-[19px] font-bold tracking-tight text-[var(--ink)]">
+                            {t('home.moreToExplore', 'More to explore')}
+                          </h2>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-5 gap-y-7 sm:gap-y-8">
+                            {mobileDeferredTopVideos.map((video) => (
+                              <div key={`m-${video.id}`} className="sm:hidden">
+                                <VideoCard
+                                  video={video}
+                                  channel={channels[video.channelId]}
+                                  onPlay={handlePlayVideo}
+                                  onSelectChannel={handleSelectChannel}
+                                  onToggleWatchLater={handleToggleWatchLater}
+                                  isWatchLater={watchLaterIds.includes(video.id)}
+                                  watchProgress={getWatchProgress(video)}
+                                  playlists={playlists}
+                                  onAddToPlaylist={handleToggleVideoInPlaylist}
+                                  onCreatePlaylist={handleCreatePlaylist}
+                                />
+                              </div>
+                            ))}
+                            {remainingVideos.map((video) => (
                               <VideoCard
+                                key={video.id}
                                 video={video}
                                 channel={channels[video.channelId]}
                                 onPlay={handlePlayVideo}
@@ -2055,24 +2200,9 @@ function MainApp() {
                                 onAddToPlaylist={handleToggleVideoInPlaylist}
                                 onCreatePlaylist={handleCreatePlaylist}
                               />
-                            </div>
-                          ))}
-                          {remainingVideos.map((video) => (
-                            <VideoCard
-                              key={video.id}
-                              video={video}
-                              channel={channels[video.channelId]}
-                              onPlay={handlePlayVideo}
-                              onSelectChannel={handleSelectChannel}
-                              onToggleWatchLater={handleToggleWatchLater}
-                              isWatchLater={watchLaterIds.includes(video.id)}
-                              watchProgress={getWatchProgress(video)}
-                              playlists={playlists}
-                              onAddToPlaylist={handleToggleVideoInPlaylist}
-                              onCreatePlaylist={handleCreatePlaylist}
-                            />
-                          ))}
-                        </div>
+                            ))}
+                          </div>
+                        </section>
                       )}
                     </>
                   )}
@@ -2144,14 +2274,19 @@ function MainApp() {
 
           {/* TRENDING VIEW */}
           {currentPage === 'trending' && (
-            <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
-              <div className="pb-3 border-b border-[var(--ink-faint)]">
-                <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
-                  {t('home.trendingTitle', 'Trending on Vio streaming')}
-                </h1>
-                <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                  {t('home.trendingSubtitle', 'The most watched animations, gaming clips, and high-definition reels right now')}
-                </p>
+            <div className="mx-auto max-w-[1680px] px-3.5 sm:px-6 py-5 sm:py-7 space-y-6">
+              <div className="flex items-center gap-3.5 pb-4 border-b border-[var(--border-subtle)]">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-md shadow-[#155EEF]/20">
+                  <Flame className="h-5 w-5" />
+                </div>
+                <div>
+                  <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
+                    {t('home.trendingTitle', 'Trending on Vio streaming')}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[var(--ink-medium)] mt-0.5">
+                    {t('home.trendingSubtitle', 'The most watched animations, gaming clips, and high-definition reels worldwide')}
+                  </p>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">

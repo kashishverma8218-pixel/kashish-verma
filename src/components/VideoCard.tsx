@@ -2,8 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Clock, Share2, Copy, Check, CheckCircle2, ListPlus, Trash2, Download, Loader2 } from 'lucide-react';
 import { VideoItem, Channel, PlaylistItem } from '../types/video';
 import { formatTime } from '../utils/formatTime';
-import { formatViews } from '../data/mockData';
 import { ShareModal } from './ShareModal';
+import { useLanguage } from '../context/LanguageContext';
 
 interface VideoCardProps {
   video: VideoItem;
@@ -56,6 +56,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   onCreatePlaylist,
   onRemoveFromHistory,
 }) => {
+  const { formatViewsLocalized, formatRelativeTime } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -173,24 +174,22 @@ export const VideoCard: React.FC<VideoCardProps> = ({
 
   return (
     <div className="group relative flex flex-col cursor-pointer">
-      {/* YouTube-style Borderless Rounded-XL Thumbnail */}
+      {/* Premium Rounded-2xl Thumbnail */}
       <div
         onClick={() => onPlay(video)}
-        className="relative aspect-video w-full overflow-hidden rounded-xl bg-[var(--thumb-bg)]"
+        className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#155EEF]/40 group-hover:shadow-lg group-hover:shadow-[#155EEF]/10"
       >
         <img
-          src={video.poster || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80'}
+          src={video.poster || ''}
           alt={displayTitle}
           referrerPolicy="no-referrer"
           onError={(e) => {
             const target = e.currentTarget as HTMLImageElement;
-            const fallback = 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80';
-            if (target.src !== fallback) {
-              target.src = fallback;
-            }
+            target.style.display = 'none';
           }}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#080D1C]/70 via-[#080D1C]/20 to-transparent" />
 
         {/* Optional Remove from History Button (Top-Left, non-overlapping) */}
         {onRemoveFromHistory && (
@@ -202,14 +201,14 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             }}
             title="Remove from Watch history"
             aria-label={`Remove ${displayTitle} from Watch history`}
-            className="absolute top-2 left-2 flex h-7 w-7 items-center justify-center rounded-md bg-black/80 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity hover:bg-rose-600 cursor-pointer"
+            className="absolute top-2.5 left-2.5 flex h-7 w-7 items-center justify-center rounded-lg bg-[#080D1C]/80 backdrop-blur-sm text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity hover:bg-rose-600 cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         )}
 
         {/* Quick Thumbnail Actions on Hover (Top-Right: Download & Watch Later) */}
-        <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
           {video.url && (
             <button
               type="button"
@@ -217,12 +216,12 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               disabled={isDownloading}
               title={isDownloading ? 'Downloading...' : downloaded ? 'Downloaded' : 'Download'}
               aria-label={`Download ${displayTitle}`}
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-black/80 text-white hover:bg-black disabled:opacity-60 cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#080D1C]/80 backdrop-blur-sm text-white hover:bg-[#155EEF] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {isDownloading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : downloaded ? (
-                <Check className="h-4 w-4 text-emerald-400" />
+                <Check className="h-4 w-4 text-[#00CFE8]" />
               ) : (
                 <Download className="h-3.5 w-3.5" />
               )}
@@ -237,22 +236,22 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             }}
             title={isWatchLater ? 'Remove from Watch later' : 'Watch later'}
             aria-label={isWatchLater ? 'Remove from Watch later' : 'Watch later'}
-            className="flex h-7 w-7 items-center justify-center rounded-md bg-black/80 text-white hover:bg-black cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#080D1C]/80 backdrop-blur-sm text-white hover:bg-[#155EEF] transition-colors cursor-pointer"
           >
-            {isWatchLater ? <Check className="h-4 w-4 text-[#FF0000]" /> : <Clock className="h-4 w-4" />}
+            {isWatchLater ? <Check className="h-4 w-4 text-[#00CFE8]" /> : <Clock className="h-4 w-4" />}
           </button>
         </div>
 
         {/* Bottom-Right Duration Timestamp */}
-        <div className="absolute bottom-2 right-2 bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums rounded-[4px] leading-tight">
+        <div className="absolute bottom-2.5 right-2.5 bg-[#080D1C]/85 backdrop-blur-xs px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums rounded-md leading-tight">
           {formatTime(video.duration)}
         </div>
 
-        {/* Red Watch Progress Bar */}
+        {/* VIO Gradient Watch Progress Bar */}
         {watchProgress > 0 && (
-          <div className="absolute bottom-0 inset-x-0 h-1 bg-white/25">
+          <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20">
             <div
-              className="h-full bg-[#FF0000]"
+              className="h-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8]"
               style={{ width: `${Math.min(100, watchProgress * 100)}%` }}
             />
           </div>
@@ -279,7 +278,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-[#FF0000] text-xs font-bold text-white uppercase">
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-xs font-bold text-white uppercase">
               {(channel?.name || displayTitle).charAt(0)}
             </div>
           )}
@@ -287,7 +286,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
 
         {/* Details: Title + Channel Name + Views & PublishedAt */}
         <div className="flex-1 min-w-0" onClick={() => onPlay(video)}>
-          <h3 className="line-clamp-2 text-[15px] font-semibold text-[var(--ink)] leading-[1.35]">
+          <h3 className="line-clamp-2 text-[14.5px] font-semibold text-[var(--ink)] leading-[1.35] group-hover:text-[#155EEF] dark:group-hover:text-[#00CFE8] transition-colors">
             {displayTitle}
           </h3>
 
@@ -297,18 +296,18 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               e.stopPropagation();
               onSelectChannel(video.channelId);
             }}
-            className="mt-1 flex items-center gap-1 text-[13px] text-[var(--ink-medium)] hover:text-[var(--ink)] transition-colors max-w-full"
+            className="mt-1 flex items-center gap-1 text-[12.5px] text-[var(--ink-medium)] hover:text-[var(--ink)] transition-colors max-w-full"
           >
             <span className="truncate">{channel?.name || 'Creator'}</span>
             {channel?.verified && (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-medium)]" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#155EEF] dark:text-[#00CFE8]" />
             )}
           </button>
 
-          <div className="text-[13px] text-[var(--ink-medium)] tabular-nums truncate">
-            <span>{formatViews(video.views)}</span>
-            <span className="mx-1" aria-hidden="true">·</span>
-            <span>{video.publishedAt || 'Recently'}</span>
+          <div className="text-[12.5px] text-[var(--ink-medium)] tabular-nums truncate">
+            <span>{formatViewsLocalized(video.views)}</span>
+            <span className="mx-1.5" aria-hidden="true">·</span>
+            <span>{video.createdAt ? formatRelativeTime(video.createdAt) : (video.publishedAt || 'Recently')}</span>
           </div>
         </div>
 
@@ -406,7 +405,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
                             className="flex w-full items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
                           >
                             <span className="truncate">{pl.title}</span>
-                            {inPlaylist && <Check className="h-3.5 w-3.5 text-[#FF0000] shrink-0" />}
+                            {inPlaylist && <Check className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />}
                           </button>
                         );
                       })}
@@ -417,7 +416,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
                             onCreatePlaylist('Favorites', video.id);
                             setMenuOpen(false);
                           }}
-                          className="flex w-full items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#3EA6FF] hover:bg-[var(--card-hover)] cursor-pointer"
+                          className="flex w-full items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#00CFE8] hover:bg-[var(--card-hover)] cursor-pointer"
                         >
                           <span>+ Create & add to Favorites</span>
                         </button>

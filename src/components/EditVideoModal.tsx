@@ -153,7 +153,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               maxLength={100}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               required
             />
           </div>
@@ -166,7 +166,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none resize-none"
+              className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none resize-none"
             />
           </div>
 
@@ -178,7 +178,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               >
                 {CATEGORIES.filter((c) => c !== 'All' && c !== 'Recently Uploaded').map((c) => (
                   <option key={c} value={c}>
@@ -195,7 +195,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               <select
                 value={visibility}
                 onChange={(e) => setVisibility(e.target.value as any)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               >
                 <option value="public">Public (Everyone can see)</option>
                 <option value="unlisted">Unlisted (Anyone with link)</option>
@@ -212,7 +212,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               >
                 {CONTENT_LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
@@ -255,7 +255,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
                 type="button"
                 onClick={() => thumbInputRef.current?.click()}
                 disabled={isUploadingThumb}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#FF0000] transition-colors cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[#155EEF] transition-colors cursor-pointer"
               >
                 {isUploadingThumb ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -308,7 +308,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               placeholder="Or paste custom thumbnail URL..."
               value={poster.startsWith('data:') ? '' : poster}
               onChange={(e) => setPoster(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
             />
           </div>
 
@@ -322,7 +322,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={handleAddTag}
-              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none mb-2"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none mb-2"
             />
             <div className="flex flex-wrap gap-1.5">
               {tags.map((tag) => (
@@ -355,7 +355,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
             <button
               type="submit"
               disabled={isUploadingThumb}
-              className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-[#FF0000] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#CC0000] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+              className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl bg-[#155EEF] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Save className="h-4 w-4" />
               <span>Save Changes</span>

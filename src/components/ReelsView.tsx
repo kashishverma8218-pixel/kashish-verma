@@ -639,7 +639,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         <p className="text-base font-bold text-[var(--ink)]">No reels found</p>
         <button
           onClick={onNavigateHome}
-          className="mt-4 px-5 py-2.5 rounded-full bg-[#FF0000] text-white font-semibold text-xs"
+          className="mt-4 px-5 py-2.5 rounded-full bg-[#155EEF] text-white font-semibold text-xs"
         >
           Back to Home
         </button>
@@ -654,7 +654,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     >
       {/* Floating Toast */}
       {toastMsg && (
-        <div className="fixed top-14 md:top-16 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#212121]/95 text-white px-4 py-2 text-xs font-semibold shadow-xl border border-white/15 backdrop-blur-md animate-in fade-in duration-150 whitespace-nowrap">
+        <div className="fixed top-14 md:top-16 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#15203C]/95 text-white px-4 py-2 text-xs font-semibold shadow-xl border border-white/15 backdrop-blur-md animate-in fade-in duration-150 whitespace-nowrap">
           {toastMsg}
         </div>
       )}
@@ -677,7 +677,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 </button>
 
                 <div className="flex items-center gap-1.5 font-extrabold text-sm sm:text-base tracking-tight text-white shrink-0 drop-shadow">
-                  <Sparkles className="h-4 w-4 text-[#FF0000] fill-[#FF0000]" />
+                  <Sparkles className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] fill-[#155EEF]" />
                   <span>{t('nav.reelsShort', 'Reels')}</span>
                 </div>
 
@@ -687,7 +687,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     onClick={() => setViewMode('feed')}
                     className={`min-h-[28px] px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all ${
                       viewMode === 'feed'
-                        ? 'bg-[#FF0000] text-white'
+                        ? 'bg-[#155EEF] text-white'
                         : 'text-white/80 hover:text-white'
                     }`}
                   >
@@ -698,7 +698,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     onClick={() => setViewMode('series')}
                     className={`flex items-center gap-1 min-h-[28px] px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-all ${
                       viewMode === 'series'
-                        ? 'bg-[#FF0000] text-white'
+                        ? 'bg-[#155EEF] text-white'
                         : 'text-white/80 hover:text-white'
                     }`}
                   >
@@ -865,7 +865,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   {/* Reel Buffering / Loading Spinner */}
                   {isActive && isBufferingReel && !reelError && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-25 bg-black/25">
-                      <Loader2 className="h-10 w-10 animate-spin text-[#FF0000]" />
+                      <Loader2 className="h-10 w-10 animate-spin text-[#155EEF] dark:text-[#00CFE8]" />
                     </div>
                   )}
 
@@ -882,7 +882,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           setIsBufferingReel(true);
                           setPlaybackRetryKey((k) => k + 1);
                         }}
-                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Retry</span>
@@ -906,7 +906,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   {/* Double-tap Heart Animation */}
                   {isActive && showHeartAnimation && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 animate-in zoom-in-75 fade-out duration-700">
-                      <Heart className="h-24 w-24 text-[#FF0000] fill-[#FF0000] drop-shadow-2xl scale-125 transition-transform" />
+                      <Heart className="h-24 w-24 text-[#EF4444] fill-[#EF4444] drop-shadow-2xl scale-125 transition-transform" />
                     </div>
                   )}
 
@@ -1040,8 +1040,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           aria-label={reel.userLiked ? 'Unlike' : 'Like'}
                           className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-all active:scale-90 ${
                             reel.userLiked
-                              ? 'bg-[#FF0000] text-white shadow-lg shadow-red-600/30'
-                              : 'bg-black/45 text-white'
+                              ? 'bg-[#EF4444] text-white shadow-lg shadow-red-500/35'
+                              : 'bg-black/45 text-white hover:text-[#EF4444]'
                           }`}
                         >
                           <Heart className={`h-5 w-5 ${reel.userLiked ? 'fill-white' : ''}`} />
@@ -1108,7 +1108,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
                       {/* Spinning Audio Disc */}
                       <div
-                        className={`h-9 w-9 rounded-lg bg-[#181818] border border-white/30 flex items-center justify-center overflow-hidden ${
+                        className={`h-9 w-9 rounded-lg bg-[#0F172D] border border-white/30 flex items-center justify-center overflow-hidden ${
                           isActive && isPlaying ? 'animate-spin' : ''
                         }`}
                         style={{ animationDuration: '5s' }}
@@ -1131,7 +1131,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             >
               <div className="w-full h-[3px] group-hover:h-1.5 bg-white/25 transition-all">
                 <div
-                  className="h-full bg-[#FF0000] transition-all duration-100"
+                  className="h-full bg-[#155EEF] transition-all duration-100"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -1148,8 +1148,8 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               aria-label={activeReel.userLiked ? 'Unlike' : 'Like'}
               className={`flex h-12 w-12 items-center justify-center rounded-full border transition-all active:scale-90 ${
                 activeReel.userLiked
-                  ? 'bg-[#FF0000] text-white border-[#FF0000] shadow-lg shadow-red-600/25'
-                  : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--ink-faint)] hover:bg-[var(--card-hover)]'
+                  ? 'bg-[#EF4444] text-white border-[#EF4444] shadow-lg shadow-red-500/30'
+                  : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--ink-faint)] hover:bg-[var(--card-hover)] hover:text-[#EF4444]'
               }`}
             >
               <Heart className={`h-5 w-5 ${activeReel.userLiked ? 'fill-white' : ''}`} />
@@ -1178,9 +1178,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               type="button"
               onClick={() => onToggleSaveReel(activeReel.id)}
               aria-label={activeReel.userSaved ? 'Saved' : 'Save'}
-              className={`flex h-12 w-12 items-center justify-center rounded-full border transition-all active:scale-90 ${
+              className={`flex h-12 w-12 items-center justify-center rounded-full border transition-all active:scale-90 cursor-pointer ${
                 activeReel.userSaved
-                  ? 'bg-[var(--ink)] text-[var(--bg)] border-transparent'
+                  ? 'bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white border-transparent shadow-md shadow-[#155EEF]/30'
                   : 'bg-[var(--surface)] text-[var(--ink)] border-[var(--ink-faint)] hover:bg-[var(--card-hover)]'
               }`}
             >
@@ -1278,7 +1278,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   <Subtitles className="h-5 w-5 text-[var(--ink)]" />
                   <span>{t('reels.captions', 'Captions')} (CC)</span>
                 </div>
-                {showCaptions && <Check className="h-4 w-4 text-[#FF0000]" />}
+                {showCaptions && <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />}
               </button>
 
               <button
@@ -1293,7 +1293,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                   <EyeOff className="h-5 w-5 text-[var(--ink)]" />
                   <span>Clear screen</span>
                 </div>
-                {clearScreen && <Check className="h-4 w-4 text-[#FF0000]" />}
+                {clearScreen && <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />}
               </button>
 
               <button
@@ -1445,7 +1445,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                     className={`min-h-[36px] rounded-full px-4 py-1.5 text-xs font-bold shrink-0 transition-all ${
                       isFollowing
                         ? 'bg-[var(--card-hover)] text-[var(--ink)]'
-                        : 'bg-[#FF0000] text-white hover:bg-[#CC0000]'
+                        : 'bg-[#155EEF] text-white hover:bg-[#0F4ACC]'
                     }`}
                   >
                     {isFollowing ? 'Following' : 'Follow'}
@@ -1557,12 +1557,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--ink-medium)]">
                         <button
                           onClick={() => onLikeComment(activeReel.id, comment.id)}
-                          className={`flex items-center gap-1 min-h-[28px] hover:text-[#FF0000] transition-colors ${
-                            comment.userLiked ? 'text-[#FF0000] font-bold' : ''
+                          className={`flex items-center gap-1 min-h-[28px] hover:text-[#EF4444] transition-colors ${
+                            comment.userLiked ? 'text-[#EF4444] font-bold' : ''
                           }`}
                         >
                           <Heart
-                            className={`h-3.5 w-3.5 ${comment.userLiked ? 'fill-[#FF0000]' : ''}`}
+                            className={`h-3.5 w-3.5 ${comment.userLiked ? 'fill-[#EF4444]' : ''}`}
                           />
                           <span className="tabular-nums">{comment.likes}</span>
                         </button>
@@ -1590,7 +1590,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 type="submit"
                 disabled={!newCommentText.trim()}
                 aria-label="Send comment"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FF0000] text-white disabled:opacity-40 hover:bg-[#CC0000] transition-colors shrink-0"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#155EEF] text-white disabled:opacity-40 hover:bg-[#0F4ACC] transition-colors shrink-0"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -1612,7 +1612,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--ink-faint)] bg-[var(--bg)]">
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-[#FF0000] flex items-center justify-center shadow-lg shadow-[#FF0000]/20">
+                <div className="h-10 w-10 rounded-2xl bg-[#155EEF] flex items-center justify-center shadow-lg shadow-[#155EEF]/20">
                   <Layers className="h-5 w-5 text-white" />
                 </div>
                 <div>
@@ -1641,7 +1641,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 return (
                   <div
                     key={series.id}
-                    className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-4 space-y-3.5 hover:border-[#FF0000]/50 transition-colors"
+                    className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-4 space-y-3.5 hover:border-[#155EEF]/50 transition-colors"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-3">
@@ -1654,7 +1654,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                               e.currentTarget.src = FALLBACK_AVATAR;
                             }
                           }}
-                          className="h-9 w-9 rounded-full object-cover ring-2 ring-[#FF0000]/30"
+                          className="h-9 w-9 rounded-full object-cover ring-2 ring-[#155EEF]/30"
                         />
                         <div>
                           <h4 className="font-bold text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
@@ -1676,7 +1676,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           if (firstIdx !== -1) scrollToReel(firstIdx, true);
                           setViewMode('feed');
                         }}
-                        className="flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FF0000] hover:bg-[#CC0000] text-white text-xs font-bold transition-all shadow-md shadow-[#FF0000]/25 shrink-0 self-start sm:self-auto cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold transition-all shadow-md shadow-[#155EEF]/25 shrink-0 self-start sm:self-auto cursor-pointer"
                       >
                         <Play className="h-3.5 w-3.5 fill-white" />
                         <span>Play All</span>
@@ -1695,7 +1695,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           }}
                           className="group relative cursor-pointer shrink-0 transition-transform hover:scale-105"
                         >
-                          <div className="relative w-[132px] h-[132px] sm:w-[150px] sm:h-[150px] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 group-hover:ring-[#FF0000] transition-all shadow-md">
+                          <div className="relative w-[132px] h-[132px] sm:w-[150px] sm:h-[150px] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 group-hover:ring-[#155EEF] transition-all shadow-md">
                             <img
                               src={reel.poster || FALLBACK_POSTER}
                               alt={reel.title}
@@ -1714,7 +1714,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                             </div>
 
                             <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                              <div className="h-10 w-10 rounded-full bg-[#FF0000] text-white flex items-center justify-center shadow-lg">
+                              <div className="h-10 w-10 rounded-full bg-[#155EEF] text-white flex items-center justify-center shadow-lg">
                                 <Play className="h-4 w-4 fill-white ml-0.5" />
                               </div>
                             </div>

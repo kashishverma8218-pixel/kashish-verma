@@ -460,7 +460,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#FF0000] text-sm font-bold text-white uppercase">
+                  <div className="flex h-full w-full items-center justify-center bg-[#155EEF] text-sm font-bold text-white uppercase">
                     {(channel?.name || video.title).charAt(0)}
                   </div>
                 )}
@@ -508,7 +508,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                 ) : (
                   <button
                     onClick={() => channel && onToggleSubscribe(channel.id)}
-                    className="min-h-[40px] rounded-full bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] active:scale-95 transition-all"
+                    className="min-h-[40px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-5 py-2 text-xs font-bold text-white shadow-md shadow-[#155EEF]/25 active:scale-95 transition-all cursor-pointer"
                   >
                     Follow
                   </button>
@@ -567,8 +567,8 @@ export const WatchView: React.FC<WatchViewProps> = ({
               <div className="flex items-center shrink-0 rounded-full bg-[var(--surface)] border border-[var(--ink-faint)] p-0.5">
                 <button
                   onClick={() => onToggleLike(video.id)}
-                  className={`flex items-center gap-1.5 min-h-[38px] rounded-l-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap hover:bg-[var(--card-hover)] transition-colors ${
-                    video.userLiked ? 'text-[var(--accent-ink)] font-bold' : 'text-[var(--ink)]'
+                  className={`flex items-center gap-1.5 min-h-[38px] rounded-l-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap hover:bg-[var(--card-hover)] hover:text-[#EF4444] transition-colors ${
+                    video.userLiked ? 'text-[#EF4444] font-bold' : 'text-[var(--ink)]'
                   }`}
                 >
                   <ThumbsUp className={`h-4 w-4 ${video.userLiked ? 'fill-current' : ''}`} />
@@ -583,7 +583,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   onClick={() => onToggleDislike(video.id)}
                   aria-label="Dislike"
                   className={`min-h-[38px] min-w-[40px] flex items-center justify-center rounded-r-full px-3 py-1.5 text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors ${
-                    video.userDisliked ? 'text-rose-500' : ''
+                    video.userDisliked ? 'text-[var(--ink)] font-bold' : ''
                   }`}
                 >
                   <ThumbsDown className={`h-4 w-4 ${video.userDisliked ? 'fill-current' : ''}`} />
@@ -603,9 +603,9 @@ export const WatchView: React.FC<WatchViewProps> = ({
               <button
                 onClick={() => onToggleWatchLater(video.id)}
                 title="Save to Watch Later"
-                className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors border ${
+                className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all border cursor-pointer ${
                   isWatchLater
-                    ? 'bg-[#FF0000] text-white border-[#FF0000] font-bold'
+                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white border-transparent font-bold shadow-sm'
                     : 'bg-[var(--surface)] border-[var(--ink-faint)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                 }`}
               >
@@ -768,12 +768,12 @@ export const WatchView: React.FC<WatchViewProps> = ({
                               maxLength={150}
                               autoFocus
                               aria-label="Playlist name"
-                              className="w-full min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2.5 py-1 text-xs font-bold text-[var(--ink)] focus:outline-none"
+                              className="w-full min-w-0 rounded-lg border border-[#155EEF] bg-[var(--bg)] px-2.5 py-1 text-xs font-bold text-[var(--ink)] focus:outline-none"
                             />
                             <button
                               type="submit"
                               aria-label="Save playlist name"
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FF0000] text-white hover:bg-[#CC0000] cursor-pointer"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#155EEF] text-white hover:bg-[#0F4ACC] cursor-pointer"
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
@@ -791,7 +791,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                           </form>
                         ) : (
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <ListVideo className="h-4 w-4 text-[#FF0000] shrink-0" />
+                            <ListVideo className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
                             <h3 className="text-sm font-bold text-[var(--ink)] truncate">
                               {activePlaylist.title}
                             </h3>
@@ -822,7 +822,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             aria-label="Loop playlist queue"
                             className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                               activePlaylist.loop
-                                ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                                ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -837,7 +837,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             aria-label="Shuffle playlist queue"
                             className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                               activePlaylist.shuffle
-                                ? 'bg-[#FF0000]/15 text-[#FF0000]'
+                                ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -852,7 +852,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             aria-label="Add videos to playlist"
                             className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                               showAddVideosDrawer
-                                ? 'bg-[#FF0000] text-white'
+                                ? 'bg-[#155EEF] text-white'
                                 : 'text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -943,7 +943,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                           maxLength={150}
                           placeholder="Save playlist as..."
                           autoFocus
-                          className="flex-1 min-w-0 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                          className="flex-1 min-w-0 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                         />
                         <button
                           type="submit"
@@ -966,7 +966,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onAddVideoToPlaylist(activeTargetId, video.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                             >
                               <Plus className="h-3 w-3" />
                               <span>Add current video</span>
@@ -980,7 +980,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             value={addVideoSearch}
                             onChange={(e) => setAddVideoSearch(e.target.value)}
                             placeholder="Search videos to add..."
-                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-8 pr-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                            className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-8 pr-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                           />
                         </div>
                         <div className="max-h-40 overflow-y-auto space-y-1">
@@ -1013,7 +1013,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onAddVideoToPlaylist(activeTargetId, cand.id)}
-                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[#FF0000] hover:text-[#FF0000] cursor-pointer"
+                                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--ink-faint)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[#155EEF] hover:text-[#155EEF] cursor-pointer"
                                 >
                                   <Plus className="h-3 w-3" />
                                   <span>Add</span>
@@ -1035,7 +1035,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onAddVideoToPlaylist(activeTargetId, video.id)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                           >
                             <Plus className="h-3.5 w-3.5" />
                             <span>Add current video</span>
@@ -1079,9 +1079,9 @@ export const WatchView: React.FC<WatchViewProps> = ({
                               }}
                               className={`flex items-center gap-1.5 px-2.5 py-2 transition-colors ${
                                 isDropTarget
-                                  ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/5'
+                                  ? 'border-t-2 border-t-[#155EEF] bg-[#155EEF]/5'
                                   : isCurrent
-                                  ? 'bg-[#FF0000]/10'
+                                  ? 'bg-[#155EEF]/10'
                                   : 'hover:bg-[var(--card-hover)]'
                               }`}
                             >
@@ -1101,7 +1101,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                               >
                                 <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-[var(--ink-medium)] tabular-nums">
                                   {isCurrent ? (
-                                    <Play className="h-3.5 w-3.5 text-[#FF0000] fill-[#FF0000] mx-auto" />
+                                    <Play className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8] fill-[#155EEF] mx-auto" />
                                   ) : (
                                     idx + 1
                                   )}
@@ -1177,7 +1177,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
               <div className="divide-y divide-[var(--ink-faint)]">
                 <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface-elevated)]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <ListVideo className="h-4 w-4 text-[#FF0000] shrink-0" />
+                    <ListVideo className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
                     <h3 className="text-sm font-bold text-[var(--ink)] truncate">
                       Playlists
                     </h3>
@@ -1209,7 +1209,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setPlaylistPanelMode('queue')}
-                        className="text-[11px] font-bold text-[#FF0000] hover:underline shrink-0 cursor-pointer"
+                        className="text-[11px] font-bold text-[#155EEF] dark:text-[#00CFE8] hover:underline shrink-0 cursor-pointer"
                       >
                         Back to playing
                       </button>
@@ -1242,12 +1242,12 @@ export const WatchView: React.FC<WatchViewProps> = ({
                         onChange={(e) => setSidebarPlaylistTitle(e.target.value)}
                         maxLength={150}
                         placeholder="Create & name a playlist..."
-                        className="flex-1 min-w-0 min-h-[36px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                        className="flex-1 min-w-0 min-h-[36px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={!sidebarPlaylistTitle.trim()}
-                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-40 shrink-0 cursor-pointer"
+                        className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-40 shrink-0 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Create</span>
@@ -1258,7 +1258,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                         type="checkbox"
                         checked={includeCurrentOnCreate}
                         onChange={(e) => setIncludeCurrentOnCreate(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded accent-[#FF0000]"
+                        className="h-3.5 w-3.5 rounded accent-[#155EEF]"
                       />
                       <span>Include current video</span>
                     </label>
@@ -1301,12 +1301,12 @@ export const WatchView: React.FC<WatchViewProps> = ({
                                   }}
                                   maxLength={150}
                                   autoFocus
-                                  className="w-full min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2 py-1 text-xs font-semibold text-[var(--ink)] focus:outline-none"
+                                  className="w-full min-w-0 rounded-lg border border-[#155EEF] bg-[var(--bg)] px-2 py-1 text-xs font-semibold text-[var(--ink)] focus:outline-none"
                                 />
                                 <button
                                   type="submit"
                                   aria-label="Save playlist name"
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FF0000] text-white cursor-pointer"
+                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#155EEF] text-white cursor-pointer"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                 </button>
@@ -1336,7 +1336,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                                   onClick={() => onPlayQueue(pl.title, pl.videoIds, pl.id)}
                                   title="Play playlist"
                                   aria-label={`Play ${pl.title}`}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                                 >
                                   <Play className="h-3 w-3 fill-white" />
                                   <span>Play</span>
@@ -1350,7 +1350,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                                   aria-label={containsCurrent ? `Remove current video from ${pl.title}` : `Add current video to ${pl.title}`}
                                   className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition-colors cursor-pointer ${
                                     containsCurrent
-                                      ? 'border-[#FF0000] bg-[#FF0000]/10 text-[#FF0000]'
+                                      ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                                       : 'border-[var(--ink-faint)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
                                   }`}
                                 >
@@ -1483,7 +1483,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   setAutoplayNext(next);
                   localStorage.setItem('vio_pref_autoplay', String(next));
                 }}
-                className="h-3.5 w-3.5 rounded accent-[#FF0000]"
+                className="h-3.5 w-3.5 rounded accent-[#155EEF]"
               />
             </label>
           </div>
@@ -1602,11 +1602,11 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             onChange={(e) => setEditingPlaylistName(e.target.value)}
                             maxLength={150}
                             autoFocus
-                            className="flex-1 min-w-0 rounded-lg border border-[#FF0000] bg-[var(--bg)] px-2 py-1 text-xs font-medium text-[var(--ink)] focus:outline-none"
+                            className="flex-1 min-w-0 rounded-lg border border-[#155EEF] bg-[var(--bg)] px-2 py-1 text-xs font-medium text-[var(--ink)] focus:outline-none"
                           />
                           <button
                             type="submit"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0000] text-white cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#155EEF] text-white cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
                           </button>
@@ -1621,7 +1621,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                             <span
                               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                                 checked
-                                  ? 'bg-[#FF0000] border-[#FF0000] text-white'
+                                  ? 'bg-[#155EEF] border-[#155EEF] text-white'
                                   : 'border-[var(--ink-medium)]'
                               }`}
                             >
@@ -1643,7 +1643,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                                 }}
                                 title="Play playlist"
                                 aria-label={`Play ${pl.title}`}
-                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[#FF0000] cursor-pointer"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-medium)] hover:bg-[var(--bg)] hover:text-[#155EEF] cursor-pointer"
                               >
                                 <Play className="h-3.5 w-3.5" />
                               </button>
@@ -1684,12 +1684,12 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   onChange={(e) => setNewPlaylistTitle(e.target.value)}
                   maxLength={150}
                   placeholder="New playlist name..."
-                  className="flex-1 min-h-[38px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                  className="flex-1 min-h-[38px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1.5 text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!newPlaylistTitle.trim()}
-                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-40 cursor-pointer"
+                  className="min-h-[38px] inline-flex items-center gap-1 rounded-xl bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-40 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create</span>

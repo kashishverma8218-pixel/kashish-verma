@@ -254,7 +254,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
         {/* Top Header */}
         <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
           <div className="flex items-center gap-2 min-w-0">
-            <ListVideo className="h-4 w-4 text-[#FF0000] shrink-0" />
+            <ListVideo className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
             <h2 className="text-sm font-bold tracking-tight truncate">Player Playlist</h2>
           </div>
 
@@ -265,7 +265,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                 onClick={() => setViewTab('queue')}
                 className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewTab === 'queue'
-                    ? 'bg-[#FF0000] text-white'
+                    ? 'bg-[#155EEF] text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -276,7 +276,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                 onClick={() => setViewTab('load')}
                 className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewTab === 'load'
-                    ? 'bg-[#FF0000] text-white'
+                    ? 'bg-[#155EEF] text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -322,7 +322,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                           onEnsureQueueAndAddVideo(currentVideo.id, currentVideo.id);
                           setShowAddPicker(true);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF0000] px-3 py-2 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#155EEF] px-3 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Add current video to queue</span>
@@ -352,7 +352,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                         value={addSearch}
                         onChange={(e) => setAddSearch(e.target.value)}
                         placeholder="Search videos to queue..."
-                        className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#FF0000] focus:outline-none"
+                        className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#155EEF] focus:outline-none"
                       />
                     </div>
                     <div className="space-y-1">
@@ -381,7 +381,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                               onEnsureQueueAndAddVideo(cand.id, currentVideo.id);
                               showNotice(`Added "${cand.title}"`);
                             }}
-                            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#FF0000] transition-colors cursor-pointer"
+                            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#155EEF] transition-colors cursor-pointer"
                           >
                             <Plus className="h-3 w-3" />
                             <span>Add</span>
@@ -416,11 +416,11 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                             onChange={(e) => setTitleDraft(e.target.value)}
                             maxLength={150}
                             autoFocus
-                            className="flex-1 min-w-0 rounded-lg border border-[#FF0000] bg-black/70 px-2.5 py-1 text-xs font-bold text-white focus:outline-none"
+                            className="flex-1 min-w-0 rounded-lg border border-[#155EEF] bg-black/70 px-2.5 py-1 text-xs font-bold text-white focus:outline-none"
                           />
                           <button
                             type="submit"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FF0000] text-white cursor-pointer"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#155EEF] text-white cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
                           </button>
@@ -464,7 +464,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                           aria-label="Add videos to playlist"
                           className={`flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                             showAddPicker
-                              ? 'bg-[#FF0000] text-white'
+                              ? 'bg-[#155EEF] text-white'
                               : 'bg-white/10 text-white hover:bg-white/20'
                           }`}
                         >
@@ -522,7 +522,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                         maxLength={150}
                         placeholder="Playlist name..."
                         autoFocus
-                        className="flex-1 min-w-0 rounded-lg border border-white/20 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-[#FF0000] focus:outline-none"
+                        className="flex-1 min-w-0 rounded-lg border border-white/20 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-[#155EEF] focus:outline-none"
                       />
                       <button
                         type="submit"
@@ -546,7 +546,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                               onAddVideoToPlaylist(activeTargetId, currentVideo.id);
                               showNotice('Added current video');
                             }}
-                            className="inline-flex items-center gap-1 rounded-md bg-[#FF0000] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#155EEF] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                           >
                             <Plus className="h-3 w-3" />
                             <span>Current video</span>
@@ -560,7 +560,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                           value={addSearch}
                           onChange={(e) => setAddSearch(e.target.value)}
                           placeholder="Search videos to add..."
-                          className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#FF0000] focus:outline-none"
+                          className="w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#155EEF] focus:outline-none"
                         />
                       </div>
                       <div className="max-h-36 overflow-y-auto space-y-1">
@@ -589,7 +589,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                                   onAddVideoToPlaylist(activeTargetId, cand.id);
                                   showNotice(`Added "${cand.title}"`);
                                 }}
-                                className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-[11px] font-bold text-white hover:bg-[#FF0000] cursor-pointer"
+                                className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-[11px] font-bold text-white hover:bg-[#155EEF] cursor-pointer"
                               >
                                 Add
                               </button>
@@ -610,7 +610,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                         <button
                           type="button"
                           onClick={() => onAddVideoToPlaylist(activeTargetId, currentVideo.id)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Add current video</span>
@@ -653,9 +653,9 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                           }}
                           className={`flex items-center gap-1.5 px-3 py-2 transition-colors ${
                             isDropTarget
-                              ? 'border-t-2 border-t-[#FF0000] bg-[#FF0000]/15'
+                              ? 'border-t-2 border-t-[#155EEF] bg-[#155EEF]/15'
                               : isCurrent
-                              ? 'bg-[#FF0000]/15'
+                              ? 'bg-[#155EEF]/15'
                               : 'hover:bg-white/5'
                           }`}
                         >
@@ -675,7 +675,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                           >
                             <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-slate-400 tabular-nums">
                               {isCurrent ? (
-                                <Play className="h-3.5 w-3.5 text-[#FF0000] fill-[#FF0000] mx-auto" />
+                                <Play className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8] fill-[#155EEF] mx-auto" />
                               ) : (
                                 idx + 1
                               )}
@@ -775,7 +775,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                         aria-label="Loop playlist"
                         className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                           activePlaylist.loop
-                            ? 'bg-[#FF0000] text-white'
+                            ? 'bg-[#155EEF] text-white'
                             : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
                         }`}
                       >
@@ -790,7 +790,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                         aria-label="Shuffle playlist"
                         className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                           activePlaylist.shuffle
-                            ? 'bg-[#FF0000] text-white'
+                            ? 'bg-[#155EEF] text-white'
                             : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
                         }`}
                       >
@@ -841,12 +841,12 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                     onChange={(e) => setNewPlaylistName(e.target.value)}
                     maxLength={150}
                     placeholder="Playlist name..."
-                    className="flex-1 min-w-0 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#FF0000] focus:outline-none"
+                    className="flex-1 min-w-0 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-[#155EEF] focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={!newPlaylistName.trim()}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-40 cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-40 cursor-pointer shrink-0"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Save</span>
@@ -908,7 +908,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                       key={`ov-load-${pl.id}`}
                       className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 transition-colors ${
                         isLoaded
-                          ? 'border-[#FF0000] bg-[#FF0000]/10'
+                          ? 'border-[#155EEF] bg-[#155EEF]/10'
                           : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'
                       }`}
                     >
@@ -945,7 +945,7 @@ export const PlaylistOverlay: React.FC<PlaylistOverlayProps> = ({
                               setViewTab('queue');
                               showNotice(`Loaded "${pl.title}"`);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#FF0000] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#CC0000] cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#155EEF] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#0F4ACC] cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <Play className="h-3 w-3 fill-white" />
                             <span>Load</span>

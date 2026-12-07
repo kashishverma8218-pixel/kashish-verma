@@ -97,7 +97,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       >
         <div className="flex items-center justify-between pb-3.5 border-b border-[var(--ink-faint)]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF0000]/15 text-[var(--accent-ink)]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#155EEF]/15 text-[var(--accent-ink)]">
               {mode === 'feedback' ? (
                 <MessageSquarePlus className="h-4.5 w-4.5" />
               ) : (
@@ -152,16 +152,16 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                       onClick={() => setSelectedReason(reason)}
                       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-medium border transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#FF0000] bg-[#FF0000]/10 text-[var(--ink)] font-semibold'
+                          ? 'border-[#155EEF] bg-[#155EEF]/10 text-[var(--ink)] font-semibold'
                           : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <span
                         className={`h-4 w-4 rounded-full border flex items-center justify-center shrink-0 ${
-                          active ? 'border-[#FF0000]' : 'border-[var(--ink-medium)]'
+                          active ? 'border-[#155EEF]' : 'border-[var(--ink-medium)]'
                         }`}
                       >
-                        {active && <span className="h-2 w-2 rounded-full bg-[#FF0000]" />}
+                        {active && <span className="h-2 w-2 rounded-full bg-[#155EEF]" />}
                       </span>
                       <span>{reason}</span>
                     </button>
@@ -184,7 +184,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
                     ? 'Describe what worked or what could be improved...'
                     : 'Share timestamps or context to help our review...'
                 }
-                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[#FF0000] focus:outline-none resize-none"
+                className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-xs text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[#155EEF] focus:outline-none resize-none"
               />
             </div>
 
@@ -211,7 +211,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF0000] px-5 py-2 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-50 transition-colors cursor-pointer"
+                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-5 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 <span>{mode === 'feedback' ? 'Send Feedback' : 'Submit Report'}</span>

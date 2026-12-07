@@ -26,7 +26,7 @@ const ChannelAvatar: React.FC<{ src?: string; name: string; sizeClass: string }>
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className={`${sizeClass} rounded-full overflow-hidden shrink-0 bg-[#FF0000]/15 flex items-center justify-center`}
+      className={`${sizeClass} rounded-full overflow-hidden shrink-0 bg-[#155EEF]/15 flex items-center justify-center`}
     >
       {failed || !src ? (
         <span className="font-bold text-sm text-[var(--accent-ink)]">
@@ -103,7 +103,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleSubscribe(ch.id)}
-                  className="min-h-[40px] rounded-full bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] shrink-0 transition-all shadow-xs active:scale-95 cursor-pointer"
+                  className="min-h-[40px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-4 py-2 text-xs font-bold text-white shrink-0 transition-all shadow-sm active:scale-95 cursor-pointer"
                 >
                   Follow
                 </button>
@@ -130,7 +130,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               onClick={() => onSelectChannel(channel.id)}
               className="group min-w-[68px] flex flex-col items-center gap-1.5 shrink-0 focus:outline-none cursor-pointer"
             >
-              <div className="relative h-14 w-14 rounded-full overflow-hidden ring-2 ring-transparent group-hover:ring-[#FF0000] transition-all bg-[var(--surface)]">
+              <div className="relative h-14 w-14 rounded-full overflow-hidden ring-2 ring-transparent group-hover:ring-[#155EEF] dark:group-hover:ring-[#00CFE8] transition-all bg-[var(--surface)]">
                 <ChannelAvatar src={channel.avatar} name={channel.name} sizeClass="h-full w-full" />
               </div>
               <span className="text-xs font-medium text-[var(--ink)] truncate max-w-[80px] group-hover:text-[var(--accent-ink)] transition-colors">

@@ -208,7 +208,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FF0000] text-white shadow-md">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#155EEF] text-white shadow-md">
             <Activity className="h-6 w-6" />
           </div>
           <div>
@@ -235,7 +235,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
                 value={selectedVideoId}
                 onChange={(e) => setSelectedVideoId(e.target.value)}
                 aria-label="Select video for telemetry"
-                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 pr-8 text-base sm:text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#FF0000]"
+                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 pr-8 text-base sm:text-xs font-semibold text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
               >
                 {videos.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -252,11 +252,11 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
             onClick={() => setIsLiveMonitoring(!isLiveMonitoring)}
             className={`min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               isLiveMonitoring
-                ? 'bg-[#FF0000]/15 text-[#FF0000] border border-[#FF0000]/30'
+                ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/30'
                 : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)]'
             }`}
           >
-            <Radio className={`h-3.5 w-3.5 ${isLiveMonitoring ? 'text-[#FF0000] animate-pulse' : ''}`} />
+            <Radio className={`h-3.5 w-3.5 ${isLiveMonitoring ? 'text-[#155EEF] dark:text-[#00CFE8] animate-pulse' : ''}`} />
             <span>{isLiveMonitoring ? 'Monitoring' : 'Paused'}</span>
           </button>
         </div>
@@ -356,7 +356,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
               return (
                 <div
                   key={i}
-                  className="flex-1 rounded-t-sm bg-[#3EA6FF]/75 transition-all duration-300"
+                  className="flex-1 rounded-t-sm bg-[#00CFE8]/75 transition-all duration-300"
                   style={{ height: `${hPct}%` }}
                   title={`${val} kbps`}
                 />
@@ -398,7 +398,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
       {/* Interactive Simulation & Stress Testing Controls */}
       <div className="p-4 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Sliders className="h-4 w-4 text-[#FF0000] shrink-0" />
+          <Sliders className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
           <div>
             <div className="text-xs font-bold text-[var(--ink)]">
               Adaptive Bitrate (ABR) Stress Testing
@@ -423,7 +423,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
                 onClick={() => setNetworkProfile(p.id as any)}
                 className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                   networkProfile === p.id
-                    ? 'bg-[#FF0000] text-white shadow-xs'
+                    ? 'bg-[#155EEF] text-white shadow-xs'
                     : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
                 }`}
               >
@@ -448,7 +448,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
       <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-[#FF0000]" />
+            <Layers className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
             <h4 className="text-sm font-bold text-[var(--ink)]">
               HLS ABR Transcoding Ladder Renditions & CDN Edge Performance
             </h4>
@@ -495,7 +495,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
                   <td className="px-4 py-3.5 text-[var(--ink)]">
                     <div className="flex items-center gap-2">
                       <div className="w-16 bg-[var(--bg)] h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-[#FF0000] h-full rounded-full" style={{ width: `${tier.activeViewersPct}%` }} />
+                        <div className="bg-[#155EEF] h-full rounded-full" style={{ width: `${tier.activeViewersPct}%` }} />
                       </div>
                       <span className="text-[11px] font-bold">{tier.activeViewersPct}%</span>
                     </div>

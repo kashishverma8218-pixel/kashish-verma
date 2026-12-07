@@ -200,12 +200,12 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
             <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
               <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
                 <span className="text-[11px] font-medium">CDN Cache Hit</span>
-                <Globe2 className="h-3.5 w-3.5 text-[#3EA6FF]" />
+                <Globe2 className="h-3.5 w-3.5 text-[#00CFE8]" />
               </div>
               <div className="text-xl font-bold text-[var(--ink)]">
                 {data?.cdnGlobalDelivery.globalCacheHitRatio || '98.9%'}
               </div>
-              <span className="text-[10px] text-[#3EA6FF] font-semibold">
+              <span className="text-[10px] text-[#00CFE8] font-semibold">
                 285 Global Edge PoPs
               </span>
             </div>
@@ -287,7 +287,7 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
           <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Globe2 className="h-4 w-4 text-[#3EA6FF]" />
+                <Globe2 className="h-4 w-4 text-[#00CFE8]" />
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                   Global Edge CDN Distribution
                 </h4>
@@ -297,10 +297,10 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
               </span>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#3EA6FF]/10 border border-[#3EA6FF]/20 text-xs space-y-2">
+            <div className="p-3 rounded-xl bg-[#00CFE8]/10 border border-[#00CFE8]/20 text-xs space-y-2">
               <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
                 <span className="font-semibold">Network Protocol:</span>
-                <span className="font-mono text-[#3EA6FF]">Anycast BGP + TLS 1.3</span>
+                <span className="font-mono text-[#00CFE8]">Anycast BGP + TLS 1.3</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
                 <span className="font-semibold">Edge Caching Rule:</span>

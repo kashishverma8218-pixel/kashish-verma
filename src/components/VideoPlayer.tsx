@@ -1606,20 +1606,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         {/* Loading / Buffering Spinner */}
         {(isBuffering || isLoadingMedia) && !errorMessage && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
-            <Loader2 className="h-12 w-12 animate-spin text-[#FF0000]" />
+            <Loader2 className="h-12 w-12 animate-spin text-[#155EEF] dark:text-[#00CFE8]" />
           </div>
         )}
 
         {/* Active Stream Reconnecting Indicator Pill */}
         {reconnecting && (
-          <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#181818]/95 text-amber-300 text-xs font-semibold backdrop-blur-md border border-amber-500/30 shadow-xl animate-in fade-in">
+          <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0F172D]/95 text-amber-300 text-xs font-semibold backdrop-blur-md border border-amber-500/30 shadow-xl animate-in fade-in">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
             <span>Reconnecting video stream...</span>
           </div>
         )}
 
         {reconnectToast && (
-          <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#181818]/95 text-emerald-300 text-xs font-semibold backdrop-blur-md border border-emerald-500/30 shadow-xl animate-in fade-in">
+          <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0F172D]/95 text-emerald-300 text-xs font-semibold backdrop-blur-md border border-emerald-500/30 shadow-xl animate-in fade-in">
             <Check className="h-3.5 w-3.5 text-emerald-400" />
             <span>{reconnectToast}</span>
           </div>
@@ -1627,7 +1627,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         {/* Resilient Error Recovery Overlay */}
         {errorMessage && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0F0F0F]/95 p-6 text-center text-white backdrop-blur-sm animate-in fade-in">
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080D1C]/95 p-6 text-center text-white backdrop-blur-sm animate-in fade-in">
             <div className="h-14 w-14 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3 ring-1 ring-amber-500/20">
               <AlertCircle className="h-7 w-7" />
             </div>
@@ -1637,7 +1637,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <button
                 type="button"
                 onClick={handleManualRetry}
-                className="rounded-xl bg-[#FF0000] px-4 py-2 text-xs font-bold text-white hover:bg-[#CC0000] shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                className="rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Retry Playback</span>
@@ -1695,9 +1695,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Player Settings & Subtitle Toast Feedback */}
       {subtitleToast && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full border border-white/15 bg-[#181818]/95 px-4 py-2 text-xs font-semibold text-white shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full border border-white/15 bg-[#0F172D]/95 px-4 py-2 text-xs font-semibold text-white shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2">
           {subtitleToast.startsWith('Loop:') ? (
-            <Repeat className="h-4 w-4 text-[#FF0000] shrink-0" />
+            <Repeat className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
           ) : (
             <Captions className="h-4 w-4 text-sky-400 shrink-0" />
           )}
@@ -1707,7 +1707,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Snapshot Toast Preview */}
       {snapshotToast && (
-        <div className="absolute top-16 right-4 z-50 flex items-center gap-3 rounded-xl border border-white/10 bg-[#181818]/95 p-2.5 shadow-2xl backdrop-blur-md text-white">
+        <div className="absolute top-16 right-4 z-50 flex items-center gap-3 rounded-xl border border-white/10 bg-[#0F172D]/95 p-2.5 shadow-2xl backdrop-blur-md text-white">
           <img
             src={snapshotToast.dataUrl}
             alt="Frame preview"
@@ -1751,7 +1751,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               handleUserActivity();
             }}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            className="pointer-events-auto flex h-14 w-14 sm:h-[72px] sm:w-[72px] [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-12 items-center justify-center rounded-full bg-black/65 hover:bg-[#FF0000] text-white backdrop-blur-md ring-2 ring-white/25 active:scale-90 transition-all shadow-2xl"
+            className="pointer-events-auto flex h-14 w-14 sm:h-[72px] sm:w-[72px] [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-12 items-center justify-center rounded-full bg-black/65 hover:bg-[#155EEF] text-white backdrop-blur-md ring-2 ring-white/25 active:scale-90 transition-all shadow-2xl"
           >
             {isPlaying ? (
               <Pause className="h-7 w-7 sm:h-8 sm:w-8 fill-white" />
@@ -1812,11 +1812,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               title={`Playlist: ${playlistTitle}`}
               className={`flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium backdrop-blur-md transition-colors max-w-[180px] sm:max-w-[230px] cursor-pointer ${
                 playlistOverlayOpen
-                  ? 'bg-[#FF0000] text-white'
+                  ? 'bg-[#155EEF] text-white'
                   : 'bg-white/15 text-white hover:bg-white/25'
               }`}
             >
-              <ListVideo className={`h-3.5 w-3.5 shrink-0 ${playlistOverlayOpen ? 'text-white' : 'text-[#FF0000]'}`} />
+              <ListVideo className={`h-3.5 w-3.5 shrink-0 ${playlistOverlayOpen ? 'text-white' : 'text-[#155EEF] dark:text-[#00CFE8]'}`} />
               <span className="truncate">{playlistTitle}</span>
               {playlistPositionText && (
                 <span className="text-[10px] text-white/75 tabular-nums shrink-0">
@@ -1834,7 +1834,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               title="Video Chapters"
               className={`flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium backdrop-blur-md transition-colors ${
                 chaptersOverlayOpen
-                  ? 'bg-[#FF0000] text-white'
+                  ? 'bg-[#155EEF] text-white'
                   : 'bg-white/15 text-white hover:bg-white/25'
               }`}
             >
@@ -1892,7 +1892,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             {/* Played Bar */}
             {duration > 0 && (
               <div
-                className="absolute inset-y-0 left-0 rounded-full bg-[#FF0000] shadow-[0_0_10px_rgba(255,0,0,0.65)]"
+                className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8] shadow-[0_0_12px_rgba(0,207,232,0.55)]"
                 style={{ width: `${Math.min(100, (currentTime / duration) * 100)}%` }}
               />
             )}
@@ -1927,7 +1927,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             {/* Scrub Thumb (Always visible on mobile/scrubbing so touch users see handle) */}
             {duration > 0 && (
               <div
-                className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 sm:h-3.5 sm:w-3.5 rounded-full bg-[#FF0000] shadow-md ring-2 ring-white/90 transition-transform ${
+                className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 sm:h-3.5 sm:w-3.5 rounded-full bg-[#155EEF] shadow-md ring-2 ring-white/90 transition-transform ${
                   isSeeking ? 'scale-125' : 'scale-100 sm:scale-0 sm:group-hover/seek:scale-100'
                 }`}
                 style={{ left: `calc(${(currentTime / duration) * 100}% - 8px)` }}
@@ -1974,7 +1974,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 handleUserActivity();
               }}
               aria-label={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FF0000] text-white shadow-md hover:bg-[#CC0000] active:scale-95 transition-all"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#155EEF] text-white shadow-md hover:bg-[#0F4ACC] active:scale-95 transition-all"
             >
               {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 fill-white ml-0.5" />}
             </button>
@@ -2052,7 +2052,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   step="0.02"
                   value={isMuted ? 0 : volume}
                   onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                  className="h-1 w-full accent-[#FF0000] cursor-pointer"
+                  className="h-1 w-full accent-[#155EEF] cursor-pointer"
                 />
               </div>
 
@@ -2082,7 +2082,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     step="0.02"
                     value={isMuted ? 0 : volume}
                     onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                    className="h-1.5 w-24 accent-[#FF0000]"
+                    className="h-1.5 w-24 accent-[#155EEF]"
                   />
                   <span className="text-[10px] font-mono text-white w-8 text-right tabular-nums">
                     {Math.round((isMuted ? 0 : volume) * 100)}%
@@ -2111,7 +2111,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 title={`Current Chapter: ${activeChapter.title} (Click to open chapter list)`}
                 className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-white/10 hover:bg-white/20 text-amber-200 border border-white/10 transition-all max-w-[200px] truncate"
               >
-                <ListOrdered className="h-3.5 w-3.5 flex-shrink-0 text-[#FF0000]" />
+                <ListOrdered className="h-3.5 w-3.5 flex-shrink-0 text-[#155EEF] dark:text-[#00CFE8]" />
                 <span className="truncate">{activeChapter.title}</span>
                 <ChevronRight className="h-3 w-3 flex-shrink-0 opacity-70" />
               </button>
@@ -2139,9 +2139,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 aria-label="Open playlist controls"
                 className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer ${
                   playlistOverlayOpen
-                    ? 'bg-[#FF0000] text-white'
+                    ? 'bg-[#155EEF] text-white'
                     : playlistTitle
-                    ? 'text-[#FF0000] bg-white/15 hover:bg-white/25'
+                    ? 'text-[#155EEF] dark:text-[#00CFE8] bg-white/15 hover:bg-white/25'
                     : 'text-slate-200 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -2174,7 +2174,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             >
               <Captions className="h-4 w-4" />
               {subtitlesEnabled && (
-                <span className="absolute bottom-1.5 inset-x-2 h-[2px] rounded-full bg-[#FF0000]" />
+                <span className="absolute bottom-1.5 inset-x-2 h-[2px] rounded-full bg-[#155EEF]" />
               )}
             </button>
 
@@ -2204,7 +2204,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                   }`}
                 />
                 {(selectedQuality !== 'Auto' || playbackRate !== 1) && (
-                  <span className="absolute top-1 right-1 rounded bg-[#FF0000] px-1 text-[8px] font-bold text-white leading-tight">
+                  <span className="absolute top-1 right-1 rounded bg-[#155EEF] px-1 text-[8px] font-bold text-white leading-tight">
                     {playbackRate !== 1 ? `${playbackRate}x` : 'HD'}
                   </span>
                 )}
@@ -2309,7 +2309,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                         className="flex w-full items-center justify-between px-3 py-2.5 rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5">
-                          <Repeat className={`h-4 w-4 ${isLooping ? 'text-[#FF0000]' : 'text-slate-300'}`} />
+                          <Repeat className={`h-4 w-4 ${isLooping ? 'text-[#155EEF] dark:text-[#00CFE8]' : 'text-slate-300'}`} />
                           <span className="font-medium">Loop</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -2318,7 +2318,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                           </span>
                           <span
                             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-                              isLooping ? 'bg-[#FF0000]' : 'bg-white/20'
+                              isLooping ? 'bg-[#155EEF]' : 'bg-white/20'
                             }`}
                           >
                             <span
@@ -2425,7 +2425,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             setSettingsMenuOpen(false);
                             setShowInfraModal(true);
                           }}
-                          className="text-[11px] text-[#3EA6FF] hover:underline flex items-center gap-1 px-1"
+                          className="text-[11px] text-[#00CFE8] hover:underline flex items-center gap-1 px-1"
                         >
                           <Server className="h-3 w-3" />
                           <span>Cloud Status</span>
@@ -2450,7 +2450,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             Adapts automatically to connection speed
                           </div>
                         </div>
-                        {selectedQuality === 'Auto' && <Check className="h-4 w-4 text-[#FF0000]" />}
+                        {selectedQuality === 'Auto' && <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />}
                       </button>
 
                       {streamLadder.map((tier) => (
@@ -2476,7 +2476,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             </span>
                           </div>
                           {selectedQuality === tier.label && (
-                            <Check className="h-4 w-4 text-[#FF0000]" />
+                            <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                           )}
                         </button>
                       ))}
@@ -2508,7 +2508,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                           }`}
                         >
                           <span>{rate === 1 ? 'Normal' : `${rate}x`}</span>
-                          {playbackRate === rate && <Check className="h-4 w-4 text-[#FF0000]" />}
+                          {playbackRate === rate && <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />}
                         </button>
                       ))}
                     </div>
@@ -2545,7 +2545,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                             <span className="capitalize">
                               {mode === 'cover' ? 'Fill Screen (Cover)' : mode}
                             </span>
-                            {aspectRatio === mode && <Check className="h-4 w-4 text-[#FF0000]" />}
+                            {aspectRatio === mode && <Check className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />}
                           </button>
                         )
                       )}
@@ -2568,7 +2568,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                           type="button"
                           onClick={toggleSubtitles}
                           className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                            subtitlesEnabled ? 'bg-[#FF0000]' : 'bg-slate-700'
+                            subtitlesEnabled ? 'bg-[#155EEF]' : 'bg-slate-700'
                           }`}
                         >
                           <span
@@ -2590,7 +2590,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                           }`}
                         >
                           <span>Off</span>
-                          {!subtitlesEnabled && <Check className="h-3.5 w-3.5 text-[#FF0000]" />}
+                          {!subtitlesEnabled && <Check className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />}
                         </button>
 
                         {availableTracks.map((track) => {
@@ -2609,7 +2609,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                 <span className="truncate">{track.label}</span>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                {isSelected && <Check className="h-3.5 w-3.5 text-[#FF0000]" />}
+                                {isSelected && <Check className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />}
                                 {track.isCustom && (
                                   <button
                                     type="button"
@@ -2696,7 +2696,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                   }}
                                   className={`flex-1 py-0.5 rounded text-center ${
                                     subtitleFontSize === s
-                                      ? 'bg-[#FF0000] text-white font-bold'
+                                      ? 'bg-[#155EEF] text-white font-bold'
                                       : 'text-slate-400 hover:text-white'
                                   }`}
                                 >
@@ -2719,7 +2719,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                                   }}
                                   className={`flex-1 py-0.5 rounded text-center ${
                                     subtitleColor === c
-                                      ? 'bg-[#FF0000] text-white font-bold'
+                                      ? 'bg-[#155EEF] text-white font-bold'
                                       : 'text-slate-400 hover:text-white'
                                   }`}
                                 >
@@ -2800,7 +2800,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#181818] p-5 shadow-2xl text-white space-y-4 animate-in zoom-in-95"
+            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0F172D] p-5 shadow-2xl text-white space-y-4 animate-in zoom-in-95"
           >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
@@ -2824,7 +2824,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               value={pastedUrlOrText}
               onChange={(e) => setPastedUrlOrText(e.target.value)}
               placeholder="https://example.com/movie_subtitles.srt&#10;or paste&#10;1&#10;00:00:01,000 --> 00:00:04,000&#10;Welcome to Vio streaming..."
-              className="w-full rounded-xl border border-white/10 bg-[#0F0F0F] p-3 text-xs font-mono text-white placeholder:text-white/40 focus:border-[#3EA6FF] focus:outline-none focus:ring-1 focus:ring-[#3EA6FF] resize-none"
+              className="w-full rounded-xl border border-white/10 bg-[#080D1C] p-3 text-xs font-mono text-white placeholder:text-white/40 focus:border-[#00CFE8] focus:outline-none focus:ring-1 focus:ring-[#00CFE8] resize-none"
             />
 
             <div className="flex items-center justify-between pt-2">

@@ -3,36 +3,61 @@
 
 @layer base {
   :root {
-    --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Syne', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Official VIO Streaming Brand Palette */
+    --brand-blue: #155EEF;
+    --brand-blue-hover: #0F4ACC;
+    --brand-purple: #713BFF;
+    --brand-cyan: #00CFE8;
+    --brand-navy: #080D1C;
+    --brand-white: #FFFFFF;
+
+    /* Light Mode Semantic Tokens */
     --bg: #FFFFFF;
-    --surface: #F8F8F8;
+    --surface: #F5F7FC;
     --surface-elevated: #FFFFFF;
-    --card-hover: #F2F2F2;
-    --thumb-bg: #E5E5E5;
-    --ink: #0F0F0F;
-    --ink-faint: rgba(0, 0, 0, 0.1);
-    --ink-medium: #606060;
-    --accent: #FF0000;
-    --accent-ink: #CC0000;
-    --link: #065FD4;
-    --border-subtle: rgba(0, 0, 0, 0.08);
+    --card-hover: #EAF0FA;
+    --thumb-bg: #E2E8F5;
+    --ink: #080D1C;
+    --ink-faint: rgba(8, 13, 28, 0.09);
+    --ink-medium: #4A5573;
+    --accent: #155EEF;
+    --accent-hover: #0F4ACC;
+    --accent-ink: #155EEF;
+    --accent-secondary: #713BFF;
+    --accent-cyan: #00CFE8;
+    --link: #155EEF;
+    --border-subtle: rgba(8, 13, 28, 0.07);
+    --brand-gradient: linear-gradient(135deg, #155EEF 0%, #713BFF 58%, #00CFE8 100%);
+    --brand-gradient-vivid: linear-gradient(135deg, #155EEF 0%, #713BFF 100%);
+    --brand-glow: rgba(21, 94, 239, 0.22);
+    --glass-bg: rgba(255, 255, 255, 0.86);
   }
 
   .dark {
-    --bg: #0F0F0F;
-    --surface: #181818;
-    --surface-elevated: #212121;
-    --card-hover: #272727;
-    --thumb-bg: #181818;
-    --ink: #F1F1F1;
+    /* Dark Mode Semantic Tokens (Official Dark Navy Canvas #080D1C) */
+    --bg: #080D1C;
+    --surface: #0F172D;
+    --surface-elevated: #15203C;
+    --card-hover: #1C2A4D;
+    --thumb-bg: #111A31;
+    --ink: #F8FAFF;
     --ink-faint: rgba(255, 255, 255, 0.1);
-    --ink-medium: #AAAAAA;
-    --accent: #FF0000;
-    --accent-ink: #FF4E45;
-    --link: #3EA6FF;
-    --border-subtle: rgba(255, 255, 255, 0.08);
+    --ink-medium: #9BA7C4;
+    --accent: #155EEF;
+    --accent-hover: #2C71FF;
+    --accent-ink: #00CFE8;
+    --accent-secondary: #713BFF;
+    --accent-cyan: #00CFE8;
+    --link: #00CFE8;
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --brand-gradient: linear-gradient(135deg, #155EEF 0%, #713BFF 58%, #00CFE8 100%);
+    --brand-gradient-vivid: linear-gradient(135deg, #155EEF 0%, #713BFF 100%);
+    --brand-glow: rgba(0, 207, 232, 0.24);
+    --glass-bg: rgba(8, 13, 28, 0.86);
   }
 
   html, body {
@@ -45,6 +70,12 @@
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--bg);
     color: var(--ink);
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+                color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
   }
 
   button:focus-visible,
@@ -52,7 +83,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid var(--link);
+    outline: 2px solid var(--brand-cyan);
     outline-offset: 2px;
   }
 
@@ -71,6 +102,40 @@
 
   .font-mono {
     font-family: var(--font-mono);
+  }
+}
+
+/* Official VIO Brand Utility Classes */
+.vio-gradient {
+  background: var(--brand-gradient);
+}
+
+.vio-gradient-vivid {
+  background: var(--brand-gradient-vivid);
+}
+
+.vio-gradient-text {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vio-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+@keyframes progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -93,15 +158,15 @@ input[type="range"]::-webkit-slider-thumb {
   height: 14px;
   width: 14px;
   border-radius: 9999px;
-  background: #FF0000;
+  background: linear-gradient(135deg, #155EEF 0%, #713BFF 60%, #00CFE8 100%);
   cursor: pointer;
-  box-shadow: 0 0 8px rgba(255, 0, 0, 0.45);
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  box-shadow: 0 0 10px rgba(21, 94, 239, 0.5);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
 }
 
 input[type="range"]:hover::-webkit-slider-thumb {
-  transform: scale(1.25);
-  background: #CC0000;
+  transform: scale(1.22);
+  box-shadow: 0 0 14px rgba(0, 207, 232, 0.65);
 }
 
 /* Firefox sliders */
@@ -109,16 +174,16 @@ input[type="range"]::-moz-range-thumb {
   height: 14px;
   width: 14px;
   border-radius: 9999px;
-  background: #FF0000;
+  background: linear-gradient(135deg, #155EEF 0%, #713BFF 60%, #00CFE8 100%);
   border: none;
   cursor: pointer;
-  box-shadow: 0 0 8px rgba(255, 0, 0, 0.45);
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  box-shadow: 0 0 10px rgba(21, 94, 239, 0.5);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
 }
 
 input[type="range"]:hover::-moz-range-thumb {
-  transform: scale(1.25);
-  background: #CC0000;
+  transform: scale(1.22);
+  box-shadow: 0 0 14px rgba(0, 207, 232, 0.65);
 }
 
 /* Custom scrollbar */
@@ -130,11 +195,11 @@ input[type="range"]:hover::-moz-range-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: rgba(113, 59, 255, 0.22);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(21, 94, 239, 0.45);
 }
 
 .no-scrollbar::-webkit-scrollbar,

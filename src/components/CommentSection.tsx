@@ -172,7 +172,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
               <button
                 type="submit"
                 disabled={!newCommentText.trim()}
-                className="min-h-[36px] flex items-center gap-1.5 rounded-full bg-[#065FD4] dark:bg-[#3EA6FF] px-4 py-1.5 text-xs font-semibold text-white dark:text-[#0F0F0F] shadow-xs hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                className="min-h-[36px] flex items-center gap-1.5 rounded-full bg-[#155EEF] dark:bg-[#00CFE8] px-4 py-1.5 text-xs font-semibold text-white dark:text-[#080D1C] shadow-xs hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 <Send className="h-3 w-3" />
                 <span>Comment</span>
@@ -257,7 +257,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                         type="button"
                         disabled={!editingText.trim()}
                         onClick={() => handleEditSave(comment.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#065FD4] dark:bg-[#3EA6FF] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#0F0F0F] hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-full bg-[#155EEF] dark:bg-[#00CFE8] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#080D1C] hover:opacity-90 disabled:opacity-40 cursor-pointer"
                       >
                         <Check className="h-3 w-3" />
                         <span>Save</span>
@@ -275,8 +275,8 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => onLikeComment(comment.id)}
-                    className={`min-h-[36px] px-1.5 flex items-center gap-1.5 hover:text-[var(--ink)] transition-colors cursor-pointer ${
-                      comment.userLiked ? 'text-[var(--accent-ink)] font-semibold' : ''
+                    className={`min-h-[36px] px-1.5 flex items-center gap-1.5 hover:text-[#EF4444] transition-colors cursor-pointer ${
+                      comment.userLiked ? 'text-[#EF4444] font-semibold' : ''
                     }`}
                   >
                     <ThumbsUp className={`h-3.5 w-3.5 ${comment.userLiked ? 'fill-current' : ''}`} />
@@ -289,7 +289,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                     aria-label="Dislike comment"
                     onClick={() => onDislikeComment?.(comment.id)}
                     className={`min-h-[36px] min-w-[36px] flex items-center justify-center hover:text-[var(--ink)] transition-colors cursor-pointer ${
-                      comment.userDisliked ? 'text-rose-500' : ''
+                      comment.userDisliked ? 'text-[var(--ink)] font-semibold' : ''
                     }`}
                   >
                     <ThumbsDown className={`h-3.5 w-3.5 ${comment.userDisliked ? 'fill-current' : ''}`} />
@@ -314,7 +314,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                         onClick={() => onPinComment(comment.id)}
                         className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
                           comment.isPinned
-                            ? 'text-[var(--accent-ink)] bg-[#FF0000]/10'
+                            ? 'text-[var(--accent-ink)] bg-[#155EEF]/10'
                             : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
                         }`}
                       >
@@ -368,7 +368,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => handleReplySubmit(comment.id)}
-                        className="min-h-[38px] rounded-full bg-[#065FD4] dark:bg-[#3EA6FF] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#0F0F0F] hover:opacity-90 transition-colors cursor-pointer"
+                        className="min-h-[38px] rounded-full bg-[#155EEF] dark:bg-[#00CFE8] px-3.5 py-1.5 text-xs font-semibold text-white dark:text-[#080D1C] hover:opacity-90 transition-colors cursor-pointer"
                       >
                         Reply
                       </button>

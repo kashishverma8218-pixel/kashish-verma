@@ -104,13 +104,13 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--ink-faint)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF0000]/10 text-[#FF0000]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]">
               <Layers className="h-5 w-5" />
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-[var(--ink)] flex items-center gap-2">
                 Video Processing Pipeline
-                <span className="rounded-full bg-[#FF0000]/15 text-[#FF0000] text-[10px] font-bold px-2 py-0.5">
+                <span className="rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8] text-[10px] font-bold px-2 py-0.5">
                   GPU Accelerated
                 </span>
               </h3>
@@ -166,10 +166,10 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => applyPreset(preset.id)}
-                    className="flex flex-col items-start p-3 rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#FF0000]/60 transition-all text-left group cursor-pointer"
+                    className="flex flex-col items-start p-3 rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#155EEF]/60 transition-all text-left group cursor-pointer"
                   >
                     <div className="flex items-center justify-between w-full gap-1">
-                      <span className="font-bold text-xs text-[var(--ink)] group-hover:text-[#FF0000]">
+                      <span className="font-bold text-xs text-[var(--ink)] group-hover:text-[#155EEF]">
                         {preset.name}
                       </span>
                       <span className="text-[9px] uppercase font-bold text-[var(--ink-medium)] px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--ink-faint)]">
@@ -205,7 +205,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                             invert: prof.invert,
                           })
                         }
-                        className="px-3 py-1.5 rounded-xl bg-[#FF0000]/10 text-[#FF0000] border border-[#FF0000]/30 text-xs font-bold hover:bg-[#FF0000]/20 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/30 text-xs font-bold hover:bg-[#155EEF]/20 transition-colors cursor-pointer"
                       >
                         {name}
                       </button>
@@ -223,7 +223,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Exposure / Brightness</span>
-                  <span className="font-mono text-[#FF0000]">{filters.brightness}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.brightness}%</span>
                 </div>
                 <input
                   type="range"
@@ -231,7 +231,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="180"
                   value={filters.brightness}
                   onChange={(e) => updateParam('brightness', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -239,7 +239,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Tone Contrast</span>
-                  <span className="font-mono text-[#FF0000]">{filters.contrast}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.contrast}%</span>
                 </div>
                 <input
                   type="range"
@@ -247,7 +247,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="200"
                   value={filters.contrast}
                   onChange={(e) => updateParam('contrast', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
             </div>
@@ -260,7 +260,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Color Vibrance / Saturation</span>
-                  <span className="font-mono text-[#FF0000]">{filters.saturate}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.saturate}%</span>
                 </div>
                 <input
                   type="range"
@@ -268,7 +268,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="250"
                   value={filters.saturate}
                   onChange={(e) => updateParam('saturate', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -276,7 +276,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Warm Amber Cast (Sepia)</span>
-                  <span className="font-mono text-[#FF0000]">{filters.sepia}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.sepia}%</span>
                 </div>
                 <input
                   type="range"
@@ -284,7 +284,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="100"
                   value={filters.sepia}
                   onChange={(e) => updateParam('sepia', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -292,7 +292,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Monochrome Desaturation</span>
-                  <span className="font-mono text-[#FF0000]">{filters.grayscale}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.grayscale}%</span>
                 </div>
                 <input
                   type="range"
@@ -300,7 +300,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="100"
                   value={filters.grayscale}
                   onChange={(e) => updateParam('grayscale', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
             </div>
@@ -313,7 +313,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Soft Focus / Gaussian Blur</span>
-                  <span className="font-mono text-[#FF0000]">{filters.blur}px</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.blur}px</span>
                 </div>
                 <input
                   type="range"
@@ -321,7 +321,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="10"
                   value={filters.blur}
                   onChange={(e) => updateParam('blur', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
 
@@ -329,7 +329,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-bold text-[var(--ink)] mb-1">
                   <span>Negative Invert</span>
-                  <span className="font-mono text-[#FF0000]">{filters.invert}%</span>
+                  <span className="font-mono text-[#155EEF] dark:text-[#00CFE8]">{filters.invert}%</span>
                 </div>
                 <input
                   type="range"
@@ -337,7 +337,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                   max="100"
                   value={filters.invert}
                   onChange={(e) => updateParam('invert', parseInt(e.target.value))}
-                  className="w-full accent-[#FF0000] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
+                  className="w-full accent-[#155EEF] h-1.5 bg-[var(--ink-faint)] rounded-lg cursor-pointer"
                 />
               </div>
             </div>
@@ -359,7 +359,7 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
               type="button"
               onClick={handleSaveCustomProfile}
               disabled={!customProfileName.trim()}
-              className="min-h-[38px] flex items-center gap-1.5 rounded-xl bg-[#FF0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+              className="min-h-[38px] flex items-center gap-1.5 rounded-xl bg-[#155EEF] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
             >
               {saveSuccess ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
               <span>{saveSuccess ? 'Saved!' : 'Save Preset'}</span>

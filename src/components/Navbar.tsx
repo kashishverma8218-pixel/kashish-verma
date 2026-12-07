@@ -19,7 +19,9 @@ import {
   Clapperboard,
   CheckCircle2,
   Loader2,
-  Play
+  Play,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, APP_LANGUAGES } from '../context/LanguageContext';
@@ -58,6 +60,8 @@ interface NavbarProps {
   videos?: VideoItem[];
   channels?: Channel[];
   restrictedMode?: boolean;
+  isDarkMode?: boolean;
+  onToggleDarkMode?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -84,6 +88,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   videos = [],
   channels = [],
   restrictedMode = false,
+  isDarkMode = false,
+  onToggleDarkMode,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t, activeOption } = useLanguage();
@@ -634,7 +640,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full h-14 bg-[var(--bg)]/95 backdrop-blur-md px-3 sm:px-4 transition-colors items-center ${
+      className={`sticky top-0 z-40 w-full h-14 vio-glass border-b border-[var(--border-subtle)] px-3 sm:px-5 transition-colors items-center ${
         hideOnMobile ? 'hidden md:flex' : 'flex'
       }`}
     >
@@ -701,7 +707,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             aria-label="Voice search"
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all ${
               voiceSearchActive
-                ? 'bg-[#FF0000] text-white animate-pulse'
+                ? 'bg-[#155EEF] text-white animate-pulse shadow-md shadow-[#155EEF]/35'
                 : 'bg-[var(--card-hover)] text-[var(--ink)] hover:bg-[var(--ink-faint)]'
             }`}
           >
@@ -734,7 +740,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div ref={searchBoxRef} className="hidden sm:flex flex-1 max-w-[620px] items-center justify-center px-2">
             <div className="relative flex w-full items-center">
               <div className="relative flex flex-1 items-center h-10">
-                <div className="flex flex-1 items-center h-full rounded-l-full border border-[var(--ink-faint)] focus-within:border-[var(--link)] bg-[var(--bg)] pl-4 pr-2 transition-colors">
+                <div className="flex flex-1 items-center h-full rounded-l-full border border-[var(--ink-faint)] focus-within:border-[#155EEF] dark:focus-within:border-[#00CFE8] focus-within:ring-2 focus-within:ring-[#155EEF]/15 dark:focus-within:ring-[#00CFE8]/15 bg-[var(--surface)] pl-4 pr-2 transition-all">
                   <input
                     type="text"
                     role="combobox"
@@ -746,7 +752,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         ? `navbar-search-listbox-opt-${highlightedIndex}`
                         : undefined
                     }
-                    placeholder={t('nav.searchPlaceholder', 'Search')}
+                    placeholder={t('nav.searchPlaceholder', 'Search videos, creators, topics...')}
                     value={searchQuery}
                     onFocus={() => setSearchFocused(true)}
                     onChange={(e) => {
@@ -774,7 +780,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => triggerSearch()}
                   title="Search"
                   aria-label="Search"
-                  className="flex h-full w-16 items-center justify-center rounded-r-full border border-l-0 border-[var(--ink-faint)] bg-[var(--card-hover)] hover:bg-[var(--ink-faint)] text-[var(--ink)] transition-colors shrink-0 cursor-pointer"
+                  className="flex h-full w-14 items-center justify-center rounded-r-full border border-l-0 border-[var(--ink-faint)] bg-[var(--card-hover)] hover:bg-[#155EEF] hover:text-white hover:border-[#155EEF] text-[var(--ink)] transition-colors shrink-0 cursor-pointer"
                 >
                   <Search className="h-4 w-4" />
                 </button>
@@ -787,10 +793,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={handleVoiceSearch}
                 title="Search with your voice"
                 aria-label="Search with your voice"
-                className={`ml-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all ${
+                className={`ml-2.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all cursor-pointer ${
                   voiceSearchActive
-                    ? 'bg-[#FF0000] text-white animate-pulse'
-                    : 'bg-[var(--card-hover)] text-[var(--ink)] hover:bg-[var(--ink-faint)]'
+                    ? 'bg-[#155EEF] text-white animate-pulse shadow-md shadow-[#155EEF]/35'
+                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
                 }`}
               >
                 <Mic className="h-4 w-4" />
@@ -798,8 +804,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               {/* Active Voice Search Tooltip */}
               {voiceSearchActive && (
-                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-[#212121] text-[#F1F1F1] px-4 py-2 rounded-full border border-white/15 text-xs shadow-xl animate-in fade-in slide-in-from-top-1 whitespace-nowrap">
-                  <span className="h-2 w-2 rounded-full bg-[#FF0000] animate-ping" />
+                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-[#0F172D] text-[#F8FAFF] px-4 py-2 rounded-full border border-[#00CFE8]/30 text-xs shadow-xl animate-in fade-in slide-in-from-top-1 whitespace-nowrap">
+                  <span className="h-2 w-2 rounded-full bg-[#00CFE8] animate-ping" />
                   <span>{voiceStatusText}</span>
                   <button
                     onClick={() => setVoiceSearchActive(false)}
@@ -840,9 +846,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   title={t('nav.create', 'Create')}
                   aria-label={t('nav.create', 'Create')}
                   aria-expanded={showCreateMenu}
-                  className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[var(--card-hover)] hover:bg-[var(--ink-faint)] text-[var(--ink)] text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[var(--surface)] border border-[var(--ink-faint)] hover:border-[#155EEF]/40 hover:bg-[var(--card-hover)] text-[var(--ink)] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                   <span>{t('nav.create', 'Create')}</span>
                 </button>
 
@@ -856,11 +862,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }}
                       className="flex w-full items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-left hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ink)] text-[var(--bg)]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#155EEF] text-white shadow-sm">
                         <Video className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--ink)]">Upload Long Video</div>
+                        <div className="text-xs font-bold text-[var(--ink)]">{t('nav.uploadLong', 'Upload Long Video')}</div>
                         <div className="text-[11px] text-[var(--ink-medium)]">16:9 · MP4, MOV, WebM</div>
                       </div>
                     </button>
@@ -873,17 +879,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }}
                       className="flex w-full items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-left hover:bg-[var(--card-hover)] transition-colors cursor-pointer mt-0.5"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FF0000] text-white">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#713BFF] to-[#00CFE8] text-white shadow-sm">
                         <Clapperboard className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--ink)]">Upload Shorts / Reels</div>
+                        <div className="text-xs font-bold text-[var(--ink)]">{t('nav.uploadReel', 'Upload Shorts / Reels')}</div>
                         <div className="text-[11px] text-[var(--ink-medium)]">9:16 Vertical · Up to 3 min</div>
                       </div>
                     </button>
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Quick Theme Toggle (Desktop) */}
+            {onToggleDarkMode && (
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                className="hidden md:flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+              >
+                {isDarkMode ? <Sun className="h-4 w-4 text-[#00CFE8]" /> : <Moon className="h-4 w-4" />}
+              </button>
             )}
 
             {/* Quick Language Switcher (Desktop; mobile uses Sidebar/Settings) */}
@@ -897,14 +916,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 title={t('nav.language', 'Language')}
                 aria-label={t('nav.language', 'Language')}
-                className="flex items-center gap-1 h-9 px-2.5 rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] text-xs font-semibold transition-colors cursor-pointer"
+                className="flex items-center gap-1 h-9 px-2.5 rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Globe className="h-4 w-4 text-[var(--ink-medium)]" />
                 <span>{activeOption.shortCode}</span>
               </button>
 
               {showLangMenu && (
-                <div className="absolute right-0 top-11 z-50 w-44 rounded-xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="absolute right-0 top-11 z-50 w-48 max-h-80 overflow-y-auto rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150">
                   <div className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink-medium)] border-b border-[var(--ink-faint)] mb-1">
                     {t('nav.language', 'Language')}
                   </div>
@@ -916,9 +935,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setLanguage(opt.code);
                         setShowLangMenu(false);
                       }}
-                      className={`flex w-full items-center justify-between px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                      className={`flex w-full items-center justify-between px-2.5 py-2 rounded-xl transition-colors cursor-pointer ${
                         language === opt.code
-                          ? 'bg-[#FF0000]/12 text-[#FF0000] font-bold'
+                          ? 'bg-[#155EEF]/12 dark:bg-[#00CFE8]/15 text-[#155EEF] dark:text-[#00CFE8] font-bold'
                           : 'text-[var(--ink)] hover:bg-[var(--card-hover)]'
                       }`}
                     >
@@ -939,11 +958,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 title="Notifications"
                 aria-label="Notifications"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#FF0000] text-[10px] font-bold text-white leading-none">
+                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-[10px] font-bold text-white leading-none shadow-sm">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -1001,7 +1020,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className="h-10 w-10 rounded-full object-cover shrink-0 border border-[var(--ink-faint)]"
                         />
                       ) : (
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FF0000]/15 text-sm font-bold text-[var(--accent-ink)] uppercase">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-sm font-bold text-white uppercase">
                           {(userProfile?.displayName || currentUser.displayName || 'V').charAt(0)}
                         </div>
                       )}
@@ -1080,9 +1099,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
                 <button
                   onClick={onOpenAuth}
-                  className="hidden sm:flex items-center gap-1.5 h-9 rounded-full border border-[var(--ink-faint)] hover:bg-[var(--link)]/10 hover:border-[var(--link)]/40 text-[var(--link)] px-3.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors active:scale-95 cursor-pointer"
+                  className="hidden sm:flex items-center gap-1.5 h-9 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 text-white px-4 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-sm shadow-[#155EEF]/25 transition-all active:scale-95 cursor-pointer"
                 >
-                  <UserCircle2 className="h-5 w-5" />
+                  <UserCircle2 className="h-4 w-4" />
                   <span>{t('nav.signIn', 'Sign in')}</span>
                 </button>
               </>

@@ -222,7 +222,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="e.g. Alex Rivers"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                    className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                   />
                 </div>
               </div>
@@ -236,7 +236,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   placeholder="@alexrivers"
                   value={handle}
                   onChange={(e) => setHandle(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                 />
               </div>
             </>
@@ -254,7 +254,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 placeholder="you@domain.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               />
             </div>
           </div>
@@ -271,7 +271,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 placeholder="At least 6 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
               />
             </div>
           </div>
@@ -279,7 +279,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-xl bg-[#FF0000] py-2.5 text-xs font-bold text-white hover:bg-[#CC0000] shadow-md active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
+            className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-xl bg-[#155EEF] py-2.5 text-xs font-bold text-white hover:bg-[#0F4ACC] shadow-md active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
           >
             <span>{loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}</span>
             <ArrowRight className="h-4 w-4" />

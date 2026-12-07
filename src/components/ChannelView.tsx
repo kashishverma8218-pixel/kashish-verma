@@ -114,7 +114,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
   return (
     <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4">
       {/* Channel Banner */}
-      <div className="relative h-36 sm:h-56 md:h-64 w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#1f1f24] via-[#141416] to-[#261111] shadow-md border border-[var(--ink-faint)]">
+      <div className="relative h-36 sm:h-56 md:h-64 w-full overflow-hidden rounded-3xl bg-gradient-to-br from-[#080D1C] via-[#15203C] to-[#155EEF]/40 shadow-lg border border-[var(--border-subtle)]">
         {!bannerFailed && channel.banner && (
           <img
             src={channel.banner}
@@ -124,15 +124,15 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
             className="h-full w-full object-cover"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#080D1C]/75 via-[#080D1C]/15 to-transparent" />
       </div>
 
       {/* Channel Header Profile */}
-      <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[var(--ink-faint)]">
+      <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-4">
-          <div className="relative -mt-10 sm:-mt-12 h-20 w-20 sm:h-24 sm:w-24 rounded-full overflow-hidden ring-4 ring-[var(--bg)] shadow-xl shrink-0 bg-[#FF0000]/15 flex items-center justify-center">
+          <div className="relative -mt-10 sm:-mt-12 h-20 w-20 sm:h-24 sm:w-24 rounded-full overflow-hidden ring-4 ring-[var(--bg)] shadow-xl shrink-0 bg-gradient-to-br from-[#155EEF] to-[#713BFF] flex items-center justify-center">
             {avatarFailed || !channel.avatar ? (
-              <span className="text-2xl font-bold text-[var(--accent-ink)]">
+              <span className="text-2xl font-bold text-white">
                 {channel.name.charAt(0).toUpperCase()}
               </span>
             ) : (
@@ -148,11 +148,11 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] truncate">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--ink)] truncate">
                 {channel.name}
               </h1>
               {channel.verified && (
-                <CheckCircle2 className="h-5 w-5 text-[var(--accent-ink)] fill-[#FF0000]/15 shrink-0" />
+                <CheckCircle2 className="h-5 w-5 text-[#155EEF] dark:text-[#00CFE8] shrink-0" />
               )}
             </div>
 
@@ -223,7 +223,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
             <button
               type="button"
               onClick={() => onToggleSubscribe(channel.id)}
-              className="min-h-[42px] rounded-full bg-[#FF0000] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#CC0000] shadow-md transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+              className="min-h-[42px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-[#155EEF]/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
             >
               Follow
             </button>
@@ -359,7 +359,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
                     onChange={(e) => setChannelSearch(e.target.value)}
                     placeholder="Search channel videos..."
                     aria-label="Search channel videos"
-                    className="w-full min-h-[38px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-9 pr-8 py-1.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#FF0000] focus:outline-none"
+                    className="w-full min-h-[38px] rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] pl-9 pr-8 py-1.5 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] dark:focus:border-[#00CFE8] focus:outline-none"
                   />
                   {channelSearch && (
                     <button
@@ -470,7 +470,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                       <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-                          <ListVideo className="h-4 w-4 text-[#FF0000]" />
+                          <ListVideo className="h-4 w-4 text-[#00CFE8]" />
                           <span className="tabular-nums">{pl.videoIds.length} videos</span>
                         </span>
                       </div>
@@ -487,7 +487,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onPlayQueue(pl.title, pl.videoIds, pl.id)}
-                          className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#FF0000] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#CC0000] transition-colors shrink-0 cursor-pointer"
+                          className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-4 py-1.5 text-xs font-bold text-white transition-all shrink-0 cursor-pointer shadow-sm"
                         >
                           <Play className="h-3.5 w-3.5 fill-white" />
                           <span>Play all</span>
