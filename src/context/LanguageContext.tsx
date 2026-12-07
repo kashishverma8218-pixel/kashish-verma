@@ -5,7 +5,15 @@ import {
   formatLocalizedCompactNumber,
 } from '../utils/formatTime';
 
-export type AppLanguage = 'en' | 'hi' | 'hinglish' | 'es' | 'fr' | 'de' | 'ja' | 'ar';
+import { GLOBAL_EXTRA_TRANSLATIONS } from '../data/globalTranslations';
+
+export type AppLanguage =
+  | 'en' | 'hi' | 'hinglish' | 'es' | 'pt' | 'fr' | 'de' | 'it' | 'ru'
+  | 'zh' | 'zh-TW' | 'ja' | 'ko' | 'ar' | 'bn' | 'ur' | 'pa' | 'ta' | 'te'
+  | 'mr' | 'gu' | 'kn' | 'ml' | 'ne' | 'si' | 'tr' | 'id' | 'ms' | 'vi'
+  | 'th' | 'fil' | 'nl' | 'pl' | 'uk' | 'sv' | 'no' | 'da' | 'fi' | 'el'
+  | 'cs' | 'ro' | 'hu' | 'fa' | 'he' | 'sw' | 'am' | 'ha' | 'af' | 'my'
+  | 'km' | 'az' | 'kk' | 'uz' | 'bg' | 'sr' | 'hr' | 'sk' | 'ca';
 
 export interface LanguageOption {
   code: AppLanguage;
@@ -13,44 +21,113 @@ export interface LanguageOption {
   label: string;
   nativeLabel: string;
   shortCode: string;
+  country: string;
   dir?: 'ltr' | 'rtl';
 }
 
 export const APP_LANGUAGES: LanguageOption[] = [
-  { code: 'en', locale: 'en-US', label: 'English', nativeLabel: 'English', shortCode: 'EN', dir: 'ltr' },
-  { code: 'hi', locale: 'hi-IN', label: 'Hindi', nativeLabel: 'हिन्दी', shortCode: 'हिं', dir: 'ltr' },
-  { code: 'hinglish', locale: 'en-IN', label: 'Hinglish', nativeLabel: 'Hinglish', shortCode: 'HG', dir: 'ltr' },
-  { code: 'es', locale: 'es-ES', label: 'Spanish', nativeLabel: 'Español', shortCode: 'ES', dir: 'ltr' },
-  { code: 'fr', locale: 'fr-FR', label: 'French', nativeLabel: 'Français', shortCode: 'FR', dir: 'ltr' },
-  { code: 'de', locale: 'de-DE', label: 'German', nativeLabel: 'Deutsch', shortCode: 'DE', dir: 'ltr' },
-  { code: 'ja', locale: 'ja-JP', label: 'Japanese', nativeLabel: '日本語', shortCode: 'JA', dir: 'ltr' },
-  { code: 'ar', locale: 'ar-SA', label: 'Arabic', nativeLabel: 'العربية', shortCode: 'AR', dir: 'rtl' },
+  { code: 'en', locale: 'en-US', label: 'English', nativeLabel: 'English', shortCode: 'EN', country: 'USA · UK · Global', dir: 'ltr' },
+  { code: 'hi', locale: 'hi-IN', label: 'Hindi', nativeLabel: 'हिन्दी', shortCode: 'हिं', country: 'India', dir: 'ltr' },
+  { code: 'hinglish', locale: 'en-IN', label: 'Hinglish', nativeLabel: 'Hinglish', shortCode: 'HG', country: 'India', dir: 'ltr' },
+  { code: 'es', locale: 'es-ES', label: 'Spanish', nativeLabel: 'Español', shortCode: 'ES', country: 'Spain · Mexico · LATAM', dir: 'ltr' },
+  { code: 'pt', locale: 'pt-BR', label: 'Portuguese', nativeLabel: 'Português', shortCode: 'PT', country: 'Brazil · Portugal', dir: 'ltr' },
+  { code: 'fr', locale: 'fr-FR', label: 'French', nativeLabel: 'Français', shortCode: 'FR', country: 'France · Canada · Africa', dir: 'ltr' },
+  { code: 'de', locale: 'de-DE', label: 'German', nativeLabel: 'Deutsch', shortCode: 'DE', country: 'Germany · Austria · Switzerland', dir: 'ltr' },
+  { code: 'it', locale: 'it-IT', label: 'Italian', nativeLabel: 'Italiano', shortCode: 'IT', country: 'Italy', dir: 'ltr' },
+  { code: 'ru', locale: 'ru-RU', label: 'Russian', nativeLabel: 'Русский', shortCode: 'RU', country: 'Russia · CIS', dir: 'ltr' },
+  { code: 'zh', locale: 'zh-CN', label: 'Chinese (Simplified)', nativeLabel: '简体中文', shortCode: '中文', country: 'China · Singapore', dir: 'ltr' },
+  { code: 'zh-TW', locale: 'zh-TW', label: 'Chinese (Traditional)', nativeLabel: '繁體中文', shortCode: '繁體', country: 'Taiwan · Hong Kong', dir: 'ltr' },
+  { code: 'ja', locale: 'ja-JP', label: 'Japanese', nativeLabel: '日本語', shortCode: 'JA', country: 'Japan', dir: 'ltr' },
+  { code: 'ko', locale: 'ko-KR', label: 'Korean', nativeLabel: '한국어', shortCode: 'KO', country: 'South Korea', dir: 'ltr' },
+  { code: 'ar', locale: 'ar-SA', label: 'Arabic', nativeLabel: 'العربية', shortCode: 'AR', country: 'Saudi Arabia · UAE · Egypt · MENA', dir: 'rtl' },
+  { code: 'bn', locale: 'bn-BD', label: 'Bengali', nativeLabel: 'বাংলা', shortCode: 'BN', country: 'Bangladesh · India', dir: 'ltr' },
+  { code: 'ur', locale: 'ur-PK', label: 'Urdu', nativeLabel: 'اردو', shortCode: 'UR', country: 'Pakistan · India', dir: 'rtl' },
+  { code: 'pa', locale: 'pa-IN', label: 'Punjabi', nativeLabel: 'ਪੰਜਾਬੀ', shortCode: 'PA', country: 'India · Pakistan', dir: 'ltr' },
+  { code: 'ta', locale: 'ta-IN', label: 'Tamil', nativeLabel: 'தமிழ்', shortCode: 'TA', country: 'India · Sri Lanka · Singapore', dir: 'ltr' },
+  { code: 'te', locale: 'te-IN', label: 'Telugu', nativeLabel: 'తెలుగు', shortCode: 'TE', country: 'India', dir: 'ltr' },
+  { code: 'mr', locale: 'mr-IN', label: 'Marathi', nativeLabel: 'मराठी', shortCode: 'MR', country: 'India', dir: 'ltr' },
+  { code: 'gu', locale: 'gu-IN', label: 'Gujarati', nativeLabel: 'ગુજરાતી', shortCode: 'GU', country: 'India', dir: 'ltr' },
+  { code: 'kn', locale: 'kn-IN', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', shortCode: 'KN', country: 'India', dir: 'ltr' },
+  { code: 'ml', locale: 'ml-IN', label: 'Malayalam', nativeLabel: 'മലയാളം', shortCode: 'ML', country: 'India', dir: 'ltr' },
+  { code: 'ne', locale: 'ne-NP', label: 'Nepali', nativeLabel: 'नेपाली', shortCode: 'NE', country: 'Nepal', dir: 'ltr' },
+  { code: 'si', locale: 'si-LK', label: 'Sinhala', nativeLabel: 'සිංහල', shortCode: 'SI', country: 'Sri Lanka', dir: 'ltr' },
+  { code: 'id', locale: 'id-ID', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia', shortCode: 'ID', country: 'Indonesia', dir: 'ltr' },
+  { code: 'ms', locale: 'ms-MY', label: 'Malay', nativeLabel: 'Bahasa Melayu', shortCode: 'MS', country: 'Malaysia · Brunei', dir: 'ltr' },
+  { code: 'vi', locale: 'vi-VN', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', shortCode: 'VI', country: 'Vietnam', dir: 'ltr' },
+  { code: 'th', locale: 'th-TH', label: 'Thai', nativeLabel: 'ไทย', shortCode: 'TH', country: 'Thailand', dir: 'ltr' },
+  { code: 'fil', locale: 'fil-PH', label: 'Filipino', nativeLabel: 'Filipino', shortCode: 'FIL', country: 'Philippines', dir: 'ltr' },
+  { code: 'my', locale: 'my-MM', label: 'Burmese', nativeLabel: 'မြန်မာ', shortCode: 'MY', country: 'Myanmar', dir: 'ltr' },
+  { code: 'km', locale: 'km-KH', label: 'Khmer', nativeLabel: 'ខ្មែរ', shortCode: 'KM', country: 'Cambodia', dir: 'ltr' },
+  { code: 'tr', locale: 'tr-TR', label: 'Turkish', nativeLabel: 'Türkçe', shortCode: 'TR', country: 'Turkey', dir: 'ltr' },
+  { code: 'fa', locale: 'fa-IR', label: 'Persian', nativeLabel: 'فارسی', shortCode: 'FA', country: 'Iran · Afghanistan', dir: 'rtl' },
+  { code: 'he', locale: 'he-IL', label: 'Hebrew', nativeLabel: 'עברית', shortCode: 'HE', country: 'Israel', dir: 'rtl' },
+  { code: 'nl', locale: 'nl-NL', label: 'Dutch', nativeLabel: 'Nederlands', shortCode: 'NL', country: 'Netherlands · Belgium', dir: 'ltr' },
+  { code: 'pl', locale: 'pl-PL', label: 'Polish', nativeLabel: 'Polski', shortCode: 'PL', country: 'Poland', dir: 'ltr' },
+  { code: 'uk', locale: 'uk-UA', label: 'Ukrainian', nativeLabel: 'Українська', shortCode: 'UK', country: 'Ukraine', dir: 'ltr' },
+  { code: 'sv', locale: 'sv-SE', label: 'Swedish', nativeLabel: 'Svenska', shortCode: 'SV', country: 'Sweden', dir: 'ltr' },
+  { code: 'no', locale: 'nb-NO', label: 'Norwegian', nativeLabel: 'Norsk', shortCode: 'NO', country: 'Norway', dir: 'ltr' },
+  { code: 'da', locale: 'da-DK', label: 'Danish', nativeLabel: 'Dansk', shortCode: 'DA', country: 'Denmark', dir: 'ltr' },
+  { code: 'fi', locale: 'fi-FI', label: 'Finnish', nativeLabel: 'Suomi', shortCode: 'FI', country: 'Finland', dir: 'ltr' },
+  { code: 'el', locale: 'el-GR', label: 'Greek', nativeLabel: 'Ελληνικά', shortCode: 'EL', country: 'Greece · Cyprus', dir: 'ltr' },
+  { code: 'cs', locale: 'cs-CZ', label: 'Czech', nativeLabel: 'Čeština', shortCode: 'CS', country: 'Czechia', dir: 'ltr' },
+  { code: 'sk', locale: 'sk-SK', label: 'Slovak', nativeLabel: 'Slovenčina', shortCode: 'SK', country: 'Slovakia', dir: 'ltr' },
+  { code: 'ro', locale: 'ro-RO', label: 'Romanian', nativeLabel: 'Română', shortCode: 'RO', country: 'Romania · Moldova', dir: 'ltr' },
+  { code: 'hu', locale: 'hu-HU', label: 'Hungarian', nativeLabel: 'Magyar', shortCode: 'HU', country: 'Hungary', dir: 'ltr' },
+  { code: 'bg', locale: 'bg-BG', label: 'Bulgarian', nativeLabel: 'Български', shortCode: 'BG', country: 'Bulgaria', dir: 'ltr' },
+  { code: 'sr', locale: 'sr-RS', label: 'Serbian', nativeLabel: 'Српски', shortCode: 'SR', country: 'Serbia', dir: 'ltr' },
+  { code: 'hr', locale: 'hr-HR', label: 'Croatian', nativeLabel: 'Hrvatski', shortCode: 'HR', country: 'Croatia', dir: 'ltr' },
+  { code: 'ca', locale: 'ca-ES', label: 'Catalan', nativeLabel: 'Català', shortCode: 'CA', country: 'Spain · Andorra', dir: 'ltr' },
+  { code: 'az', locale: 'az-AZ', label: 'Azerbaijani', nativeLabel: 'Azərbaycan', shortCode: 'AZ', country: 'Azerbaijan', dir: 'ltr' },
+  { code: 'kk', locale: 'kk-KZ', label: 'Kazakh', nativeLabel: 'Қазақша', shortCode: 'KK', country: 'Kazakhstan', dir: 'ltr' },
+  { code: 'uz', locale: 'uz-UZ', label: 'Uzbek', nativeLabel: 'Oʻzbekcha', shortCode: 'UZ', country: 'Uzbekistan', dir: 'ltr' },
+  { code: 'sw', locale: 'sw-KE', label: 'Swahili', nativeLabel: 'Kiswahili', shortCode: 'SW', country: 'Kenya · Tanzania · East Africa', dir: 'ltr' },
+  { code: 'am', locale: 'am-ET', label: 'Amharic', nativeLabel: 'አማርኛ', shortCode: 'AM', country: 'Ethiopia', dir: 'ltr' },
+  { code: 'ha', locale: 'ha-NG', label: 'Hausa', nativeLabel: 'Hausa', shortCode: 'HA', country: 'Nigeria · West Africa', dir: 'ltr' },
+  { code: 'af', locale: 'af-ZA', label: 'Afrikaans', nativeLabel: 'Afrikaans', shortCode: 'AF', country: 'South Africa', dir: 'ltr' },
 ];
 
+export function filterLanguages(query: string): LanguageOption[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return APP_LANGUAGES;
+  return APP_LANGUAGES.filter(
+    (opt) =>
+      opt.label.toLowerCase().includes(q) ||
+      opt.nativeLabel.toLowerCase().includes(q) ||
+      opt.country.toLowerCase().includes(q) ||
+      opt.code.toLowerCase().includes(q) ||
+      opt.shortCode.toLowerCase().includes(q)
+  );
+}
+
+export function detectBrowserLanguage(): AppLanguage {
+  if (typeof navigator === 'undefined') return 'en';
+  const candidates = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const lower = raw.toLowerCase();
+    if (lower === 'zh-tw' || lower === 'zh-hk' || lower === 'zh-hant') return 'zh-TW';
+    if (lower.startsWith('tl') || lower.startsWith('fil')) return 'fil';
+    if (lower.startsWith('nb') || lower.startsWith('nn') || lower.startsWith('no')) return 'no';
+    const base = lower.split('-')[0];
+    const match = APP_LANGUAGES.find((l) => l.code.toLowerCase() === lower || l.code.toLowerCase() === base);
+    if (match) return match.code;
+  }
+  return 'en';
+}
+
 export const CONTENT_LANGUAGES = [
-  'English',
-  'Hindi',
-  'Hinglish',
-  'Spanish',
-  'French',
-  'German',
-  'Japanese',
-  'Arabic',
-  'Korean',
-  'Portuguese',
-  'Punjabi',
-  'Tamil',
-  'Telugu',
-  'Marathi',
-  'Bengali',
+  ...APP_LANGUAGES.map((l) => l.label),
   'Bhojpuri',
+  'Odia',
+  'Assamese',
   'Other',
 ];
 
-const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
+const TRANSLATIONS: Record<string, Record<string, string>> = {
+  ...GLOBAL_EXTRA_TRANSLATIONS,
   en: {
     'nav.home': 'Home',
-    'nav.reels': 'Shorts & Reels',
+    'nav.reels': 'Reels',
     'nav.reelsShort': 'Reels',
     'nav.following': 'Following',
     'nav.you': 'You',
@@ -76,14 +153,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'Appearance',
     'nav.profileManagement': 'Profile Management',
     'nav.uploadLong': 'Upload Long Video',
-    'nav.uploadReel': 'Upload Shorts / Reels',
+    'nav.uploadReel': 'Upload Reels',
     'home.featured': 'Featured Premiere',
     'home.watchNow': 'Watch now',
     'home.saveForLater': 'Save',
     'home.saved': 'Saved',
     'home.recommended': 'Recommended for you',
     'home.moreToExplore': 'More to explore',
-    'home.shortsAndReels': 'Shorts & Reels',
+    'home.shortsAndReels': 'Reels',
     'home.viewAll': 'View all',
     'home.noMatchingVideos': 'No matching videos found',
     'home.tryAnother': 'Try another search query or category.',
@@ -141,7 +218,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   hi: {
     'nav.home': 'होम',
-    'nav.reels': 'शॉर्ट्स और रील्स',
+    'nav.reels': 'रील्स',
     'nav.reelsShort': 'रील्स',
     'nav.following': 'फ़ॉलोइंग',
     'nav.you': 'आप',
@@ -167,14 +244,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'थीम',
     'nav.profileManagement': 'प्रोफ़ाइल प्रबंधन',
     'nav.uploadLong': 'लंबा वीडियो अपलोड करें',
-    'nav.uploadReel': 'शॉर्ट्स / रील्स अपलोड करें',
+    'nav.uploadReel': 'रील्स अपलोड करें',
     'home.featured': 'फ़ीचर्ड प्रीमियर',
     'home.watchNow': 'अभी देखें',
     'home.saveForLater': 'सेव करें',
     'home.saved': 'सेव्ड',
     'home.recommended': 'आपके लिए सुझाव',
     'home.moreToExplore': 'और एक्सप्लोर करें',
-    'home.shortsAndReels': 'शॉर्ट्स और रील्स',
+    'home.shortsAndReels': 'रील्स',
     'home.viewAll': 'सभी देखें',
     'home.noMatchingVideos': 'कोई वीडियो नहीं मिला',
     'home.tryAnother': 'कोई दूसरा कीवर्ड या कैटेगरी चुनें।',
@@ -232,7 +309,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   hinglish: {
     'nav.home': 'Home',
-    'nav.reels': 'Shorts & Reels',
+    'nav.reels': 'Reels',
     'nav.reelsShort': 'Reels',
     'nav.following': 'Following',
     'nav.you': 'Aap',
@@ -258,14 +335,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'Theme',
     'nav.profileManagement': 'Profile Settings',
     'nav.uploadLong': 'Long Video Upload Karein',
-    'nav.uploadReel': 'Shorts / Reels Upload Karein',
+    'nav.uploadReel': 'Reels Upload Karein',
     'home.featured': 'Featured Premiere',
     'home.watchNow': 'Abhi dekhen',
     'home.saveForLater': 'Save',
     'home.saved': 'Saved',
     'home.recommended': 'Aapke liye recommended',
     'home.moreToExplore': 'Aur videos dekhen',
-    'home.shortsAndReels': 'Shorts & Reels',
+    'home.shortsAndReels': 'Reels',
     'home.viewAll': 'Sab dekhen',
     'home.noMatchingVideos': 'Koi video nahi mila',
     'home.tryAnother': 'Koi aur keyword ya category try karein.',
@@ -323,7 +400,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   es: {
     'nav.home': 'Inicio',
-    'nav.reels': 'Shorts y Reels',
+    'nav.reels': 'Reels',
     'nav.reelsShort': 'Reels',
     'nav.following': 'Siguiendo',
     'nav.you': 'Tú',
@@ -349,14 +426,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'Apariencia',
     'nav.profileManagement': 'Gestión de perfil',
     'nav.uploadLong': 'Subir video largo',
-    'nav.uploadReel': 'Subir Shorts / Reels',
+    'nav.uploadReel': 'Subir Reels',
     'home.featured': 'Estreno destacado',
     'home.watchNow': 'Ver ahora',
     'home.saveForLater': 'Guardar',
     'home.saved': 'Guardado',
     'home.recommended': 'Recomendados para ti',
     'home.moreToExplore': 'Más para explorar',
-    'home.shortsAndReels': 'Shorts y Reels',
+    'home.shortsAndReels': 'Reels',
     'home.viewAll': 'Ver todo',
     'home.noMatchingVideos': 'No se encontraron videos',
     'home.tryAnother': 'Prueba otra búsqueda o categoría.',
@@ -414,7 +491,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   fr: {
     'nav.home': 'Accueil',
-    'nav.reels': 'Shorts & Reels',
+    'nav.reels': 'Reels',
     'nav.reelsShort': 'Reels',
     'nav.following': 'Abonnements',
     'nav.you': 'Vous',
@@ -447,7 +524,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'home.saved': 'Enregistré',
     'home.recommended': 'Recommandé pour vous',
     'home.moreToExplore': 'Plus à découvrir',
-    'home.shortsAndReels': 'Shorts & Reels',
+    'home.shortsAndReels': 'Reels',
     'home.viewAll': 'Tout voir',
     'home.noMatchingVideos': 'Aucune vidéo trouvée',
     'home.tryAnother': 'Essayez une autre recherche ou catégorie.',
@@ -492,7 +569,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   de: {
     'nav.home': 'Startseite',
-    'nav.reels': 'Shorts & Reels',
+    'nav.reels': 'Reels',
     'nav.reelsShort': 'Reels',
     'nav.following': 'Abos',
     'nav.you': 'Mein Bereich',
@@ -518,14 +595,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'Darstellung',
     'nav.profileManagement': 'Profil verwalten',
     'nav.uploadLong': 'Video hochladen',
-    'nav.uploadReel': 'Shorts / Reels hochladen',
+    'nav.uploadReel': 'Reels hochladen',
     'home.featured': 'Empfohlene Premiere',
     'home.watchNow': 'Jetzt ansehen',
     'home.saveForLater': 'Speichern',
     'home.saved': 'Gespeichert',
     'home.recommended': 'Für dich empfohlen',
     'home.moreToExplore': 'Mehr entdecken',
-    'home.shortsAndReels': 'Shorts & Reels',
+    'home.shortsAndReels': 'Reels',
     'home.viewAll': 'Alle ansehen',
     'home.noMatchingVideos': 'Keine passenden Videos gefunden',
     'home.tryAnother': 'Versuche einen anderen Suchbegriff oder eine andere Kategorie.',
@@ -562,7 +639,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   ja: {
     'nav.home': 'ホーム',
-    'nav.reels': 'ショート & リール',
+    'nav.reels': 'リール',
     'nav.reelsShort': 'リール',
     'nav.following': 'フォロー中',
     'nav.you': 'マイページ',
@@ -595,7 +672,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'home.saved': '保存済み',
     'home.recommended': 'あなたへのおすすめ',
     'home.moreToExplore': 'さらに見る',
-    'home.shortsAndReels': 'ショート & リール',
+    'home.shortsAndReels': 'リール',
     'home.viewAll': 'すべて見る',
     'home.noMatchingVideos': '一致する動画が見つかりません',
     'home.tryAnother': '別のキーワードやカテゴリーをお試しください。',
@@ -632,7 +709,7 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   },
   ar: {
     'nav.home': 'الرئيسية',
-    'nav.reels': 'ريلز وشورتس',
+    'nav.reels': 'ريلز',
     'nav.reelsShort': 'ريلز',
     'nav.following': 'المتابَعون',
     'nav.you': 'أنت',
@@ -658,14 +735,14 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     'nav.appearance': 'المظهر',
     'nav.profileManagement': 'إدارة الملف الشخصي',
     'nav.uploadLong': 'رفع فيديو طويل',
-    'nav.uploadReel': 'رفع ريلز / شورتس',
+    'nav.uploadReel': 'رفع ريلز',
     'home.featured': 'عرض مميز',
     'home.watchNow': 'شاهد الآن',
     'home.saveForLater': 'حفظ',
     'home.saved': 'تم الحفظ',
     'home.recommended': 'مقترح لك',
     'home.moreToExplore': 'المزيد للاستكشاف',
-    'home.shortsAndReels': 'ريلز وشورتس',
+    'home.shortsAndReels': 'ريلز',
     'home.viewAll': 'عرض الكل',
     'home.noMatchingVideos': 'لم يتم العثور على فيديوهات مطابقة',
     'home.tryAnother': 'جرب كلمة بحث أو فئة أخرى.',
@@ -729,7 +806,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch {
       // ignore
     }
-    return 'en';
+    return detectBrowserLanguage();
   });
 
   const setLanguage = useCallback((lang: AppLanguage) => {

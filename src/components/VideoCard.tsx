@@ -17,6 +17,7 @@ interface VideoCardProps {
   onAddToPlaylist?: (playlistId: string, videoId: string) => void;
   onCreatePlaylist?: (title: string, initialVideoId?: string) => void;
   onRemoveFromHistory?: (videoId: string) => void;
+  edgeToEdgeMobile?: boolean;
 }
 
 function formatVideoTitle(title: string): string {
@@ -55,6 +56,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   onAddToPlaylist,
   onCreatePlaylist,
   onRemoveFromHistory,
+  edgeToEdgeMobile = false,
 }) => {
   const { formatViewsLocalized, formatRelativeTime } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -174,10 +176,12 @@ export const VideoCard: React.FC<VideoCardProps> = ({
 
   return (
     <div className="group relative flex flex-col cursor-pointer">
-      {/* Premium Rounded-2xl Thumbnail */}
+      {/* Edge-to-edge on mobile home feed like YouTube, sleek rounded cards elsewhere */}
       <div
         onClick={() => onPlay(video)}
-        className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#155EEF]/40 group-hover:shadow-lg group-hover:shadow-[#155EEF]/10"
+        className={`relative aspect-video w-full overflow-hidden bg-[var(--thumb-bg)] transition-all duration-200 sm:rounded-2xl sm:ring-1 sm:ring-[var(--border-subtle)] sm:group-hover:ring-[#155EEF]/40 sm:group-hover:shadow-lg sm:group-hover:shadow-[#155EEF]/10 ${
+          edgeToEdgeMobile ? 'rounded-none' : 'rounded-xl ring-1 ring-[var(--border-subtle)]'
+        }`}
       >
         <img
           src={video.poster || ''}
@@ -258,8 +262,8 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         )}
       </div>
 
-      {/* Card Body: 36px Avatar | 3-Line Stack | 3-Dot Menu */}
-      <div className="mt-3 flex items-start gap-3">
+      {/* Card Body: 36px Avatar | Clean Title & Meta | 3-Dot Menu */}
+      <div className={`mt-2.5 sm:mt-3 flex items-start gap-2.5 sm:gap-3 ${edgeToEdgeMobile ? 'px-3 sm:px-0' : ''}`}>
         {/* Channel Avatar */}
         <button
           onClick={(e) => {
@@ -267,7 +271,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             onSelectChannel(video.channelId);
           }}
           aria-label={`Visit ${channel?.name || 'creator'} channel`}
-          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--thumb-bg)] transition-opacity hover:opacity-90 focus:outline-none"
+          className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-opacity hover:opacity-90 focus:outline-none mt-0.5"
         >
           {channel?.avatar && !avatarFailed ? (
             <img
@@ -284,19 +288,32 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           )}
         </button>
 
-        {/* Details: Title + Channel Name + Views & PublishedAt */}
+        {/* Details: Title + Inline Mobile Meta / Stacked Desktop Meta */}
         <div className="flex-1 min-w-0" onClick={() => onPlay(video)}>
-          <h3 className="line-clamp-2 text-[14.5px] font-semibold text-[var(--ink)] leading-[1.35] group-hover:text-[#155EEF] dark:group-hover:text-[#00CFE8] transition-colors">
+          <h3 className="line-clamp-2 text-[14.5px] font-semibold text-[var(--ink)] leading-[1.32] tracking-[-0.01em] group-hover:text-[#155EEF] dark:group-hover:text-[#00CFE8] transition-colors">
             {displayTitle}
           </h3>
 
+          {/* Mobile compact single-line YouTube metadata */}
+          <div className="sm:hidden mt-1 flex items-center gap-1 text-[12px] text-[var(--ink-medium)] tabular-nums truncate">
+            <span className="truncate font-medium">{channel?.name || 'Creator'}</span>
+            {channel?.verified && (
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-[#155EEF] dark:text-[#00CFE8]" />
+            )}
+            <span className="mx-0.5 shrink-0" aria-hidden="true">·</span>
+            <span className="shrink-0">{formatViewsLocalized(video.views)}</span>
+            <span className="mx-0.5 shrink-0" aria-hidden="true">·</span>
+            <span className="shrink-0">{video.createdAt ? formatRelativeTime(video.createdAt) : (video.publishedAt || 'Recently')}</span>
+          </div>
+
+          {/* Desktop stacked metadata */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onSelectChannel(video.channelId);
             }}
-            className="mt-1 flex items-center gap-1 text-[12.5px] text-[var(--ink-medium)] hover:text-[var(--ink)] transition-colors max-w-full"
+            className="hidden sm:flex mt-1 items-center gap-1 text-[12.5px] text-[var(--ink-medium)] hover:text-[var(--ink)] transition-colors max-w-full"
           >
             <span className="truncate">{channel?.name || 'Creator'}</span>
             {channel?.verified && (
@@ -304,7 +321,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             )}
           </button>
 
-          <div className="text-[12.5px] text-[var(--ink-medium)] tabular-nums truncate">
+          <div className="hidden sm:block text-[12.5px] text-[var(--ink-medium)] tabular-nums truncate">
             <span>{formatViewsLocalized(video.views)}</span>
             <span className="mx-1.5" aria-hidden="true">·</span>
             <span>{video.createdAt ? formatRelativeTime(video.createdAt) : (video.publishedAt || 'Recently')}</span>

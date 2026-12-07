@@ -3,7 +3,7 @@
 
 @layer base {
   :root {
-    --font-display: 'Syne', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -34,7 +34,7 @@
     --brand-gradient: linear-gradient(135deg, #155EEF 0%, #713BFF 58%, #00CFE8 100%);
     --brand-gradient-vivid: linear-gradient(135deg, #155EEF 0%, #713BFF 100%);
     --brand-glow: rgba(21, 94, 239, 0.22);
-    --glass-bg: rgba(255, 255, 255, 0.86);
+    --glass-bg: rgba(255, 255, 255, 0.93);
   }
 
   .dark {
@@ -57,7 +57,7 @@
     --brand-gradient: linear-gradient(135deg, #155EEF 0%, #713BFF 58%, #00CFE8 100%);
     --brand-gradient-vivid: linear-gradient(135deg, #155EEF 0%, #713BFF 100%);
     --brand-glow: rgba(0, 207, 232, 0.24);
-    --glass-bg: rgba(8, 13, 28, 0.86);
+    --glass-bg: rgba(8, 13, 28, 0.93);
   }
 
   html, body {

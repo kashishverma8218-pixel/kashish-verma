@@ -377,7 +377,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               className="min-h-[44px] flex items-center gap-2 rounded-full bg-[#155EEF] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] active:scale-95 transition-all cursor-pointer"
             >
               <Clapperboard className="h-4 w-4" />
-              <span>Upload Shorts / Reels</span>
+              <span>Upload Reels</span>
             </button>
           </div>
         </div>
@@ -608,7 +608,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <Clapperboard className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--ink)] truncate">Upload Shorts / Reels</div>
+                      <div className="text-xs font-bold text-[var(--ink)] truncate">Upload Reels</div>
                       <div className="text-[11px] text-[var(--ink-medium)] truncate">9:16 vertical feed · Up to 3 min</div>
                     </div>
                   </div>
@@ -802,7 +802,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <h4 className="text-sm font-bold text-[var(--ink)]">No Matching Reels</h4>
                 <p className="mt-1 text-xs text-[var(--ink-medium)] max-w-sm mx-auto">
                   {channelReels.length === 0
-                    ? 'No Shorts & Reels have been published from this channel yet.'
+                    ? 'No Reels have been published from this channel yet.'
                     : 'No reels match your current search or visibility filter.'}
                 </p>
               </div>
@@ -2253,7 +2253,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       {
                         key: 'shortsFormat' as const,
                         name: '9:16 Vertical Framing',
-                        desc: 'Switch preview to Shorts ratio',
+                        desc: 'Switch preview to Reels ratio',
                         icon: Smartphone,
                       },
                       {

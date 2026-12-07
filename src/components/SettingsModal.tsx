@@ -16,7 +16,7 @@ import {
   Globe
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage, APP_LANGUAGES } from '../context/LanguageContext';
+import { useLanguage, APP_LANGUAGES, filterLanguages, detectBrowserLanguage } from '../context/LanguageContext';
 import { CloudInfrastructureModal } from './CloudInfrastructureModal';
 
 interface SettingsModalProps {
@@ -42,6 +42,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const [langQuery, setLangQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>('account');
 
   // Playback settings
@@ -708,15 +709,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               <div className="p-4 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
-                  <Globe className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
-                  <span>{t('nav.language', 'Language')} & Region</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                    <Globe className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                    <span>{t('nav.language', 'Language')} &amp; Region ({APP_LANGUAGES.length})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const detected = detectBrowserLanguage();
+                      const opt = APP_LANGUAGES.find((l) => l.code === detected);
+                      setLanguage(detected);
+                      showSavedBadge(`Auto-detected: ${opt?.nativeLabel || detected}`);
+                    }}
+                    className="text-[11px] font-semibold text-[#155EEF] dark:text-[#00CFE8] hover:underline cursor-pointer"
+                  >
+                    Auto-detect
+                  </button>
                 </div>
                 <p className="text-[11px] text-[var(--ink-medium)]">
-                  Choose your preferred interface language across Vio streaming.
+                  Search by country or language to use Vio streaming in your native script.
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {APP_LANGUAGES.map((opt) => (
+                <input
+                  type="text"
+                  value={langQuery}
+                  onChange={(e) => setLangQuery(e.target.value)}
+                  placeholder="Search country or language (e.g. India, Brazil, Japan, Arabic)..."
+                  className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3.5 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[#155EEF] focus:outline-none"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {filterLanguages(langQuery).map((opt) => (
                     <button
                       key={opt.code}
                       type="button"
@@ -724,21 +746,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         setLanguage(opt.code);
                         showSavedBadge(`Language set to ${opt.nativeLabel}`);
                       }}
-                      className={`flex items-center justify-between p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                         language === opt.code
                           ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
                           : 'border-[var(--ink-faint)] hover:bg-[var(--card-hover)] text-[var(--ink)]'
                       }`}
                     >
-                      <div>
-                        <div className="text-xs font-bold">{opt.nativeLabel}</div>
-                        <div className="text-[10px] text-[var(--ink-medium)]">{opt.label}</div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">{opt.nativeLabel}</div>
+                        <div className="text-[10px] text-[var(--ink-medium)] truncate">
+                          {opt.label} · {opt.country}
+                        </div>
                       </div>
-                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)]">
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] shrink-0">
                         {opt.shortCode}
                       </span>
                     </button>
                   ))}
+                  {filterLanguages(langQuery).length === 0 && (
+                    <div className="col-span-full py-6 text-center text-xs text-[var(--ink-medium)]">
+                      No matching language found for "{langQuery}"
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

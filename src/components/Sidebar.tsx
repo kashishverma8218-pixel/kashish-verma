@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Home,
   Flame,
@@ -20,11 +20,12 @@ import {
   Settings,
   UserCircle2,
   ListVideo,
-  Globe
+  Globe,
+  Search
 } from 'lucide-react';
 import { Channel } from '../types/video';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage, APP_LANGUAGES } from '../context/LanguageContext';
+import { useLanguage, filterLanguages } from '../context/LanguageContext';
 import { VioLogo } from './VioLogo';
 
 export type NavigationPage =
@@ -77,7 +78,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, activeOption } = useLanguage();
+  const [langPickerOpen, setLangPickerOpen] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
   const followedChannels = channels.filter((c) => c.isSubscribed);
 
   const handleNav = (page: NavigationPage) => {
@@ -114,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className={navItemClass(currentPage === 'reels')}
         >
           <Sparkles className="h-5 w-5 shrink-0" />
-          <span>{t('nav.reels', 'Shorts & Reels')}</span>
+          <span>{t('nav.reels', 'Reels')}</span>
         </button>
 
         <button
@@ -257,28 +260,64 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         )}
 
-        {/* Language Quick Switcher */}
-        <div className="px-3 py-2 rounded-[10px]">
-          <div className="flex items-center gap-3 text-[13px] font-medium text-[var(--ink)]/90 mb-2">
-            <Globe className="h-4 w-4 shrink-0 text-[var(--ink-medium)]" />
-            <span>{t('nav.language', 'Language')}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {APP_LANGUAGES.map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                onClick={() => setLanguage(opt.code)}
-                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer truncate ${
-                  language === opt.code
-                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-xs'
-                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
-                }`}
-              >
-                {opt.nativeLabel}
-              </button>
-            ))}
-          </div>
+        {/* Collapsible Searchable Global Language Switcher */}
+        <div className="rounded-xl">
+          <button
+            type="button"
+            onClick={() => setLangPickerOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-medium text-[var(--ink)]/85 hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <Globe className="h-5 w-5 shrink-0" />
+              <span className="truncate">{t('nav.language', 'Language')}: {activeOption.nativeLabel}</span>
+            </div>
+            <ChevronRight className={`h-4 w-4 shrink-0 text-[var(--ink-medium)] transition-transform duration-150 ${langPickerOpen ? 'rotate-90' : ''}`} />
+          </button>
+
+          {langPickerOpen && (
+            <div className="mt-1 mx-1 p-2 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-1.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-medium)]" />
+                <input
+                  type="text"
+                  value={langSearch}
+                  onChange={(e) => setLangSearch(e.target.value)}
+                  placeholder="Country or language..."
+                  className="w-full rounded-lg border border-[var(--ink-faint)] bg-[var(--bg)] py-1.5 pl-8 pr-2 text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[#155EEF] focus:outline-none"
+                />
+              </div>
+              <div className="max-h-52 overflow-y-auto space-y-0.5 pr-0.5">
+                {filterLanguages(langSearch).map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => {
+                      setLanguage(opt.code);
+                      setLangSearch('');
+                      setLangPickerOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11.5px] transition-all cursor-pointer ${
+                      language === opt.code
+                        ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white font-semibold'
+                        : 'text-[var(--ink)] hover:bg-[var(--card-hover)]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate leading-tight">{opt.nativeLabel}</div>
+                      <div className={`text-[10px] truncate ${language === opt.code ? 'text-white/80' : 'text-[var(--ink-medium)]'}`}>
+                        {opt.label} · {opt.country}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+                {filterLanguages(langSearch).length === 0 && (
+                  <div className="py-3 text-center text-[11px] text-[var(--ink-medium)]">
+                    No language found
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {toggleDarkMode && (
@@ -341,7 +380,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
           />
 
-          <aside className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] bg-[var(--bg)] px-3 py-2 shadow-2xl flex flex-col h-full overflow-y-auto animate-in slide-in-from-left duration-200">
+          <aside className="fixed inset-y-0 left-0 z-50 w-[268px] max-w-[85vw] rounded-r-2xl border-r border-[var(--border-subtle)] bg-[var(--bg)] px-3 py-2 shadow-2xl flex flex-col h-full overflow-y-auto animate-in slide-in-from-left duration-200">
             {/* Drawer Header matching top bar */}
             <div className="flex items-center gap-3 h-12 px-1 mb-2">
               <button

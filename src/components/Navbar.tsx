@@ -24,7 +24,7 @@ import {
   Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage, APP_LANGUAGES } from '../context/LanguageContext';
+import { useLanguage, filterLanguages } from '../context/LanguageContext';
 import { NotificationsPanel } from './NotificationsPanel';
 import { NotificationItem, VideoItem, Channel } from '../types/video';
 import { VioLogo } from './VioLogo';
@@ -97,6 +97,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const [voiceSearchActive, setVoiceSearchActive] = useState(false);
   const [voiceStatusText, setVoiceStatusText] = useState('Listening... Speak now');
@@ -640,7 +641,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full h-14 vio-glass border-b border-[var(--border-subtle)] px-3 sm:px-5 transition-colors items-center ${
+      className={`sticky top-0 z-40 w-full h-14 vio-glass sm:border-b border-[var(--border-subtle)] px-2.5 sm:px-5 transition-colors items-center ${
         hideOnMobile ? 'hidden md:flex' : 'flex'
       }`}
     >
@@ -883,7 +884,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <Clapperboard className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--ink)]">{t('nav.uploadReel', 'Upload Shorts / Reels')}</div>
+                        <div className="text-xs font-bold text-[var(--ink)]">{t('nav.uploadReel', 'Upload Reels')}</div>
                         <div className="text-[11px] text-[var(--ink-medium)]">9:16 Vertical · Up to 3 min</div>
                       </div>
                     </button>
@@ -923,28 +924,52 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {showLangMenu && (
-                <div className="absolute right-0 top-11 z-50 w-48 max-h-80 overflow-y-auto rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink-medium)] border-b border-[var(--ink-faint)] mb-1">
-                    {t('nav.language', 'Language')}
+                <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface-elevated)] p-2 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="px-1.5 pb-1.5 text-[11px] font-semibold text-[var(--ink-medium)] flex items-center justify-between">
+                    <span>{t('nav.language', 'Language')}</span>
+                    <span className="text-[10px] opacity-70">{filterLanguages('').length}</span>
                   </div>
-                  {APP_LANGUAGES.map((opt) => (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => {
-                        setLanguage(opt.code);
-                        setShowLangMenu(false);
-                      }}
-                      className={`flex w-full items-center justify-between px-2.5 py-2 rounded-xl transition-colors cursor-pointer ${
-                        language === opt.code
-                          ? 'bg-[#155EEF]/12 dark:bg-[#00CFE8]/15 text-[#155EEF] dark:text-[#00CFE8] font-bold'
-                          : 'text-[var(--ink)] hover:bg-[var(--card-hover)]'
-                      }`}
-                    >
-                      <span>{opt.nativeLabel}</span>
-                      <span className="text-[10px] font-mono opacity-75">{opt.shortCode}</span>
-                    </button>
-                  ))}
+                  <div className="relative mb-1.5">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ink-medium)]" />
+                    <input
+                      type="text"
+                      value={langSearch}
+                      onChange={(e) => setLangSearch(e.target.value)}
+                      placeholder="Search country or language..."
+                      className="w-full rounded-lg border border-[var(--ink-faint)] bg-[var(--surface)] py-1.5 pl-8 pr-2.5 text-[11px] text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:border-[#155EEF] focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-72 overflow-y-auto space-y-0.5 pr-0.5">
+                    {filterLanguages(langSearch).map((opt) => (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => {
+                          setLanguage(opt.code);
+                          setLangSearch('');
+                          setShowLangMenu(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                          language === opt.code
+                            ? 'bg-[#155EEF]/12 dark:bg-[#00CFE8]/15 text-[#155EEF] dark:text-[#00CFE8] font-bold'
+                            : 'text-[var(--ink)] hover:bg-[var(--card-hover)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate leading-tight">{opt.nativeLabel}</div>
+                          <div className="text-[10px] font-normal text-[var(--ink-medium)] truncate">
+                            {opt.label} · {opt.country}
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono opacity-75 shrink-0">{opt.shortCode}</span>
+                      </button>
+                    ))}
+                    {filterLanguages(langSearch).length === 0 && (
+                      <div className="py-4 text-center text-[11px] text-[var(--ink-medium)]">
+                        No language found
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

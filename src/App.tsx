@@ -1932,9 +1932,9 @@ function MainApp() {
                   }}
                 />
 
-                <div className="px-3.5 sm:px-6 pt-3.5 pb-6 sm:py-5 space-y-6 sm:space-y-8 max-w-[1680px] mx-auto">
+                <div className="px-0 sm:px-6 pt-2.5 sm:pt-5 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto">
                   {activeSearchTerm && (
-                    <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]">
                       <p className="text-sm font-semibold text-[var(--ink)]">
                         {t('home.resultsFor', 'Results for')}{' '}
                         <span className="text-[#155EEF] dark:text-[#00CFE8]">"{activeSearchTerm}"</span>
@@ -1952,7 +1952,7 @@ function MainApp() {
                   )}
 
                   {filteredVideos.length === 0 ? (
-                    <div className="py-24 text-center text-[var(--ink-medium)]">
+                    <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
                       <p className="text-base font-semibold text-[var(--ink)]">{t('home.noMatchingVideos', 'No matching videos found')}</p>
                       <p className="text-xs mt-1.5">{t('home.tryAnother', 'Try another search query or category.')}</p>
                     </div>
@@ -1961,7 +1961,7 @@ function MainApp() {
                       {/* YouTube-style Top Video Feed (1 full card above Shorts on mobile, 4-col grid on desktop) */}
                       {topVideos.length > 0 && (
                         <section>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-5 gap-y-6 sm:gap-y-8">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8">
                             {topVideos.map((video, index) => (
                               <div
                                 key={video.id}
@@ -1969,6 +1969,7 @@ function MainApp() {
                               >
                                 <VideoCard
                                   video={video}
+                                  edgeToEdgeMobile
                                   channel={channels[video.channelId]}
                                   onPlay={handlePlayVideo}
                                   onSelectChannel={handleSelectChannel}
@@ -1985,16 +1986,16 @@ function MainApp() {
                         </section>
                       )}
 
-                      {/* YouTube-style Shorts & Reels Horizontal Shelf */}
+                      {/* YouTube-style Shorts & Reels Horizontal Shelf (poster cards with crisp overlaid titles) */}
                       {showReelsShelf && (
-                        <section className="pt-5 pb-2 border-t border-[var(--border-subtle)]">
-                          <div className="flex items-center justify-between mb-3.5">
+                        <section className="pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]">
+                          <div className="flex items-center justify-between mb-3 px-3 sm:px-0">
                             <div className="flex items-center gap-2.5">
                               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm">
                                 <Clapperboard className="h-4 w-4" />
                               </div>
-                              <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]">
-                                {t('home.shortsAndReels', 'Shorts & Reels')}
+                              <h2 className="text-[16px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]">
+                                {t('home.shortsAndReels', 'Reels')}
                               </h2>
                             </div>
                             <button
@@ -2008,7 +2009,7 @@ function MainApp() {
                             </button>
                           </div>
 
-                          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
+                          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1 px-3 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                             {visibleReels.slice(0, 6).map((reel) => (
                               <button
                                 key={reel.id}
@@ -2016,9 +2017,9 @@ function MainApp() {
                                   setInitialReelId(reel.id);
                                   setCurrentPage('reels');
                                 }}
-                                className="group text-left flex flex-col focus:outline-none w-[43vw] max-w-[180px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer"
+                                className="group text-left flex flex-col focus:outline-none w-[44vw] max-w-[184px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer"
                               >
-                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15">
+                                <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15">
                                   <img
                                     src={reel.poster || ''}
                                     alt={reel.title}
@@ -2028,19 +2029,19 @@ function MainApp() {
                                     }}
                                     className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                                   />
-                                  <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#080D1C]/85 via-[#080D1C]/30 to-transparent pointer-events-none" />
-                                  <div className="absolute bottom-2 inset-x-2.5 flex items-center justify-between text-white">
-                                    <span className="text-[11px] font-semibold tabular-nums drop-shadow-xs">
+                                  <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080D1C]/95 via-[#080D1C]/50 to-transparent pointer-events-none" />
+                                  <div className="absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#080D1C]/55 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Play className="h-3.5 w-3.5 fill-white ml-0.5" />
+                                  </div>
+                                  <div className="absolute bottom-2.5 inset-x-2.5 text-white space-y-0.5">
+                                    <h3 className="text-[12.5px] sm:text-[13px] font-semibold leading-[1.28] line-clamp-2 drop-shadow-sm">
+                                      {reel.title}
+                                    </h3>
+                                    <span className="block text-[11px] font-medium text-white/80 tabular-nums drop-shadow-xs">
                                       {formatViewsLocalized(reel.views)}
-                                    </span>
-                                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Play className="h-3 w-3 fill-white ml-0.5" />
                                     </span>
                                   </div>
                                 </div>
-                                <h3 className="mt-2 text-[13px] font-semibold text-[var(--ink)] line-clamp-2 leading-snug group-hover:text-[#155EEF] dark:group-hover:text-[#00CFE8] transition-colors">
-                                  {reel.title}
-                                </h3>
                               </button>
                             ))}
                           </div>
@@ -2049,12 +2050,13 @@ function MainApp() {
 
                       {/* Remaining YouTube-style Videos Grid */}
                       {(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && (
-                        <section className="pt-5 border-t border-[var(--border-subtle)]">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-5 gap-y-6 sm:gap-y-8">
+                        <section className="pt-4 sm:pt-5 border-t border-[var(--border-subtle)]">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8">
                             {mobileDeferredTopVideos.map((video) => (
                               <div key={`m-${video.id}`} className="sm:hidden">
                                 <VideoCard
                                   video={video}
+                                  edgeToEdgeMobile
                                   channel={channels[video.channelId]}
                                   onPlay={handlePlayVideo}
                                   onSelectChannel={handleSelectChannel}
@@ -2071,6 +2073,7 @@ function MainApp() {
                               <VideoCard
                                 key={video.id}
                                 video={video}
+                                edgeToEdgeMobile
                                 channel={channels[video.channelId]}
                                 onPlay={handlePlayVideo}
                                 onSelectChannel={handleSelectChannel}

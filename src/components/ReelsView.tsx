@@ -1617,7 +1617,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold flex items-center gap-2 text-[var(--ink)]">
-                    Shorts Series Playlists
+                    Reels Series Playlists
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)]">
                     Episodic vertical playlists curated by top creators on Vio streaming.
@@ -1627,7 +1627,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('feed')}
-                aria-label="Close Shorts Series"
+                aria-label="Close Reels Series"
                 className="p-1.5 rounded-full text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />

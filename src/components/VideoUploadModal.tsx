@@ -1057,7 +1057,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
     if (publishTarget === 'reel' && trimmedDuration > MAX_SHORTS_DURATION_SECONDS) {
       setError(
-        `Shorts & Reels must be 3 minutes (180s) or shorter. Trim your clip in "Edit & Filters" or switch to Long Video.`
+        `Reels must be 3 minutes (180s) or shorter. Trim your clip in "Edit & Filters" or switch to Long Video.`
       );
       setActiveStep('elements');
       return;
@@ -1307,7 +1307,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         setUploadSpeed(
           transcodeQueued
             ? 'Uploaded · Cloud Transcoder HLS processing started'
-            : 'Uploaded to Cloud Storage & saved to Shorts Feed'
+            : 'Uploaded to Cloud Storage & saved to Reels Feed'
         );
         setEtaSeconds(0);
         setPublishSuccessMessage(
@@ -1511,7 +1511,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
               {hasSource
                 ? title.trim() || 'Untitled video'
                 : publishTarget === 'reel'
-                ? 'Upload Shorts & Reels'
+                ? 'Upload Reels'
                 : 'Upload Long Video'}
             </h2>
             {hasSource && (
@@ -1546,7 +1546,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
                 }`}
               >
-                Upload Shorts / Reels
+                Upload Reels
               </button>
             </div>
 
@@ -1629,7 +1629,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   <Clapperboard className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">Upload Shorts / Reels</div>
+                  <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">Upload Reels</div>
                   <div className="text-[11px] text-[var(--ink-medium)]">9:16 vertical · Up to 3 min</div>
                 </div>
               </button>
@@ -1716,7 +1716,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 </p>
                 <p className="mt-1.5 text-xs text-[var(--ink-medium)] max-w-md">
                   {publishTarget === 'reel'
-                    ? 'Upload vertical 9:16 Reels or Shorts up to 3 minutes (MP4, MOV, WebM, max 500 MB).'
+                    ? 'Upload vertical 9:16 Reels up to 3 minutes (MP4, MOV, WebM, max 500 MB).'
                     : 'Drag & drop or tap below to pick HD films, tutorials, or Gaming clips. Supports MP4, MOV, WebM (up to 500 MB).'}
                 </p>
 
@@ -2223,7 +2223,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#00CFE8] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
                         <div className="flex items-center justify-between mb-1">
                           <label htmlFor="yt-video-desc" className="text-xs font-medium text-[var(--ink-medium)]">
-                            {publishTarget === 'reel' ? 'Caption (for Shorts & Reels)' : 'Description (optional)'}
+                            {publishTarget === 'reel' ? 'Caption (for Reels)' : 'Description (optional)'}
                           </label>
                           <span className="text-[11px] text-[var(--ink-medium)] tabular-nums">
                             {description.length}/5000
@@ -2237,7 +2237,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           onChange={(e) => setDescription(e.target.value)}
                           placeholder={
                             publishTarget === 'reel'
-                              ? 'Write a catchy Shorts / Reels caption...'
+                              ? 'Write a catchy Reels caption...'
                               : 'Tell viewers about your video (timestamps, credits, links)'
                           }
                           className="w-full bg-transparent text-base sm:text-sm text-[var(--ink)] placeholder:text-[var(--ink-medium)]/60 focus:outline-none resize-none"
@@ -2249,7 +2249,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         <div className="flex items-center justify-between">
                           <label htmlFor="yt-hashtags" className="text-xs font-medium text-[var(--ink-medium)] flex items-center gap-1.5">
                             <Hash className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
-                            <span>{publishTarget === 'reel' ? 'Shorts & Reels Hashtags' : 'Hashtags (optional)'}</span>
+                            <span>{publishTarget === 'reel' ? 'Reels Hashtags' : 'Hashtags (optional)'}</span>
                           </label>
                           <span className="text-[11px] text-[var(--ink-medium)]">{parsedHashtags.length} added</span>
                         </div>
@@ -2496,7 +2496,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                       <div>
                         <h3 className="text-lg font-bold text-[var(--ink)]">Edit &amp; Studio Elements</h3>
                         <p className="text-xs text-[var(--ink-medium)]">
-                          Trim clip duration, crop aspect framing, mute/unmute audio, and manage Shorts/Long settings.
+                          Trim clip duration, crop aspect framing, mute/unmute audio, and manage Reels/Long settings.
                         </p>
                       </div>
 
@@ -2530,7 +2530,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           >
                             <div className="text-sm font-semibold text-[var(--ink)]">Short / Reel (9:16 · Max 3 min)</div>
                             <div className="text-xs text-[var(--ink-medium)] mt-0.5">
-                              Appears in the vertical Reels feed &amp; Home Shorts shelf.
+                              Appears in the vertical Reels feed &amp; Home Reels shelf.
                             </div>
                           </button>
                         </div>
@@ -2574,7 +2574,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
                         {exceedsShortsMax && (
                           <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs text-rose-400 flex items-center justify-between gap-2">
-                            <span>Shorts &amp; Reels limit is 3 minutes (180s). Trim below 3:00 or switch to Long Video.</span>
+                            <span>Reels limit is 3 minutes (180s). Trim below 3:00 or switch to Long Video.</span>
                             <button
                               type="button"
                               onClick={() => setTrimEnd(Math.min(videoDuration, trimStart + MAX_SHORTS_DURATION_SECONDS))}
@@ -2860,7 +2860,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           <div className="flex items-center gap-2.5">
                             <Sparkles className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
                             <div>
-                              <div className="text-xs font-semibold">Allow Shorts & Audio Remixing</div>
+                              <div className="text-xs font-semibold">Allow Reels & Audio Remixing</div>
                               <div className="text-[11px] text-[var(--ink-medium)]">Let other creators sample this audio in Reels</div>
                             </div>
                           </div>
@@ -2943,11 +2943,11 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         {publishTarget === 'reel' && (
                           <div className="p-4 flex items-center justify-between gap-3">
                             <div>
-                              <div className="text-sm font-semibold text-[var(--ink)]">Shorts / Reels 3-Minute Check</div>
+                              <div className="text-sm font-semibold text-[var(--ink)]">Reels 3-Minute Check</div>
                               <div className="text-xs text-[var(--ink-medium)] mt-0.5">
                                 {exceedsShortsMax
                                   ? `Duration (${formatTime(trimmedDuration)}) exceeds 3:00 limit. Trim in Edit & Filters.`
-                                  : `Duration (${formatTime(trimmedDuration)}) is valid for Shorts & Reels vertical feed.`}
+                                  : `Duration (${formatTime(trimmedDuration)}) is valid for Reels vertical feed.`}
                               </div>
                             </div>
                             {exceedsShortsMax ? (

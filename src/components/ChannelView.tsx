@@ -300,7 +300,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
               : 'border-transparent text-[var(--ink-medium)] hover:text-[var(--ink)]'
           }`}
         >
-          Shorts & Reels ({channelReels.length})
+          Reels ({channelReels.length})
         </button>
         <button
           type="button"
@@ -408,7 +408,7 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
           channelReels.length === 0 ? (
             <div className="py-12 text-center text-[var(--ink-medium)]">
               <Sparkles className="h-10 w-10 mx-auto mb-2 opacity-50" />
-              <p>This channel has not published any Shorts & Reels yet.</p>
+              <p>This channel has not published any Reels yet.</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
