@@ -96,9 +96,13 @@ export function formatFirebaseAuthError(err: unknown): Error & { code?: string }
     case 'auth/operation-not-supported-in-this-environment':
       message = 'Google Sign-In popup was blocked or unsupported in this environment. Please allow popups or use Email Sign-In.';
       break;
-    case 'auth/unauthorized-domain':
-      message = 'This domain is not authorized for Firebase Authentication in this project.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      message = host
+        ? `Google Sign-In is blocked because "${host}" is not in Firebase Authorized Domains. Add it in Firebase Console → Authentication → Settings → Authorized domains, or sign in with Email & Password below.`
+        : 'This domain is not authorized for Firebase Authentication in this project. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
       break;
+    }
     case GoogleSignInErrorCode.SignInCanceled:
       if (/developer_error|10:|sha|oauth|client|cannot find a matching/i.test(fallbackMessage)) {
         message = `Google Sign-In configuration incomplete on Android (${fallbackMessage}). Verify Android OAuth client, SHA-1/SHA-256, and google-services.json.`;
