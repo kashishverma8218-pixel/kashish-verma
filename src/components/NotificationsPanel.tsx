@@ -25,7 +25,6 @@ interface NotificationsPanelProps {
   onSelectVideo: (videoId: string) => void;
   onSelectChannel: (channelId: string) => void;
   onOpenStudio: () => void;
-  onSimulateNewNotification: () => void;
 }
 
 export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
@@ -38,7 +37,6 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
   onSelectVideo,
   onSelectChannel,
   onOpenStudio,
-  onSimulateNewNotification,
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'mentions' | 'subscriptions' | 'milestones'>('all');
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
@@ -192,12 +190,6 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
               <p className="mt-1 text-xs text-[var(--ink-medium)]">
                 Follow your favorite channels to get notified about new videos, premieres, and replies.
               </p>
-              <button
-                onClick={onSimulateNewNotification}
-                className="mt-4 min-h-[38px] rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--accent-ink)] transition-colors"
-              >
-                + Test New Notification
-              </button>
             </div>
           ) : (
             filteredNotifications.map((item) => (
@@ -311,15 +303,8 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
           )}
         </div>
 
-        {/* Footer / Simulator CTA */}
-        <div className="p-3 bg-[var(--bg)]/60 border-t border-[var(--ink-faint)] flex items-center justify-between text-xs">
-          <button
-            onClick={onSimulateNewNotification}
-            className="flex items-center gap-1.5 min-h-[36px] px-2 font-bold text-[var(--accent-ink)] hover:underline"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Simulate New Alert</span>
-          </button>
+        {/* Footer */}
+        <div className="p-3 bg-[var(--bg)]/60 border-t border-[var(--ink-faint)] flex items-center justify-end text-xs">
           <span className="text-[11px] text-[var(--ink-medium)] font-mono">
             {notifications.length} total alerts
           </span>

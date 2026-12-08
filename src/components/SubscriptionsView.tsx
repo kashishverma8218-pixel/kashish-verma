@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Tv } from 'lucide-react';
 import { Channel, VideoItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
-import { formatSubscribers } from '../data/mockData';
+import { formatSubscribers } from '../utils/formatters';
 
 interface SubscriptionsViewProps {
   subscribedChannels: Channel[];

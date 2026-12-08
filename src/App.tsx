@@ -25,7 +25,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { MiniplayerDock } from './components/MiniplayerDock';
 import { auth, testFirestoreConnection } from './firebase';
 import {
-  seedInitialFirestoreData,
   subscribeChannels,
   upsertChannelDoc,
   subscribeVideos,
@@ -63,15 +62,6 @@ import {
   deleteNotificationDoc,
 } from './services/firebaseDatabaseService';
 import { sanitizePlayableVideoUrl } from './services/streamingService';
-
-import {
-  CHANNELS,
-  INITIAL_VIDEOS,
-  INITIAL_COMMENTS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_REELS,
-  INITIAL_REEL_COMMENTS,
-} from './data/mockData';
 import {
   VideoItem,
   Channel,
@@ -116,28 +106,11 @@ function MainApp() {
   // App Splash Screen State (shown on opening)
   const [showSplash, setShowSplash] = useState<boolean>(true);
 
-  // Reels State (with localStorage persistence for likes, saves, and comments)
-  const [reels, setReels] = useState<ReelItem[]>(() => {
-    try {
-      const savedStates = localStorage.getItem('vio_streaming_reel_states');
-      if (savedStates) {
-        const stateMap = JSON.parse(savedStates) as Record<string, { userLiked?: boolean; userSaved?: boolean; likesDelta?: number }>;
-        return INITIAL_REELS.map((r) => {
-          const st = stateMap[r.id];
-          if (!st) return r;
-          return {
-            ...r,
-            userLiked: !!st.userLiked,
-            userSaved: !!st.userSaved,
-            likes: typeof st.likesDelta === 'number' ? Math.max(0, r.likes + st.likesDelta) : r.likes,
-          };
-        });
-      }
-    } catch {
-      // ignore
-    }
-    return INITIAL_REELS;
-  });
+  // Firestore initial load flags (prevents flashing empty state before first snapshot)
+  const [isLoadingVideos, setIsLoadingVideos] = useState<boolean>(true);
+
+  // Reels State (populated strictly from Firestore real-time subscription)
+  const [reels, setReels] = useState<ReelItem[]>([]);
   const [reelComments, setReelComments] = useState<Record<string, ReelComment[]>>(() => {
     try {
       const saved = localStorage.getItem('vio_streaming_reel_comments');
@@ -145,54 +118,14 @@ function MainApp() {
     } catch {
       // ignore
     }
-    return INITIAL_REEL_COMMENTS;
+    return {};
   });
 
-  // Primary Data State
-  const [channels, setChannels] = useState<Record<string, Channel>>(() => {
-    try {
-      const saved = localStorage.getItem('vio_streaming_channels') || localStorage.getItem('vio_channels');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return CHANNELS;
-  });
+  // Primary Data State (populated strictly from Firestore real-time subscriptions)
+  const [channels, setChannels] = useState<Record<string, Channel>>({});
+  const [videos, setVideos] = useState<VideoItem[]>([]);
 
-  const [videos, setVideos] = useState<VideoItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('vio_streaming_videos') || localStorage.getItem('vio_videos');
-      if (saved) {
-        const parsed = JSON.parse(saved) as VideoItem[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const fallbackPoster = INITIAL_VIDEOS[0]?.poster || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80';
-          return parsed.map((v) => {
-            const initialMatch = INITIAL_VIDEOS.find((iv) => iv.id === v.id);
-            const sanitizedUrl = sanitizePlayableVideoUrl(v.url, v.id, 'video', true);
-            const hasBrokenPoster = !v.poster || v.poster.startsWith('blob:');
-            return {
-              ...v,
-              url: sanitizedUrl,
-              poster: hasBrokenPoster ? (initialMatch?.poster || fallbackPoster) : v.poster,
-            };
-          });
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return INITIAL_VIDEOS;
-  });
-
-  const [commentsMap, setCommentsMap] = useState<Record<string, Comment[]>>(() => {
-    try {
-      const saved = localStorage.getItem('vio_streaming_comments') || localStorage.getItem('vio_comments');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return INITIAL_COMMENTS;
-  });
+  const [commentsMap, setCommentsMap] = useState<Record<string, Comment[]>>({});
 
   // Sync user's channel if logged in
   useEffect(() => {
@@ -204,8 +137,8 @@ function MainApp() {
         handle: userProfile.handle,
         avatar: userProfile.photoURL,
         banner: userProfile.bannerURL,
-        verified: true,
-        subscribersCount: userProfile.subscribersCount || 150,
+        verified: false,
+        subscribersCount: userProfile.subscribersCount ?? 0,
         isSubscribed: false,
         notificationBell: 'all',
         bio: userProfile.bio,
@@ -216,6 +149,7 @@ function MainApp() {
         ...prev,
         [userChannelId]: {
           ...syncedChannel,
+          verified: prev[userChannelId]?.verified ?? false,
           isSubscribed: prev[userChannelId]?.isSubscribed ?? false,
           isFollowing: prev[userChannelId]?.isFollowing ?? false,
           notificationBell: prev[userChannelId]?.notificationBell ?? 'all',
@@ -228,8 +162,8 @@ function MainApp() {
   }, [userProfile]);
 
   // Active Context
-  const [activeVideoId, setActiveVideoId] = useState<string>(INITIAL_VIDEOS[0].id);
-  const [activeChannelId, setActiveChannelId] = useState<string>('channel-blender');
+  const [activeVideoId, setActiveVideoId] = useState<string>('');
+  const [activeChannelId, setActiveChannelId] = useState<string>('');
 
   // User Playlists & History
   const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -239,10 +173,7 @@ function MainApp() {
     } catch {
       // ignore
     }
-    return [
-      { videoId: 'video-bbb', watchedAt: Date.now() - 3600000, progressSeconds: 240 },
-      { videoId: 'video-tears-of-steel', watchedAt: Date.now() - 7200000, progressSeconds: 520 },
-    ];
+    return [];
   });
 
   const [watchLaterIds, setWatchLaterIds] = useState<string[]>(() => {
@@ -252,7 +183,7 @@ function MainApp() {
     } catch {
       // ignore
     }
-    return ['video-sintel', 'video-escapes'];
+    return [];
   });
 
   const [likedVideoIds, setLikedVideoIds] = useState<string[]>(() => {
@@ -262,7 +193,7 @@ function MainApp() {
     } catch {
       // ignore
     }
-    return ['video-bbb'];
+    return [];
   });
 
   const [dislikedVideoIds, setDislikedVideoIds] = useState<string[]>(() => {
@@ -316,22 +247,11 @@ function MainApp() {
     } catch {
       // ignore
     }
-    return [
-      { id: 'b1', videoId: 'video-bbb', time: 32, label: 'Bunny Wakes Up', createdAt: Date.now() },
-      { id: 'b2', videoId: 'video-bbb', time: 142, label: 'Forest Confrontation', createdAt: Date.now() },
-    ];
+    return [];
   });
 
-  // Notifications State with LocalStorage persistence
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('vio_streaming_notifications') || localStorage.getItem('vio_notifications');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return INITIAL_NOTIFICATIONS;
-  });
+  // Notifications State (populated strictly from Firestore for authenticated users)
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   // Player Adjustments & Modes
   const [filters, setFilters] = useState<VideoFilters>(DEFAULT_FILTERS);
@@ -423,40 +343,50 @@ function MainApp() {
   // Firestore Real-Time Subscriptions: Videos & Reels
   useEffect(() => {
     testFirestoreConnection().catch(() => {});
-    // Seed initial database collections on first boot if empty
-    seedInitialFirestoreData();
 
-    // Live real-time sync for videos collection
+    // Live real-time sync for videos collection (honors empty Firestore results)
     const unsubVideos = subscribeVideos((firestoreVideos) => {
-      if (firestoreVideos && firestoreVideos.length > 0) {
-        setVideos(firestoreVideos);
-      }
+      setVideos(
+        Array.isArray(firestoreVideos)
+          ? firestoreVideos.map((v) => ({
+              ...v,
+              url: sanitizePlayableVideoUrl(v.url, v.id, 'video', true),
+            }))
+          : []
+      );
+      setIsLoadingVideos(false);
     });
 
-    // Live real-time sync for reels collection (preserving local userLiked/userSaved flags)
+    // Live real-time sync for reels collection (honors empty Firestore results)
     const unsubReels = subscribeReels((firestoreReels) => {
-      if (firestoreReels && firestoreReels.length > 0) {
-        let stateMap: Record<string, { userLiked?: boolean; userSaved?: boolean }> = {};
-        try {
-          const savedStates = localStorage.getItem('vio_streaming_reel_states');
-          if (savedStates) stateMap = JSON.parse(savedStates);
-        } catch {
-          // ignore
-        }
-        setReels(
-          firestoreReels.map((r) => {
-            const st = stateMap[r.id];
-            return st
-              ? { ...r, userLiked: !!st.userLiked, userSaved: !!st.userSaved }
-              : r;
-          })
-        );
+      const list = Array.isArray(firestoreReels) ? firestoreReels : [];
+      let stateMap: Record<string, { userLiked?: boolean; userSaved?: boolean }> = {};
+      try {
+        const savedStates = localStorage.getItem('vio_streaming_reel_states');
+        if (savedStates) stateMap = JSON.parse(savedStates);
+      } catch {
+        // ignore
       }
+      setReels(
+        list.map((r) => {
+          const st = stateMap[r.id];
+          return st
+            ? { ...r, userLiked: !!st.userLiked, userSaved: !!st.userSaved }
+            : r;
+        })
+      );
     });
 
     // Live real-time sync for channels collection (preserving per-viewer subscription/follow/bell state)
     const unsubChannels = subscribeChannels((firestoreChannels) => {
-      if (!firestoreChannels || Object.keys(firestoreChannels).length === 0) return;
+      if (!firestoreChannels) return;
+      if (Object.keys(firestoreChannels).length === 0) {
+        setChannels((prev) => {
+          const ownId = auth.currentUser?.uid ? `channel-${auth.currentUser.uid}` : '';
+          return ownId && prev[ownId] ? { [ownId]: prev[ownId] } : {};
+        });
+        return;
+      }
       setChannels((prev) => {
         const next = { ...prev };
         for (const [chId, fsCh] of Object.entries(firestoreChannels)) {
@@ -503,9 +433,7 @@ function MainApp() {
   useEffect(() => {
     if (currentUser?.uid && auth.currentUser && auth.currentUser.uid === currentUser.uid) {
       const unsubNotifs = subscribeNotifications(currentUser.uid, (userNotifs) => {
-        if (userNotifs && userNotifs.length > 0) {
-          setNotifications(userNotifs);
-        }
+        setNotifications(Array.isArray(userNotifs) ? userNotifs : []);
       });
 
       const unsubPlaylists = subscribeUserPlaylists(currentUser.uid, (userPlaylists) => {
@@ -634,14 +562,12 @@ function MainApp() {
   }, [reelComments]);
 
   useEffect(() => {
-    const stateMap: Record<string, { userLiked: boolean; userSaved: boolean; likesDelta: number }> = {};
+    const stateMap: Record<string, { userLiked: boolean; userSaved: boolean }> = {};
     reels.forEach((r) => {
-      const baseLikes = INITIAL_REELS.find((ir) => ir.id === r.id)?.likes ?? r.likes;
-      if (r.userLiked || r.userSaved || r.likes !== baseLikes) {
+      if (r.userLiked || r.userSaved) {
         stateMap[r.id] = {
           userLiked: !!r.userLiked,
           userSaved: !!r.userSaved,
-          likesDelta: r.likes - baseLikes,
         };
       }
     });
@@ -1358,7 +1284,7 @@ function MainApp() {
     const remaining = videos.filter((v) => v.id !== videoId);
     setVideos(remaining);
     if (activeVideoId === videoId) {
-      setActiveVideoId(remaining[0]?.id || INITIAL_VIDEOS[0].id);
+      setActiveVideoId(remaining[0]?.id || '');
     }
   };
 
@@ -1481,67 +1407,6 @@ function MainApp() {
     }
   };
 
-  const handleSimulateNotification = () => {
-    const randomTypes: NotificationItem['type'][] = ['upload', 'reply', 'milestone', 'subscription'];
-    const selectedType = randomTypes[Math.floor(Math.random() * randomTypes.length)];
-    let newNotif: NotificationItem;
-
-    if (selectedType === 'upload') {
-      newNotif = {
-        id: `notif-${Date.now()}`,
-        type: 'upload',
-        title: 'New Video Upload',
-        message: 'OpenFilm Foundation uploaded a new 4K remaster.',
-        timestamp: 'Just now',
-        createdAt: Date.now(),
-        read: false,
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=300&q=80',
-        videoId: 'video-tears-of-steel',
-        channelId: 'channel-openfilm',
-      };
-    } else if (selectedType === 'reply') {
-      newNotif = {
-        id: `notif-${Date.now()}`,
-        type: 'reply',
-        title: 'New Reply to Your Comment',
-        message: 'Marcus Vance replied: "Totally agree with your breakdown!"',
-        timestamp: 'Just now',
-        createdAt: Date.now(),
-        read: false,
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=300&q=80',
-        videoId: 'video-bbb',
-      };
-    } else if (selectedType === 'milestone') {
-      newNotif = {
-        id: `notif-${Date.now()}`,
-        type: 'milestone',
-        title: 'Studio Milestone Reached!',
-        message: 'Your channel hit a new engagement peak with 1,000+ views!',
-        timestamp: 'Just now',
-        createdAt: Date.now(),
-        read: false,
-        avatar: userProfile?.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-        linkText: 'Check Studio Analytics',
-      };
-    } else {
-      newNotif = {
-        id: `notif-${Date.now()}`,
-        type: 'subscription',
-        title: 'New Follower',
-        message: 'FilmCrafter99 started following your channel.',
-        timestamp: 'Just now',
-        createdAt: Date.now(),
-        read: false,
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-        channelId: 'channel-blender',
-      };
-    }
-
-    setNotifications((prev) => [newNotif, ...prev]);
-  };
-
   const handleToggleSidebar = () => {
     if (typeof window !== 'undefined' && window.innerWidth >= 768) {
       setSidebarCollapsed((prev) => !prev);
@@ -1550,34 +1415,39 @@ function MainApp() {
     }
   };
 
-  // Active Video & Channel Resolution (with dynamic fallback if video references an external/unlisted channel)
-  const activeVideo = videos.find((v) => v.id === activeVideoId) || videos[0] || INITIAL_VIDEOS[0];
-  const activeChannel =
-    channels[activeVideo.channelId] || {
-      id: activeVideo.channelId || 'channel-vio',
-      name: activeVideo.author || 'Vio Creator',
-      handle: `@${(activeVideo.author || 'viocreator').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-      banner: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
-      verified: true,
-      subscribersCount: 1200,
-      isSubscribed: false,
-      notificationBell: 'personalized',
-      bio: 'Creator on Vio streaming.',
-      joinedDate: 'Joined recently',
-      videoCount: 1,
-    };
-  const viewingChannel = channels[activeChannelId] || channels['channel-blender'] || Object.values(channels)[0];
-  const channelVideos = videos.filter(
-    (v) =>
-      v.channelId === viewingChannel.id &&
-      ((v.visibility || 'public') === 'public' ||
-        (v.visibility !== 'unlisted' &&
-          Boolean(
-            currentUser?.uid &&
-              (v.ownerId === currentUser.uid || v.uploaderId === currentUser.uid || v.userId === currentUser.uid)
-          )))
-  );
+  // Active Video & Channel Resolution (nullable when Firestore has no videos yet)
+  const activeVideo: VideoItem | null =
+    videos.find((v) => v.id === activeVideoId) || videos[0] || null;
+  const activeChannel: Channel | null = activeVideo
+    ? channels[activeVideo.channelId] || {
+        id: activeVideo.channelId || 'channel-vio',
+        name: activeVideo.author || 'Vio Creator',
+        handle: `@${(activeVideo.author || 'viocreator').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        avatar: '',
+        banner: '',
+        verified: false,
+        subscribersCount: 0,
+        isSubscribed: false,
+        notificationBell: 'none',
+        bio: '',
+        joinedDate: 'Joined recently',
+        videoCount: videos.filter((v) => v.channelId === activeVideo.channelId).length,
+      }
+    : null;
+  const viewingChannel: Channel | null =
+    (activeChannelId ? channels[activeChannelId] : undefined) || Object.values(channels)[0] || null;
+  const channelVideos = viewingChannel
+    ? videos.filter(
+        (v) =>
+          v.channelId === viewingChannel.id &&
+          ((v.visibility || 'public') === 'public' ||
+            (v.visibility !== 'unlisted' &&
+              Boolean(
+                currentUser?.uid &&
+                  (v.ownerId === currentUser.uid || v.uploaderId === currentUser.uid || v.userId === currentUser.uid)
+              )))
+      )
+    : [];
 
   // Reel Actions
   const handleToggleLikeReel = (reelId: string) => {
@@ -1694,9 +1564,23 @@ function MainApp() {
     (v) => v.isTrending && (v.visibility || 'public') === 'public' && (!restrictedModePref || !v.ageRestricted)
   );
 
-  // Creator studio channel (either current user channel or first channel)
-  const creatorChannelId = userProfile ? `channel-${userProfile.uid}` : 'channel-blender';
-  const creatorChannel = channels[creatorChannelId] || channels['channel-blender'] || Object.values(channels)[0];
+  // Creator studio channel (current user's real channel or safe empty fallback)
+  const creatorChannelId = userProfile ? `channel-${userProfile.uid}` : '';
+  const creatorChannel: Channel =
+    (creatorChannelId ? channels[creatorChannelId] : undefined) || {
+      id: creatorChannelId || 'channel-guest',
+      name: userProfile?.displayName || currentUser?.displayName || 'Your Channel',
+      handle: userProfile?.handle || '@creator',
+      avatar: userProfile?.photoURL || currentUser?.photoURL || '',
+      banner: userProfile?.bannerURL || '',
+      verified: false,
+      subscribersCount: userProfile?.subscribersCount ?? 0,
+      isSubscribed: false,
+      notificationBell: 'none',
+      bio: userProfile?.bio || '',
+      joinedDate: 'Joined recently',
+      videoCount: 0,
+    };
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col antialiased selection:bg-[#155EEF] selection:text-white transition-colors">
@@ -1758,7 +1642,6 @@ function MainApp() {
           handleSelectChannel(channelId);
           setMobileMenuOpen(false);
         }}
-        onSimulateNotification={handleSimulateNotification}
         hideOnMobile={currentPage === 'reels'}
         searchHistory={searchHistory}
         onRemoveSearchHistoryItem={(term) => {
@@ -1811,7 +1694,19 @@ function MainApp() {
           }
         >
           {/* WATCH VIEW */}
-          {currentPage === 'watch' && (
+          {currentPage === 'watch' && !activeVideo && (
+            <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
+              <p className="text-base font-semibold text-[var(--ink)]">{t('home.noVideosYet', 'No video selected')}</p>
+              <p className="text-xs mt-1.5">{t('home.tryAnother', 'This video may have been removed or is unavailable.')}</p>
+              <button
+                onClick={() => setCurrentPage('home')}
+                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#155EEF]/90 transition-colors"
+              >
+                {t('nav.home', 'Home')}
+              </button>
+            </div>
+          )}
+          {currentPage === 'watch' && activeVideo && activeChannel && (
             <WatchView
               video={activeVideo}
               channel={activeChannel}
@@ -1951,10 +1846,48 @@ function MainApp() {
                     </div>
                   )}
 
-                  {filteredVideos.length === 0 ? (
+                  {isLoadingVideos && videos.length === 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8 px-4 sm:px-0 py-4">
+                      {Array.from({ length: 8 }).map((_, idx) => (
+                        <div key={idx} className="animate-pulse space-y-2.5">
+                          <div className="aspect-video w-full rounded-none sm:rounded-xl bg-[var(--ink-faint)]/60" />
+                          <div className="flex gap-3 px-2 sm:px-0">
+                            <div className="h-9 w-9 shrink-0 rounded-full bg-[var(--ink-faint)]/60" />
+                            <div className="flex-1 space-y-2 py-0.5">
+                              <div className="h-3.5 w-5/6 rounded bg-[var(--ink-faint)]/60" />
+                              <div className="h-3 w-1/2 rounded bg-[var(--ink-faint)]/40" />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : filteredVideos.length === 0 ? (
                     <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
-                      <p className="text-base font-semibold text-[var(--ink)]">{t('home.noMatchingVideos', 'No matching videos found')}</p>
-                      <p className="text-xs mt-1.5">{t('home.tryAnother', 'Try another search query or category.')}</p>
+                      <p className="text-base font-semibold text-[var(--ink)]">
+                        {videos.length === 0
+                          ? t('home.noVideosYet', 'No videos uploaded yet')
+                          : t('home.noMatchingVideos', 'No matching videos found')}
+                      </p>
+                      <p className="text-xs mt-1.5">
+                        {videos.length === 0
+                          ? t('home.uploadFirstVideo', 'Upload your first video or Reel to get started.')
+                          : t('home.tryAnother', 'Try another search query or category.')}
+                      </p>
+                      {videos.length === 0 && (
+                        <button
+                          onClick={() => {
+                            if (!currentUser) {
+                              setIsAuthOpen(true);
+                            } else {
+                              setCreateTarget('video');
+                              setIsCreateOpen(true);
+                            }
+                          }}
+                          className="mt-4 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 transition-opacity"
+                        >
+                          {currentUser ? t('nav.upload', 'Upload') : t('auth.signIn', 'Sign in')}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -2210,7 +2143,18 @@ function MainApp() {
           )}
 
           {/* CHANNEL VIEW */}
-          {currentPage === 'channel' && (
+          {currentPage === 'channel' && !viewingChannel && (
+            <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
+              <p className="text-base font-semibold text-[var(--ink)]">Channel not found</p>
+              <button
+                onClick={() => setCurrentPage('home')}
+                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#155EEF]/90 transition-colors"
+              >
+                {t('nav.home', 'Home')}
+              </button>
+            </div>
+          )}
+          {currentPage === 'channel' && viewingChannel && (
             <ChannelView
               channel={viewingChannel}
               channelVideos={channelVideos}
@@ -2342,12 +2286,14 @@ function MainApp() {
         onResetFilters={() => setFilters(DEFAULT_FILTERS)}
       />
 
-      <VideoInfoModal
-        isOpen={isInfoOpen}
-        onClose={() => setIsInfoOpen(false)}
-        video={activeVideo}
-        aspectRatio={aspectRatio}
-      />
+      {activeVideo && (
+        <VideoInfoModal
+          isOpen={isInfoOpen}
+          onClose={() => setIsInfoOpen(false)}
+          video={activeVideo}
+          aspectRatio={aspectRatio}
+        />
+      )}
 
       <ShortcutsModal
         isOpen={isShortcutsOpen}

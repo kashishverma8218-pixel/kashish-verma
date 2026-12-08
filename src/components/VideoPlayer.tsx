@@ -1502,7 +1502,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       >
         <video
           ref={videoRef}
-          src={isHlsActive ? undefined : currentSrc || FALLBACK_VIDEO_SRC}
+          src={isHlsActive ? undefined : (currentSrc || undefined)}
           poster={video.poster}
           playsInline
           muted={isMuted || Boolean(video.isMutedAudio)}

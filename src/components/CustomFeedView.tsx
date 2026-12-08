@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { VideoItem, Channel, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
-import { CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../utils/formatters';
 
 interface CustomFeedViewProps {
   videos: VideoItem[];

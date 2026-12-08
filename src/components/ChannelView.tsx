@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Channel, VideoItem, ReelItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
-import { formatSubscribers, formatViews } from '../data/mockData';
+import { formatSubscribers, formatViews } from '../utils/formatters';
 
 interface ChannelViewProps {
   channel: Channel;

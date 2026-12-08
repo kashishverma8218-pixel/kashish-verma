@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Edit3, Save, Upload, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { VideoItem } from '../types/video';
-import { CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../utils/formatters';
 import { CONTENT_LANGUAGES } from '../context/LanguageContext';
 import { uploadImageAsset } from '../services/firebaseDatabaseService';
 

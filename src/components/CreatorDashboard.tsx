@@ -46,8 +46,8 @@ import {
 } from 'lucide-react';
 import { VideoItem, ReelItem, Channel, Comment } from '../types/video';
 import { formatTime } from '../utils/formatTime';
-import { DEFAULT_PLAYABLE_VIDEO_URL, sanitizePlayableVideoUrl } from '../services/streamingService';
-import { formatViews, formatSubscribers } from '../data/mockData';
+import { sanitizePlayableVideoUrl } from '../services/streamingService';
+import { formatViews, formatSubscribers } from '../utils/formatters';
 import { EditVideoModal } from './EditVideoModal';
 import { calculateRevenueSplit, estimateEarningsFromViews } from '../utils/revenueSharing';
 import { HlsStreamingMetricsPanel } from './HlsStreamingMetricsPanel';
@@ -2165,15 +2165,6 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       controls
                       muted
                       playsInline
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        if (target.dataset.fallbackApplied === 'true') return;
-                        if (target.src !== DEFAULT_PLAYABLE_VIDEO_URL) {
-                          target.dataset.fallbackApplied = 'true';
-                          target.src = DEFAULT_PLAYABLE_VIDEO_URL;
-                          target.load();
-                        }
-                      }}
                       className={`w-full h-full object-cover transition-all ${
                         aiTools.lutGrade ? 'saturate-125 contrast-110 brightness-105' : ''
                       } ${aiTools.autoZoom ? 'scale-105' : ''}`}

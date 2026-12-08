@@ -63,9 +63,9 @@ export const serverConfig = {
   playbackTokenSecret: process.env.PLAYBACK_TOKEN_SECRET || runtimeSecret,
   hasPersistentPlaybackSecret: Boolean(process.env.PLAYBACK_TOKEN_SECRET),
 
-  // Max upload sizes
-  maxVideoUploadBytes: parseInt(process.env.MAX_VIDEO_UPLOAD_BYTES || String(5 * 1024 * 1024 * 1024), 10), // 5 GiB
-  maxImageUploadBytes: parseInt(process.env.MAX_IMAGE_UPLOAD_BYTES || String(10 * 1024 * 1024), 10), // 10 MiB
+  // Max upload sizes (aligned with storage.rules and server/storageService.ts: 500 MB video / 5 MB image)
+  maxVideoUploadBytes: parseInt(process.env.MAX_VIDEO_UPLOAD_BYTES || String(500 * 1024 * 1024), 10), // 500 MiB
+  maxImageUploadBytes: parseInt(process.env.MAX_IMAGE_UPLOAD_BYTES || String(5 * 1024 * 1024), 10), // 5 MiB
 
   // Public app origin (used alongside CORS_ALLOWED_ORIGINS)
   appUrl: (process.env.APP_URL || '').trim(),

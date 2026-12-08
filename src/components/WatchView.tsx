@@ -39,7 +39,7 @@ import { BookmarksPanel } from './BookmarksPanel';
 import { ShareModal } from './ShareModal';
 import { ReportModal } from './ReportModal';
 import { formatTime } from '../utils/formatTime';
-import { formatViews, formatSubscribers } from '../data/mockData';
+import { formatViews, formatSubscribers } from '../utils/formatters';
 import { exportPlaylistToCsv } from '../utils/exportPlaylistCsv';
 
 interface WatchViewProps {

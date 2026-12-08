@@ -39,11 +39,10 @@ import Hls from 'hls.js';
 import { auth } from '../firebase';
 import { ReelItem, ReelComment, Channel } from '../types/video';
 import {
-  DEFAULT_PLAYABLE_REEL_URL,
   fetchPlaybackSession,
   sanitizePlayableVideoUrl,
 } from '../services/streamingService';
-import { formatViews, INITIAL_REELS } from '../data/mockData';
+import { formatViews } from '../utils/formatters';
 import { ReportModal } from './ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -155,7 +154,6 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const lastWheelRef = useRef<number>(0);
   const hlsRef = useRef<Hls | null>(null);
 
-  const FALLBACK_REEL_SRC = DEFAULT_PLAYABLE_REEL_URL;
   const activeReel = reels[activeIndex] || reels[0];
   const activeVideoSrc = sanitizePlayableVideoUrl(
     activeReel?.videoUrl,
@@ -822,19 +820,10 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                       }}
                       onTimeUpdate={(e) => handleTimeUpdate(reel, e)}
                       onClick={() => handleVideoClick(reel)}
-                      onError={(e) => {
-                        if (isActive) setIsBufferingReel(false);
-                        const isSampleReel = INITIAL_REELS.some((sample) => sample.id === reel.id);
-                        const target = e.currentTarget;
-                        if (isSampleReel && target.dataset.fallbackApplied !== 'true' && target.src !== FALLBACK_REEL_SRC) {
-                          target.dataset.fallbackApplied = 'true';
-                          target.src = FALLBACK_REEL_SRC;
-                          target.load();
-                          if (isActive) tryAutoplayActiveReel(target, Boolean(reel.isMutedAudio));
-                          return;
-                        }
+                      onError={() => {
                         if (isActive) {
-                          setReelError('Unable to load this Short / Reel right now. Check your connection or tap Retry.');
+                          setIsBufferingReel(false);
+                          setReelError('Unable to load this Reel right now. Check your connection or tap Retry.');
                         }
                       }}
                       style={{

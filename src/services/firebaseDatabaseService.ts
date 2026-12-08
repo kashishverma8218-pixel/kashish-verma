@@ -46,7 +46,7 @@ import {
 } from 'firebase/storage';
 import { db, auth, storage } from '../firebase';
 import { VideoItem, Channel, Comment, ReelItem, ReelComment, NotificationItem, PlaylistItem } from '../types/video';
-import { INITIAL_VIDEOS, CHANNELS, INITIAL_REELS, CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../utils/formatters';
 import {
   sanitizePlayableVideoUrl,
   recordVideoViewOnServer,
@@ -2251,80 +2251,10 @@ export async function uploadImageAsset(
 }
 
 // ----------------------------------------------------
-// INITIAL DATABASE SEEDING
-// Ensures database is populated with real production records on first boot
+// INITIAL DATABASE SEEDING (DISABLED FOR PRODUCTION)
+// Existing Firestore documents are never deleted or overwritten.
+// Demo videos and sample reels are no longer auto-seeded.
 // ----------------------------------------------------
 export async function seedInitialFirestoreData(): Promise<void> {
-  try {
-    const vidsSnap = await getDocs(query(collection(db, COLLECTIONS.VIDEOS), limit(1)));
-    if (!vidsSnap.empty) {
-      // Database already seeded
-      return;
-    }
-
-    console.log('Seeding initial canonical videos and reels to Firestore...');
-
-    // Seed Videos
-    for (const v of INITIAL_VIDEOS) {
-      await setDoc(doc(db, COLLECTIONS.VIDEOS, v.id), {
-        id: v.id,
-        ownerId: 'official-studio',
-        userId: 'official-studio',
-        title: v.title,
-        description: v.description,
-        url: v.url,
-        poster: v.poster,
-        channelId: v.channelId,
-        views: v.views,
-        likes: v.likes,
-        dislikes: v.dislikes,
-        publishedAt: v.publishedAt,
-        duration: v.duration,
-        category: v.category,
-        tags: v.tags,
-        isTrending: v.isTrending ?? false,
-        visibility: 'public',
-        status: 'published',
-        createdAt: Date.now(),
-      });
-    }
-
-    // Seed Reels
-    for (const r of INITIAL_REELS) {
-      await setDoc(doc(db, COLLECTIONS.REELS, r.id), {
-        id: r.id,
-        ownerId: 'official-studio',
-        userId: 'official-studio',
-        title: r.title,
-        description: r.description,
-        videoUrl: r.videoUrl,
-        poster: r.poster,
-        channelId: r.channelId,
-        views: r.views,
-        likes: r.likes,
-        commentsCount: r.commentsCount,
-        audioTrack: r.audioTrack,
-        audioArtist: r.audioArtist,
-        tags: r.tags,
-        status: 'published',
-        createdAt: Date.now(),
-      });
-    }
-
-    // Seed Categories
-    for (let i = 0; i < CATEGORIES.length; i++) {
-      const cat = CATEGORIES[i];
-      if (cat !== 'All') {
-        const catId = cat.toLowerCase().replace(/[^a-z0-9]/g, '-');
-        await setDoc(doc(db, COLLECTIONS.CATEGORIES, catId), {
-          id: catId,
-          name: cat,
-          slug: catId,
-          sortOrder: i,
-        });
-      }
-    }
-  } catch (err) {
-    console.warn('Initial Firestore seed check skipped or permitted:', err);
-  }
+  return;
 }

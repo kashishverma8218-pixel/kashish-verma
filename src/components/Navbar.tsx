@@ -28,7 +28,7 @@ import { useLanguage, filterLanguages } from '../context/LanguageContext';
 import { NotificationsPanel } from './NotificationsPanel';
 import { NotificationItem, VideoItem, Channel } from '../types/video';
 import { VioLogo } from './VioLogo';
-import { formatViews, formatFollowers } from '../data/mockData';
+import { formatViews, formatFollowers } from '../utils/formatters';
 import {
   filterAndRankSearchSuggestions,
   querySearchCatalogFromFirestore,
@@ -53,7 +53,6 @@ interface NavbarProps {
   onDeleteNotification: (id: string) => void;
   onSelectVideo: (videoId: string, video?: VideoItem) => void;
   onSelectChannel: (channelId: string, channel?: Channel) => void;
-  onSimulateNotification: () => void;
   hideOnMobile?: boolean;
   searchHistory?: string[];
   onRemoveSearchHistoryItem?: (term: string) => void;
@@ -81,7 +80,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onDeleteNotification,
   onSelectVideo,
   onSelectChannel,
-  onSimulateNotification,
   hideOnMobile = false,
   searchHistory = [],
   onRemoveSearchHistoryItem,
@@ -622,12 +620,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const fallbackVoiceSearch = () => {
     setVoiceSearchActive(true);
-    setVoiceStatusText('Listening to voice sample...');
+    setVoiceStatusText('Voice search is not supported in this browser.');
     setTimeout(() => {
-      const sampleQuery = 'Big Buck Bunny 4K Animation';
       setVoiceSearchActive(false);
-      triggerSearch(sampleQuery);
-    }, 1200);
+    }, 1800);
   };
 
   const avatarUrl =
@@ -1003,7 +999,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSelectVideo={onSelectVideo}
                 onSelectChannel={onSelectChannel}
                 onOpenStudio={onOpenStudio}
-                onSimulateNewNotification={onSimulateNotification}
               />
             </div>
 

@@ -43,7 +43,7 @@ import {
   Clapperboard
 } from 'lucide-react';
 import { VideoItem, ReelItem, Channel } from '../types/video';
-import { CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../utils/formatters';
 import { formatFileSize, formatTime } from '../utils/formatTime';
 import {
   buildStreamLadder,
@@ -1980,7 +1980,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <LinkIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-medium)]" />
                     <input
                       type="url"
-                      placeholder="https://media.w3.org/2010/05/bunny/movie.mp4"
+                      placeholder="https://example.com/video.mp4"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-10 pr-3 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
@@ -1995,30 +1995,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   </button>
                 </div>
 
-                <div>
-                  <span className="text-xs font-medium text-[var(--ink-medium)]">
-                    Quick sample streams:
-                  </span>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {[
-                      { name: 'Big Buck Bunny', url: 'https://media.w3.org/2010/05/bunny/movie.mp4' },
-                      { name: 'Tears of Steel', url: 'https://archive.org/download/Tears-of-Steel/tears_of_steel_720p.mp4' },
-                      { name: 'Flower Meadow', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
-                    ].map((demo) => (
-                      <button
-                        key={demo.name}
-                        type="button"
-                        onClick={() => {
-                          setUrl(demo.url);
-                          handleUrlProceed(demo.url);
-                        }}
-                        className="rounded-lg bg-[var(--card-hover)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--ink-faint)] transition-colors"
-                      >
-                        {demo.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <p className="text-xs text-[var(--ink-medium)]">
+                  Enter a direct HTTPS video URL (.mp4, .mov, .webm, or HLS .m3u8).
+                </p>
               </div>
             )}
 
