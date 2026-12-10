@@ -477,7 +477,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   )}
                 </button>
                 <div className="text-xs text-[var(--ink-medium)]">
-                  {channel ? formatSubscribers(channel.subscribersCount) : '100K followers'}
+                  {channel ? formatSubscribers(channel.subscribersCount) : '0 followers'}
                 </div>
               </div>
 

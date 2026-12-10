@@ -46,7 +46,7 @@ import { formatViews } from '../utils/formatters';
 import { ReportModal } from './ReportModal';
 import { useLanguage } from '../context/LanguageContext';
 
-export interface ShortsSeries {
+export interface ReelsSeries {
   id: string;
   title: string;
   description: string;
@@ -54,33 +54,6 @@ export interface ShortsSeries {
   avatar: string;
   reelIds: string[];
 }
-
-export const SHORTS_SERIES: ShortsSeries[] = [
-  {
-    id: 'series-cgi',
-    title: 'Cinematic 3D VFX Showcase',
-    description: 'High-impact micro short films and CGI visual breakdowns in 4K.',
-    creator: 'Blender Animation Studios',
-    avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=120&q=80',
-    reelIds: ['reel-1', 'reel-3', 'reel-5'],
-  },
-  {
-    id: 'series-cyberpunk',
-    title: 'Neon Dystopia 2099',
-    description: 'Episodic sci-fi narrative told in fast-paced vertical format.',
-    creator: 'CyberSphere Lab',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80',
-    reelIds: ['reel-2', 'reel-4', 'reel-1'],
-  },
-  {
-    id: 'series-tips',
-    title: '60s Filmmaking Secrets',
-    description: 'Lighting, pacing, and Unreal Engine rendering masterclasses.',
-    creator: 'FilmCraft Master',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
-    reelIds: ['reel-3', 'reel-2', 'reel-5'],
-  },
-];
 
 interface ReelsViewProps {
   reels: ReelItem[];
@@ -1588,140 +1561,175 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         </div>
       )}
 
-      {/* SHORTS SERIES PLAYLIST GROUPING MODAL */}
-      {viewMode === 'series' && (
-        <div
-          onClick={() => setViewMode('feed')}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-        >
+      {/* REELS SERIES PLAYLIST GROUPING MODAL */}
+      {viewMode === 'series' && (() => {
+        const groupedByChannel = new Map<string, ReelItem[]>();
+        for (const r of reels) {
+          const key = r.channelId || r.ownerId || 'creator';
+          const list = groupedByChannel.get(key) || [];
+          list.push(r);
+          groupedByChannel.set(key, list);
+        }
+        const dynamicSeries: ReelsSeries[] = Array.from(groupedByChannel.entries()).map(
+          ([channelKey, list]) => {
+            const ch = channels[channelKey];
+            const creatorName = ch?.name || 'Vio Creator';
+            return {
+              id: `series-${channelKey}`,
+              title: `${creatorName} Reels Collection`,
+              description: `Vertical Reels series published by ${creatorName}.`,
+              creator: creatorName,
+              avatar: ch?.avatar || list[0]?.poster || FALLBACK_AVATAR,
+              reelIds: list.map((r) => r.id),
+            };
+          }
+        );
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[85vh] rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={() => setViewMode('feed')}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--ink-faint)] bg-[var(--bg)]">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-[#155EEF] flex items-center justify-center shadow-lg shadow-[#155EEF]/20">
-                  <Layers className="h-5 w-5 text-white" />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl max-h-[85vh] rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--ink-faint)] bg-[var(--bg)]">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-[#155EEF] flex items-center justify-center shadow-lg shadow-[#155EEF]/20">
+                    <Layers className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-extrabold flex items-center gap-2 text-[var(--ink)]">
+                      Reels Series Playlists
+                    </h3>
+                    <p className="text-xs text-[var(--ink-medium)]">
+                      Episodic vertical playlists organized by creators on Vio streaming.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-extrabold flex items-center gap-2 text-[var(--ink)]">
-                    Reels Series Playlists
-                  </h3>
-                  <p className="text-xs text-[var(--ink-medium)]">
-                    Episodic vertical playlists curated by top creators on Vio streaming.
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('feed')}
+                  aria-label="Close Reels Series"
+                  className="p-1.5 rounded-full text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewMode('feed')}
-                aria-label="Close Reels Series"
-                className="p-1.5 rounded-full text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            {/* Playlists Container */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-              {SHORTS_SERIES.map((series) => {
-                const seriesReels = reels.filter((r) => series.reelIds.includes(r.id));
-                return (
-                  <div
-                    key={series.id}
-                    className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-4 space-y-3.5 hover:border-[#155EEF]/50 transition-colors"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={series.avatar}
-                          alt={series.creator}
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            if (e.currentTarget.src !== FALLBACK_AVATAR) {
-                              e.currentTarget.src = FALLBACK_AVATAR;
-                            }
-                          }}
-                          className="h-9 w-9 rounded-full object-cover ring-2 ring-[#155EEF]/30"
-                        />
-                        <div>
-                          <h4 className="font-bold text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
-                            {series.title}
-                            <span className="text-xs text-[var(--ink-medium)] font-normal">
-                              · {seriesReels.length} Episodes
-                            </span>
-                          </h4>
-                          <p className="text-[11px] text-[var(--ink-medium)]">
-                            {series.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const firstIdx = reels.findIndex((r) => series.reelIds.includes(r.id));
-                          if (firstIdx !== -1) scrollToReel(firstIdx, true);
-                          setViewMode('feed');
-                        }}
-                        className="flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold transition-all shadow-md shadow-[#155EEF]/25 shrink-0 self-start sm:self-auto cursor-pointer"
+              {/* Playlists Container */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+                {dynamicSeries.length === 0 ? (
+                  <div className="py-12 text-center space-y-2">
+                    <p className="text-sm font-semibold text-[var(--ink)]">
+                      No Reels series available yet
+                    </p>
+                    <p className="text-xs text-[var(--ink-medium)]">
+                      Upload Reels to start building vertical creator collections.
+                    </p>
+                  </div>
+                ) : (
+                  dynamicSeries.map((series) => {
+                    const seriesReels = reels.filter((r) => series.reelIds.includes(r.id));
+                    return (
+                      <div
+                        key={series.id}
+                        className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] p-4 space-y-3.5 hover:border-[#155EEF]/50 transition-colors"
                       >
-                        <Play className="h-3.5 w-3.5 fill-white" />
-                        <span>Play All</span>
-                      </button>
-                    </div>
-
-                    {/* Horizontal Playlist Strip */}
-                    <div className="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar pt-1">
-                      {seriesReels.map((reel, epIndex) => (
-                        <div
-                          key={reel.id}
-                          onClick={() => {
-                            const idx = reels.findIndex((r) => r.id === reel.id);
-                            if (idx !== -1) scrollToReel(idx, true);
-                            setViewMode('feed');
-                          }}
-                          className="group relative cursor-pointer shrink-0 transition-transform hover:scale-105"
-                        >
-                          <div className="relative w-[132px] h-[132px] sm:w-[150px] sm:h-[150px] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 group-hover:ring-[#155EEF] transition-all shadow-md">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
                             <img
-                              src={reel.poster || FALLBACK_POSTER}
-                              alt={reel.title}
+                              src={series.avatar}
+                              alt={series.creator}
                               referrerPolicy="no-referrer"
                               onError={(e) => {
-                                if (e.currentTarget.src !== FALLBACK_POSTER) {
-                                  e.currentTarget.src = FALLBACK_POSTER;
+                                if (e.currentTarget.src !== FALLBACK_AVATAR) {
+                                  e.currentTarget.src = FALLBACK_AVATAR;
                                 }
                               }}
-                              className="w-full h-full object-cover"
+                              className="h-9 w-9 rounded-full object-cover ring-2 ring-[#155EEF]/30"
                             />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
-
-                            <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-xs px-2 py-0.5 text-[10px] font-mono font-bold text-white">
-                              Ep. {epIndex + 1}
-                            </div>
-
-                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                              <div className="h-10 w-10 rounded-full bg-[#155EEF] text-white flex items-center justify-center shadow-lg">
-                                <Play className="h-4 w-4 fill-white ml-0.5" />
-                              </div>
-                            </div>
-
-                            <div className="absolute bottom-2 inset-x-2 text-[11px] font-bold text-white line-clamp-1 drop-shadow-md">
-                              {reel.title}
+                            <div>
+                              <h4 className="font-bold text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
+                                {series.title}
+                                <span className="text-xs text-[var(--ink-medium)] font-normal">
+                                  · {seriesReels.length} {seriesReels.length === 1 ? 'Episode' : 'Episodes'}
+                                </span>
+                              </h4>
+                              <p className="text-[11px] text-[var(--ink-medium)]">
+                                {series.description}
+                              </p>
                             </div>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const firstIdx = reels.findIndex((r) => series.reelIds.includes(r.id));
+                              if (firstIdx !== -1) scrollToReel(firstIdx, true);
+                              setViewMode('feed');
+                            }}
+                            className="flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#155EEF] hover:bg-[#0F4ACC] text-white text-xs font-bold transition-all shadow-md shadow-[#155EEF]/25 shrink-0 self-start sm:self-auto cursor-pointer"
+                          >
+                            <Play className="h-3.5 w-3.5 fill-white" />
+                            <span>Play All</span>
+                          </button>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+
+                        {/* Horizontal Playlist Strip */}
+                        <div className="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar pt-1">
+                          {seriesReels.map((reel, epIndex) => (
+                            <div
+                              key={reel.id}
+                              onClick={() => {
+                                const idx = reels.findIndex((r) => r.id === reel.id);
+                                if (idx !== -1) scrollToReel(idx, true);
+                                setViewMode('feed');
+                              }}
+                              className="group relative cursor-pointer shrink-0 transition-transform hover:scale-105"
+                            >
+                              <div className="relative w-[132px] h-[132px] sm:w-[150px] sm:h-[150px] overflow-hidden rounded-2xl bg-black ring-1 ring-white/10 group-hover:ring-[#155EEF] transition-all shadow-md">
+                                <img
+                                  src={reel.poster || FALLBACK_POSTER}
+                                  alt={reel.title}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    if (e.currentTarget.src !== FALLBACK_POSTER) {
+                                      e.currentTarget.src = FALLBACK_POSTER;
+                                    }
+                                  }}
+                                  className="w-full h-full object-cover"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+
+                                <div className="absolute top-2 left-2 rounded-md bg-black/70 backdrop-blur-xs px-2 py-0.5 text-[10px] font-mono font-bold text-white">
+                                  Ep. {epIndex + 1}
+                                </div>
+
+                                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <div className="h-10 w-10 rounded-full bg-[#155EEF] text-white flex items-center justify-center shadow-lg">
+                                    <Play className="h-4 w-4 fill-white ml-0.5" />
+                                  </div>
+                                </div>
+
+                                <div className="absolute bottom-2 inset-x-2 text-[11px] font-bold text-white line-clamp-1 drop-shadow-md">
+                                  {reel.title}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Reel Report & Feedback Modal */}
       {activeReel && (

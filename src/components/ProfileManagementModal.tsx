@@ -76,9 +76,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
         setBannerURL(result.url);
       }
       setUploadStatusMsg(
-        result.storage === 'cloud'
-          ? `${target === 'avatar' ? 'Profile photo' : 'Banner'} uploaded to cloud storage. Click Save Changes to apply.`
-          : `${target === 'avatar' ? 'Profile photo' : 'Banner'} prepared for your local session. Click Save Changes to apply.`
+        `${target === 'avatar' ? 'Profile photo' : 'Banner'} uploaded to cloud storage. Click Save Changes to apply.`
       );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not process the selected image.');

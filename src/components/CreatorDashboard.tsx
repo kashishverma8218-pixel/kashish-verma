@@ -42,17 +42,34 @@ import {
   Wallet,
   CreditCard,
   ShieldCheck,
-  HeartHandshake
+  HeartHandshake,
+  ShieldAlert,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import { VideoItem, ReelItem, Channel, Comment } from '../types/video';
 import { formatTime } from '../utils/formatTime';
 import { sanitizePlayableVideoUrl } from '../services/streamingService';
 import { formatViews, formatSubscribers } from '../utils/formatters';
 import { EditVideoModal } from './EditVideoModal';
-import { calculateRevenueSplit, estimateEarningsFromViews } from '../utils/revenueSharing';
+import {
+  calculateRevenueSplit,
+  estimateEarningsFromViews,
+  formatUsdCurrency,
+  MIN_WITHDRAWAL_THRESHOLD_USD,
+  MonetizationSummaryResponse,
+} from '../utils/revenueSharing';
 import { HlsStreamingMetricsPanel } from './HlsStreamingMetricsPanel';
 import { uploadImageAsset } from '../services/firebaseDatabaseService';
 import { useLanguage } from '../context/LanguageContext';
+import { auth } from '../firebase';
+import {
+  fetchMonetizationSummary,
+  saveCreatorPayoutProfile,
+  submitWithdrawalRequest,
+  verifyAdminSessionOnServer,
+} from '../services/managementService';
+import { AdminPanel } from './AdminPanel';
 
 const FALLBACK_POSTER =
   'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
@@ -92,7 +109,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 }) => {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'content' | 'analytics' | 'hls-metrics' | 'customization' | 'comments' | 'monetization' | 'ai-editor'
+    'overview' | 'content' | 'analytics' | 'hls-metrics' | 'customization' | 'comments' | 'monetization' | 'ai-editor' | 'admin'
   >('overview');
   const [contentMediaType, setContentMediaType] = useState<'videos' | 'reels'>('videos');
   const [searchQuery, setSearchQuery] = useState('');
@@ -100,82 +117,106 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
   const [editingVideo, setEditingVideo] = useState<VideoItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isOwnerAdmin, setIsOwnerAdmin] = useState(false);
 
-  // Monetization & YouTube-Style Partner Program State
+  // Server-backed Monetization & Payout State
   const [calcEarningsInput, setCalcEarningsInput] = useState<number>(3500);
-  const [partnerActive, setPartnerActive] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(`vio_partner_status_${channel.id}`);
-      return saved === null ? true : saved === 'active';
-    } catch {
-      return true;
-    }
-  });
-  const [payoutMethod, setPayoutMethod] = useState<'bank' | 'upi' | 'paypal'>(() => {
-    try {
-      const saved = localStorage.getItem(`vio_payout_method_${channel.id}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.method === 'bank' || parsed.method === 'upi' || parsed.method === 'paypal') {
-          return parsed.method;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return 'upi';
-  });
-  const [payoutAccount, setPayoutAccount] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(`vio_payout_method_${channel.id}`);
-      if (saved) {
-        return JSON.parse(saved).account || '';
-      }
-    } catch {
-      // ignore
-    }
-    return '';
-  });
+  const [monetizationSummary, setMonetizationSummary] = useState<MonetizationSummaryResponse | null>(null);
+  const [monetizationLoading, setMonetizationLoading] = useState(false);
+  const [monetizationError, setMonetizationError] = useState<string | null>(null);
+  const [payoutMethod, setPayoutMethod] = useState<'bank' | 'upi' | 'paypal'>('upi');
+  const [payoutAccount, setPayoutAccount] = useState<string>('');
+  const [payoutHolderName, setPayoutHolderName] = useState<string>('');
+  const [payoutSaving, setPayoutSaving] = useState(false);
   const [payoutSavedMsg, setPayoutSavedMsg] = useState<string | null>(null);
+  const [withdrawAmount, setWithdrawAmount] = useState<string>('100');
+  const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
+  const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
   const [monetizeFilter, setMonetizeFilter] = useState<'all' | 'videos' | 'reels'>('all');
 
-  useEffect(() => {
-    try {
-      const savedStatus = localStorage.getItem(`vio_partner_status_${channel.id}`);
-      setPartnerActive(savedStatus === null ? true : savedStatus === 'active');
-      const savedPayout = localStorage.getItem(`vio_payout_method_${channel.id}`);
-      if (savedPayout) {
-        const parsed = JSON.parse(savedPayout);
-        setPayoutMethod(parsed.method || 'upi');
-        setPayoutAccount(parsed.account || '');
-      }
-    } catch {
-      // ignore
+  const refreshMonetization = async () => {
+    if (!auth.currentUser?.uid) {
+      setMonetizationSummary(null);
+      return;
     }
-  }, [channel.id]);
-
-  const handleTogglePartnerStatus = () => {
-    const next = !partnerActive;
-    setPartnerActive(next);
+    setMonetizationLoading(true);
+    setMonetizationError(null);
     try {
-      localStorage.setItem(`vio_partner_status_${channel.id}`, next ? 'active' : 'paused');
-    } catch {
-      // ignore
+      const summary = await fetchMonetizationSummary();
+      setMonetizationSummary(summary);
+      if (summary.payoutProfile) {
+        setPayoutMethod(summary.payoutProfile.method);
+        setPayoutAccount(summary.payoutProfile.account);
+        setPayoutHolderName(summary.payoutProfile.holderName || '');
+      }
+    } catch (err: any) {
+      setMonetizationError(err?.message || 'Unable to load verified earnings ledger.');
+    } finally {
+      setMonetizationLoading(false);
     }
   };
 
-  const handleSavePayoutMethod = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    verifyAdminSessionOnServer()
+      .then((res) => {
+        if (active) setIsOwnerAdmin(Boolean(res.isAdmin));
+      })
+      .catch(() => {
+        if (active) setIsOwnerAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [channel.id]);
+
+  useEffect(() => {
+    refreshMonetization();
+  }, [channel.id]);
+
+  const handleSavePayoutMethod = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMonetizationError(null);
+    setPayoutSavedMsg(null);
+    setPayoutSaving(true);
     try {
-      localStorage.setItem(
-        `vio_payout_method_${channel.id}`,
-        JSON.stringify({ method: payoutMethod, account: payoutAccount.trim() })
+      const res = await saveCreatorPayoutProfile({
+        method: payoutMethod,
+        account: payoutAccount.trim(),
+        holderName: payoutHolderName.trim(),
+      });
+      setPayoutSavedMsg(
+        res.dedicatedCollectionSaved
+          ? 'Payout method verified and saved to your creator payout profile.'
+          : 'Payout method saved to your private account profile.'
       );
-    } catch {
-      // ignore
+      await refreshMonetization();
+    } catch (err: any) {
+      setMonetizationError(err?.message || 'Could not save payout method.');
+    } finally {
+      setPayoutSaving(false);
     }
-    setPayoutSavedMsg('Payout details saved securely for the 15th monthly cycle.');
-    setTimeout(() => setPayoutSavedMsg(null), 3000);
+  };
+
+  const handleRequestWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMonetizationError(null);
+    setWithdrawMsg(null);
+    setWithdrawSubmitting(true);
+    try {
+      const numeric = parseFloat(withdrawAmount);
+      const res = await submitWithdrawalRequest(numeric);
+      setWithdrawMsg(
+        `Withdrawal request ${res.withdrawalRequest.id} submitted for owner approval (${formatUsdCurrency(
+          res.withdrawalRequest.amountUsd
+        )}).`
+      );
+      await refreshMonetization();
+    } catch (err: any) {
+      setMonetizationError(err?.message || 'Could not submit withdrawal request.');
+    } finally {
+      setWithdrawSubmitting(false);
+    }
   };
 
   // Studio Color & Framing Lab State
@@ -393,6 +434,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             { id: 'ai-editor', name: t('studio.colorLab', 'Color & Framing Lab'), icon: SlidersHorizontal },
             { id: 'comments', name: t('studio.comments', 'Comments'), icon: MessageSquare },
             { id: 'customization', name: t('studio.branding', 'Branding'), icon: Paintbrush },
+            ...(isOwnerAdmin ? [{ id: 'admin', name: 'Owner Admin', icon: ShieldAlert }] : []),
           ].map((tab) => {
             const Icon = tab.icon;
             const isSel = activeTab === tab.id;
@@ -1466,7 +1508,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         </div>
       )}
 
-      {/* TAB 6: YOUTUBE-STYLE MONETIZATION & PARTNER PROGRAM (30% Creator / 70% Platform Split) */}
+      {/* TAB 6: SERVER-BACKED MONETIZATION LEDGER & PARTNER PROGRAM (30% Creator / 70% Platform Split) */}
       {activeTab === 'monetization' && (() => {
         const numericWatchHours = Number(totalWatchHours) || 0;
         const publicUploadsCount =
@@ -1488,17 +1530,16 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           .filter((r) => r.monetizationEnabled !== false)
           .reduce((acc, r) => acc + (r.views || 0), 0);
 
-        const watchAdsSplit = estimateEarningsFromViews(monetizedVideoViews, 2.5);
-        const reelsAdsSplit = estimateEarningsFromViews(monetizedReelViews, 0.45);
-        const fanFundingGross = Number((channel.subscribersCount * 0.04).toFixed(2));
-        const fanFundingSplit = calculateRevenueSplit(fanFundingGross);
-
-        const combinedGross = Number(
-          (watchAdsSplit.totalEarnings + reelsAdsSplit.totalEarnings + fanFundingSplit.totalEarnings).toFixed(2)
-        );
-        const combinedSplit = calculateRevenueSplit(combinedGross);
-        const payoutThresholdUsd = 100;
-        const payoutThresholdPct = Math.min(100, Math.round((combinedSplit.creatorShare / payoutThresholdUsd) * 100));
+        const projectedWatchSplit = estimateEarningsFromViews(monetizedVideoViews, 2.5);
+        const projectedReelsSplit = estimateEarningsFromViews(monetizedReelViews, 0.45);
+        const ledger = monetizationSummary?.verifiedLedger;
+        const availableBalanceUsd = ledger?.availableBalanceUsd ?? 0;
+        const verifiedCreatorNetUsd = ledger?.creatorNetUsd ?? 0;
+        const verifiedGrossUsd = ledger?.grossEarnedUsd ?? 0;
+        const verifiedPlatformUsd = ledger?.platformShareUsd ?? 0;
+        const withdrawnOrPendingUsd = ledger?.withdrawnOrPendingUsd ?? 0;
+        const payoutThresholdUsd = monetizationSummary?.minimumWithdrawalUsd ?? MIN_WITHDRAWAL_THRESHOLD_USD;
+        const payoutThresholdPct = Math.min(100, Math.round((availableBalanceUsd / payoutThresholdUsd) * 100));
         const calcSplit = calculateRevenueSplit(calcEarningsInput);
 
         const unifiedItems = [
@@ -1544,96 +1585,105 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       </h2>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          partnerActive
-                            ? 'bg-emerald-500/15 text-emerald-500'
+                          auth.currentUser
+                            ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                             : 'bg-amber-500/15 text-amber-500'
                         }`}
                       >
-                        {partnerActive
-                          ? t('monetization.activePartner', 'Active Monetized Partner')
-                          : t('monetization.inProgress', 'Partner Paused')}
+                        {auth.currentUser
+                          ? 'Verified Ledger Synced'
+                          : 'Sign In Required for Payouts'}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                      {t('monetization.subtitle', 'Track YouTube-style eligibility, ad revenue streams, memberships & 30/70 payouts')} ·{' '}
+                      {t('monetization.subtitle', 'Track eligibility, verified earnings ledger & 30/70 payouts')} ·{' '}
                       <strong className="text-emerald-500">30% Creator</strong> / <strong className="text-[var(--ink)]">70% Platform</strong>.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleTogglePartnerStatus}
-                    className={`min-h-[42px] inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                      partnerActive
-                        ? 'border border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-md'
-                    }`}
-                  >
-                    <DollarSign className="h-4 w-4" />
-                    <span>{partnerActive ? 'Pause Monetization' : t('monetization.applyNow', 'Apply for Partner Program')}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={refreshMonetization}
+                  disabled={monetizationLoading}
+                  className="min-h-[40px] inline-flex items-center gap-2 rounded-full border border-[var(--ink-faint)] bg-[var(--bg)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer self-start lg:self-auto"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${monetizationLoading ? 'animate-spin' : ''}`} />
+                  <span>Sync Ledger</span>
+                </button>
               </div>
             </div>
 
-            {/* KPI Summary + 4 Revenue Streams */}
+            {monetizationError && (
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-500 font-semibold flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{monetizationError}</span>
+              </div>
+            )}
+
+            {ledger?.storageNote && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-500 font-semibold flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{ledger.storageNote}</span>
+              </div>
+            )}
+
+            {/* KPI Summary: Verified Ledger vs Illustrative Projections */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/[0.06] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-500">
-                  <span>Creator Net (30%)</span>
+                  <span>Verified Payable Balance</span>
                   <Wallet className="h-4 w-4 text-emerald-500" />
                 </div>
                 <div className="mt-2 text-2xl font-black tabular-nums text-emerald-500">
-                  {partnerActive ? combinedSplit.formattedCreatorShare : '$0.00'}
+                  {formatUsdCurrency(availableBalanceUsd)}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  From {combinedSplit.formattedTotal} gross revenue
+                  {formatUsdCurrency(verifiedCreatorNetUsd)} lifetime 30% net · {formatUsdCurrency(withdrawnOrPendingUsd)} withdrawn/pending
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Watch Page Ads</span>
+                  <span>Verified Gross / Platform</span>
+                  <DollarSign className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                </div>
+                <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
+                  {formatUsdCurrency(verifiedGrossUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  70% platform share: {formatUsdCurrency(verifiedPlatformUsd)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                  <span>Watch Ads Projection</span>
                   <Play className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                 </div>
                 <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {watchAdsSplit.formattedCreatorShare}
+                  {projectedWatchSplit.formattedCreatorShare}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  {monetizedVideoViews.toLocaleString()} monetized views · $2.50 RPM
+                  Advisory RPM est. only · {monetizedVideoViews.toLocaleString()} views
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Reels Feed Ads</span>
+                  <span>Reels Ads Projection</span>
                   <Clapperboard className="h-4 w-4 text-[#00CFE8]" />
                 </div>
                 <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {reelsAdsSplit.formattedCreatorShare}
+                  {projectedReelsSplit.formattedCreatorShare}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  {monetizedReelViews.toLocaleString()} reel views · $0.45 RPM
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Memberships & Thanks</span>
-                  <HeartHandshake className="h-4 w-4 text-amber-500" />
-                </div>
-                <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {fanFundingSplit.formattedCreatorShare}
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  Fan Funding · {channel.subscribersCount.toLocaleString()} followers
+                  Advisory RPM est. only · {monetizedReelViews.toLocaleString()} views
                 </p>
               </div>
             </div>
 
-            {/* YouTube-Style Dual-Tier Earn Eligibility + Payout Setup */}
+            {/* Dual-Tier Eligibility + Payout Setup & Withdrawal Request */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Eligibility Progress Trackers */}
               <div className="lg:col-span-7 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs space-y-5">
@@ -1677,7 +1727,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <div className="flex justify-between mb-1">
-                          <span className="text-[var(--ink-medium)]">Public Uploads (last 90d)</span>
+                          <span className="text-[var(--ink-medium)]">Public Uploads</span>
                           <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
                             {publicUploadsCount} / 3
                           </span>
@@ -1688,13 +1738,13 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       </div>
                       <div>
                         <div className="flex justify-between mb-1">
-                          <span className="text-[var(--ink-medium)]">Watch Hours</span>
+                          <span className="text-[var(--ink-medium)]">Est. Watch Hours</span>
                           <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
                             {numericWatchHours.toLocaleString()} / 3,000
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                          <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${Math.max(4, tier1HoursPct)}%` }} />
+                          <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${Math.max(2, tier1HoursPct)}%` }} />
                         </div>
                       </div>
                     </div>
@@ -1726,24 +1776,24 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <div className="flex justify-between mb-1">
-                          <span className="text-[var(--ink-medium)]">Watch Hours (365d)</span>
+                          <span className="text-[var(--ink-medium)]">Est. Watch Hours</span>
                           <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
                             {numericWatchHours.toLocaleString()} / 4,000
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                          <div className="h-full bg-[#00CFE8] rounded-full transition-all" style={{ width: `${Math.max(4, tier2HoursPct)}%` }} />
+                          <div className="h-full bg-[#00CFE8] rounded-full transition-all" style={{ width: `${Math.max(2, tier2HoursPct)}%` }} />
                         </div>
                       </div>
                       <div>
                         <div className="flex justify-between mb-1">
-                          <span className="text-[var(--ink-medium)]">Reels Views (90d)</span>
+                          <span className="text-[var(--ink-medium)]">Reels Views</span>
                           <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
                             {totalReelViews.toLocaleString()} / 10M
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                          <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${Math.max(4, tier2ReelsPct)}%` }} />
+                          <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${Math.max(2, tier2ReelsPct)}%` }} />
                         </div>
                       </div>
                     </div>
@@ -1751,37 +1801,37 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 </div>
               </div>
 
-              {/* $100 Payout Threshold & Bank / UPI / PayPal Form */}
+              {/* $100 Payout Threshold, Payout Profile & Withdrawal Request Form */}
               <div className="lg:col-span-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs flex flex-col justify-between space-y-5">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
                       <CreditCard className="h-4 w-4 text-emerald-500" />
-                      <span>Payout Threshold & Method</span>
+                      <span>Payout Profile & Withdrawal</span>
                     </h3>
                     <span className="rounded-lg bg-[var(--bg)] border border-[var(--ink-faint)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)]">
-                      Monthly · 15th
+                      Min {formatUsdCurrency(payoutThresholdUsd)}
                     </span>
                   </div>
 
-                  {/* $100 Threshold Meter */}
+                  {/* $100 Threshold Meter against Verified Payable Balance */}
                   <div className="rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[var(--ink-medium)]">Payment Threshold</span>
+                      <span className="font-semibold text-[var(--ink-medium)]">Verified Threshold</span>
                       <span className="font-mono font-black tabular-nums text-[var(--ink)]">
-                        {combinedSplit.formattedCreatorShare} / $100.00
+                        {formatUsdCurrency(availableBalanceUsd)} / {formatUsdCurrency(payoutThresholdUsd)}
                       </span>
                     </div>
                     <div className="h-3 w-full rounded-full bg-[var(--surface)] overflow-hidden border border-[var(--ink-faint)]">
                       <div
                         className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
-                        style={{ width: `${Math.max(3, payoutThresholdPct)}%` }}
+                        style={{ width: `${payoutThresholdPct}%` }}
                       />
                     </div>
                     <p className="text-[11px] text-[var(--ink-medium)] tabular-nums">
-                      {combinedSplit.creatorShare >= payoutThresholdUsd
-                        ? 'Minimum $100 threshold reached! Eligible for next payout cycle.'
-                        : `${payoutThresholdPct}% towards your $100.00 automatic creator payout.`}
+                      {availableBalanceUsd >= payoutThresholdUsd
+                        ? 'Verified payable balance meets the $100.00 minimum. You may submit a withdrawal request for owner approval.'
+                        : `${payoutThresholdPct}% towards the $100.00 minimum verified payable threshold.`}
                     </p>
                   </div>
 
@@ -1829,31 +1879,152 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <input
                         id="payout-account"
                         type="text"
+                        required
                         value={payoutAccount}
                         onChange={(e) => setPayoutAccount(e.target.value)}
                         placeholder={
                           payoutMethod === 'upi'
-                            ? 'creator@okicici'
+                            ? 'creator@bankupi'
                             : payoutMethod === 'bank'
-                            ? 'XXXX-XXXX-4821 · SBIN000123'
-                            : 'creator@example.com'
+                            ? 'Account Number · IFSC'
+                            : 'payout-email@domain.com'
                         }
-                        className="w-full min-h-[42px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="payout-holder" className="block text-xs font-semibold text-[var(--ink)] mb-1">
+                        Account Holder Name (Optional)
+                      </label>
+                      <input
+                        id="payout-holder"
+                        type="text"
+                        value={payoutHolderName}
+                        onChange={(e) => setPayoutHolderName(e.target.value)}
+                        placeholder="Legal beneficiary name"
+                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
 
                     <button
                       type="submit"
-                      className="w-full min-h-[42px] rounded-full bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
+                      disabled={payoutSaving || !auth.currentUser}
+                      className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-full bg-[var(--ink)] text-[var(--bg)] text-xs font-bold hover:opacity-90 disabled:opacity-50 transition-all cursor-pointer"
                     >
-                      Save Payout Method
+                      {payoutSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Save Payout Profile</span>
                     </button>
+                  </form>
+
+                  {/* Request Withdrawal Form */}
+                  <form onSubmit={handleRequestWithdrawal} className="pt-3 border-t border-[var(--ink-faint)] space-y-2.5">
+                    {withdrawMsg && (
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-[11px] font-semibold text-emerald-500 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{withdrawMsg}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={payoutThresholdUsd}
+                        step="0.01"
+                        value={withdrawAmount}
+                        onChange={(e) => setWithdrawAmount(e.target.value)}
+                        aria-label="Withdrawal amount in USD"
+                        className="w-28 min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs font-bold tabular-nums text-[var(--ink)]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          withdrawSubmitting ||
+                          !auth.currentUser ||
+                          availableBalanceUsd < payoutThresholdUsd
+                        }
+                        className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 disabled:opacity-45 transition-colors cursor-pointer"
+                      >
+                        {withdrawSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span>Request Payout Review</span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-medium)]">
+                      All withdrawal requests enter owner review (`pending_admin_review`) before settlement.
+                    </p>
                   </form>
                 </div>
               </div>
             </div>
 
-            {/* Interactive Revenue Split Simulator */}
+            {/* Verified Ledger & Withdrawal History */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Verified Revenue Ledger ({ledger?.entries.length || 0})
+                  </h3>
+                </div>
+                {!ledger || ledger.entries.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                    No verified ledger entries recorded yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--ink-faint)]">
+                    {ledger.entries.map((entry) => (
+                      <div key={entry.id} className="p-4 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="font-bold text-[var(--ink)] capitalize">
+                            {entry.sourceType.replace(/_/g, ' ')}
+                          </div>
+                          {entry.note && <div className="text-[11px] text-[var(--ink-medium)]">{entry.note}</div>}
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <div className="font-black text-emerald-500">
+                            +{formatUsdCurrency(entry.creatorShareUsd)}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-medium)]">
+                            Gross {formatUsdCurrency(entry.grossUsd)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex items-center justify-between">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Withdrawal Requests ({monetizationSummary?.withdrawalRequests.length || 0})
+                  </h3>
+                </div>
+                {!monetizationSummary || monetizationSummary.withdrawalRequests.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                    No withdrawal requests submitted yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[var(--ink-faint)]">
+                    {monetizationSummary.withdrawalRequests.map((reqItem) => (
+                      <div key={reqItem.id} className="p-4 flex items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="font-bold text-[var(--ink)] tabular-nums">
+                            {formatUsdCurrency(reqItem.amountUsd)} · {reqItem.payoutMethod.toUpperCase()}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-medium)]">
+                            {reqItem.payoutAccountMasked}
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8] px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                          {reqItem.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Revenue Split Simulator (Advisory Only) */}
             <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--ink-faint)]">
                 <div>
@@ -1862,7 +2033,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     Interactive Revenue Split Simulator (30% Creator / 70% Platform)
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Calculate exact creator (30%) and platform (70%) distribution for any gross earnings amount.
+                    Projection tool only — calculate creator (30%) and platform (70%) shares for any hypothetical gross amount.
                   </p>
                 </div>
 
@@ -1887,7 +2058,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                 <div>
                   <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
-                    Gross Total Earnings (USD)
+                    Simulated Gross Revenue (USD)
                   </label>
                   <div className="relative">
                     <span className="absolute left-3.5 top-2.5 text-[var(--ink-medium)] font-bold">$</span>
@@ -1919,11 +2090,11 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 
                 <div className="rounded-2xl bg-[var(--bg)] p-4 border border-[var(--ink-faint)] space-y-2.5 text-xs">
                   <div className="flex justify-between py-1 border-b border-[var(--ink-faint)]">
-                    <span className="text-[var(--ink-medium)]">Gross Revenue:</span>
+                    <span className="text-[var(--ink-medium)]">Simulated Gross:</span>
                     <span className="font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedTotal}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-[var(--ink-faint)] text-emerald-500">
-                    <span className="font-semibold">Creator Payout (30%):</span>
+                    <span className="font-semibold">Creator Share (30%):</span>
                     <span className="font-black tabular-nums">{calcSplit.formattedCreatorShare}</span>
                   </div>
                   <div className="flex justify-between py-1 text-[var(--ink-medium)]">
@@ -1934,15 +2105,15 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               </div>
             </div>
 
-            {/* Video & Reel Monetization Breakdown Table with Per-Item Toggle */}
+            {/* Video & Reel Monetization Controls Table */}
             <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs overflow-hidden">
               <div className="p-5 border-b border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--ink)]">
-                    Videos & Reels Monetization Controls
+                    Videos & Reels Monetization Preferences
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Toggle ad monetization on individual uploads. Earnings apply the 30/70 platform split.
+                    Enable or pause monetization per upload (table shows advisory RPM projections, not payable cash).
                   </p>
                 </div>
 
@@ -1975,9 +2146,9 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <th className="p-3.5 pl-5">Content</th>
                       <th className="p-3.5">Format</th>
                       <th className="p-3.5">Views</th>
-                      <th className="p-3.5">Gross</th>
-                      <th className="p-3.5 text-emerald-600 dark:text-emerald-400">Creator 30%</th>
-                      <th className="p-3.5">Platform 70%</th>
+                      <th className="p-3.5">Est. Gross</th>
+                      <th className="p-3.5 text-emerald-600 dark:text-emerald-400">Est. Creator 30%</th>
+                      <th className="p-3.5">Est. Platform 70%</th>
                       <th className="p-3.5 pr-5 text-right">Monetization</th>
                     </tr>
                   </thead>
@@ -2039,13 +2210,13 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                                 }
                               }}
                               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                                item.monetized && partnerActive
+                                item.monetized
                                   ? 'bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'
                                   : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)] hover:text-[var(--ink)]'
                               }`}
                             >
                               <DollarSign className="h-3 w-3" />
-                              <span>{item.monetized ? (partnerActive ? 'On' : 'Paused') : 'Off'}</span>
+                              <span>{item.monetized ? 'Enabled' : 'Off'}</span>
                             </button>
                           </td>
                         </tr>
@@ -2058,6 +2229,9 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           </div>
         );
       })()}
+
+      {/* TAB 8: OWNER ADMINISTRATION PANEL (Rendered only when backend confirms owner/admin) */}
+      {activeTab === 'admin' && isOwnerAdmin && <AdminPanel />}
 
       {/* TAB 7: STUDIO COLOR & FRAMING LAB (40x40px controls with live preview) */}
       {activeTab === 'ai-editor' && (

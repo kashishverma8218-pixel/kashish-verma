@@ -38,6 +38,14 @@ import {
   rewriteHlsPlaylist,
   streamGcsObjectWithRange,
 } from './server/playbackService';
+import { createManagementRouter } from './server/managementRoutes';
+import {
+  isOriginAllowedByPolicy,
+  isPermissionDeniedErr,
+  isSafeAssetOrHttpsUrl,
+  isValidResourceId,
+  sanitizeLogError,
+} from './server/securityHelpers';
 
 // Bounded in-memory LRU caches (15 min view dedup + per-UID rate & notification anti-spam)
 const VIEW_DEDUP_TTL_MS = 15 * 60 * 1000;
@@ -112,84 +120,7 @@ function recordNotificationCooldownIfFresh(key: string, ttlMs: number = 60_000):
   return true;
 }
 
-function isSafeAssetOrHttpsUrl(raw: unknown): boolean {
-  if (raw === undefined || raw === null || raw === '') return true;
-  if (typeof raw !== 'string') return false;
-  const trimmed = raw.trim();
-  if (!trimmed) return true;
-  if (trimmed.length > 500 || /[\r\n\0]/.test(trimmed)) return false;
-  if (trimmed.startsWith('/api/')) {
-    return !trimmed.includes('..');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function parseOriginSafely(rawUrl: string): string | null {
-  try {
-    return new URL(rawUrl).origin;
-  } catch {
-    return null;
-  }
-}
-
-function isOriginAllowedByPolicy(origin: string, req: Request): boolean {
-  const host = req.get('host');
-  if (host) {
-    const sameOriginHttps = `https://${host}`;
-    const sameOriginHttp = `http://${host}`;
-    if (origin === sameOriginHttps || origin === sameOriginHttp) {
-      return true;
-    }
-  }
-
-  const appOrigin = serverConfig.appUrl ? parseOriginSafely(serverConfig.appUrl) : null;
-  if (appOrigin && origin === appOrigin) {
-    return true;
-  }
-
-  if (serverConfig.corsAllowedOrigins.length > 0) {
-    return serverConfig.corsAllowedOrigins.includes(origin);
-  }
-
-  // Default preview/development origin allowlist when CORS_ALLOWED_ORIGINS is not explicitly configured
-  try {
-    const parsed = new URL(origin);
-    if (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname.endsWith('.run.app') ||
-      parsed.hostname === 'aistudio.google.com' ||
-      parsed.hostname.endsWith('.aistudio.google.com')
-    ) {
-      return true;
-    }
-  } catch {
-    return false;
-  }
-
-  return false;
-}
-
-function isPermissionDeniedErr(err: any): boolean {
-  const msg = String(err?.message || err?.details || '');
-  return err?.code === 7 || /PERMISSION_DENIED|Missing or insufficient permissions/i.test(msg);
-}
-
-function isValidResourceId(id: string | undefined): id is string {
-  return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
-}
-
-function sanitizeLogError(err: any): string {
-  const raw = String(err?.message || err || 'Unknown error');
-  return raw
-    .replace(/([?&](?:pt|token|sig|X-Goog-Signature|X-Goog-Credential|key)=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
-}
+// Shared security, URL, CORS, and error-redaction helpers imported from ./server/securityHelpers
 
 async function startServer() {
   const app = express();
@@ -259,7 +190,7 @@ async function startServer() {
       }
     }
 
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
       'Range, Content-Type, Content-Range, Authorization, X-Requested-With, X-Upload-Session-Token, X-Firebase-AppCheck'
@@ -1374,6 +1305,9 @@ async function startServer() {
       }
     }
   );
+
+  // 11. Creator Monetization, Account Management & Owner Administration Routes
+  app.use('/api', interactionLimiter, createManagementRouter());
 
   // Vite Integration (Dev middleware / Prod static files)
   if (serverConfig.nodeEnv === 'production') {

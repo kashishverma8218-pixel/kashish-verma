@@ -23,6 +23,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { CustomFeedView } from './components/CustomFeedView';
 import { SettingsModal } from './components/SettingsModal';
 import { MiniplayerDock } from './components/MiniplayerDock';
+import { deleteUser } from 'firebase/auth';
 import { auth, testFirestoreConnection } from './firebase';
 import {
   subscribeChannels,
@@ -58,9 +59,12 @@ import {
   incrementReelViews,
   fetchUserSubscriptions,
   fetchUserReactions,
+  fetchUserBlockedChannels,
+  updateUserBlockedChannels,
   markNotificationAsRead,
   deleteNotificationDoc,
 } from './services/firebaseDatabaseService';
+import { deleteOwnAccountFromServer } from './services/managementService';
 import { sanitizePlayableVideoUrl } from './services/streamingService';
 import {
   VideoItem,
@@ -87,7 +91,7 @@ const DEFAULT_FILTERS: VideoFilters = {
 };
 
 function MainApp() {
-  const { currentUser, userProfile, updateUserProfileData } = useAuth();
+  const { currentUser, userProfile, updateUserProfileData, signOutUser } = useAuth();
   const { t, formatViewsLocalized, formatRelativeTime } = useLanguage();
 
   // Theme State (Defaults to clean Light Mode canvas; honors explicit user toggle)
@@ -252,6 +256,32 @@ function MainApp() {
 
   // Notifications State (populated strictly from Firestore for authenticated users)
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  // Blocked channels State (persisted locally + synced to users/{uid}.blockedChannelIds when signed in)
+  const [blockedChannelIds, setBlockedChannelIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('vio_streaming_blocked_channels');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.filter((id) => typeof id === 'string');
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  const inFlightActionsRef = useRef<Set<string>>(new Set());
+  const tryAcquireActionLock = useCallback((actionKey: string, cooldownMs: number = 350): boolean => {
+    if (inFlightActionsRef.current.has(actionKey)) {
+      return false;
+    }
+    inFlightActionsRef.current.add(actionKey);
+    window.setTimeout(() => {
+      inFlightActionsRef.current.delete(actionKey);
+    }, cooldownMs);
+    return true;
+  }, []);
 
   // Player Adjustments & Modes
   const [filters, setFilters] = useState<VideoFilters>(DEFAULT_FILTERS);
@@ -486,10 +516,20 @@ function MainApp() {
         })
         .catch(() => {});
 
+      fetchUserBlockedChannels(currentUser.uid)
+        .then((blocked) => {
+          if (Array.isArray(blocked)) {
+            setBlockedChannelIds(blocked);
+          }
+        })
+        .catch(() => {});
+
       return () => {
         unsubNotifs();
         unsubPlaylists();
       };
+    } else {
+      setBlockedChannelIds([]);
     }
   }, [currentUser]);
 
@@ -560,6 +600,10 @@ function MainApp() {
   useEffect(() => {
     localStorage.setItem('vio_streaming_reel_comments', JSON.stringify(reelComments));
   }, [reelComments]);
+
+  useEffect(() => {
+    localStorage.setItem('vio_streaming_blocked_channels', JSON.stringify(blockedChannelIds));
+  }, [blockedChannelIds]);
 
   useEffect(() => {
     const stateMap: Record<string, { userLiked: boolean; userSaved: boolean }> = {};
@@ -967,7 +1011,36 @@ function MainApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleToggleBlockChannel = (channelId: string) => {
+    if (!channelId || !tryAcquireActionLock(`block:${channelId}`, 350)) return;
+    setBlockedChannelIds((prev) => {
+      const exists = prev.includes(channelId);
+      const next = exists ? prev.filter((id) => id !== channelId) : [channelId, ...prev];
+      if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+        updateUserBlockedChannels(currentUser.uid, next).catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  const handleDeleteOwnAccount = async () => {
+    if (!auth.currentUser) {
+      throw new Error('Please sign in again before deleting your account.');
+    }
+    const res = await deleteOwnAccountFromServer();
+    if (res.requiresClientAuthDelete && auth.currentUser) {
+      await deleteUser(auth.currentUser);
+    }
+    setBlockedChannelIds([]);
+    setNotifications([]);
+    setPlaylists([]);
+    localStorage.removeItem('vio_streaming_blocked_channels');
+    await signOutUser().catch(() => {});
+    setCurrentPage('home');
+  };
+
   const handleToggleSubscribe = (channelId: string) => {
+    if (!tryAcquireActionLock(`sub:${channelId}`, 350)) return;
     setChannels((prev) => {
       const current = prev[channelId];
       if (!current) return prev;
@@ -1006,6 +1079,7 @@ function MainApp() {
   };
 
   const handleToggleLike = (videoId: string) => {
+    if (!tryAcquireActionLock(`like:video:${videoId}`, 350)) return;
     if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
       toggleLike(currentUser.uid, videoId, 'video', 'like').catch(() => {});
     }
@@ -1032,6 +1106,7 @@ function MainApp() {
   };
 
   const handleToggleDislike = (videoId: string) => {
+    if (!tryAcquireActionLock(`dislike:video:${videoId}`, 350)) return;
     const existingVideo = videos.find((v) => v.id === videoId);
     const wasLiked = !!existingVideo?.userLiked;
 
@@ -1451,6 +1526,7 @@ function MainApp() {
 
   // Reel Actions
   const handleToggleLikeReel = (reelId: string) => {
+    if (!tryAcquireActionLock(`like:reel:${reelId}`, 350)) return;
     if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
       toggleLike(currentUser.uid, reelId, 'reel', 'like').catch(() => {});
     }
@@ -1522,8 +1598,12 @@ function MainApp() {
     }));
   };
 
+  const blockedChannelsSet = new Set(blockedChannelIds);
+
   // Filtered Videos for Homepage / Trending (includes title, description, category names, tags, and channel names)
   const filteredVideos = videos.filter((v) => {
+    if (blockedChannelsSet.has(v.channelId)) return false;
+
     const term = activeSearchTerm.toLowerCase().trim();
     const matchesSearch =
       !term ||
@@ -1555,13 +1635,18 @@ function MainApp() {
 
   const visibleReels = reels.filter(
     (r) =>
-      (r.visibility || 'public') === 'public' ||
-      (r.visibility !== 'unlisted' &&
-        Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid)))
+      !blockedChannelsSet.has(r.channelId) &&
+      ((r.visibility || 'public') === 'public' ||
+        (r.visibility !== 'unlisted' &&
+          Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid))))
   );
 
   const trendingVideos = videos.filter(
-    (v) => v.isTrending && (v.visibility || 'public') === 'public' && (!restrictedModePref || !v.ageRestricted)
+    (v) =>
+      !blockedChannelsSet.has(v.channelId) &&
+      v.isTrending &&
+      (v.visibility || 'public') === 'public' &&
+      (!restrictedModePref || !v.ageRestricted)
   );
 
   // Creator studio channel (current user's real channel or safe empty fallback)
@@ -1710,7 +1795,9 @@ function MainApp() {
             <WatchView
               video={activeVideo}
               channel={activeChannel}
-              recommendedVideos={videos.filter((v) => v.id !== activeVideo.id)}
+              recommendedVideos={videos.filter(
+                (v) => v.id !== activeVideo.id && !blockedChannelsSet.has(v.channelId)
+              )}
               channels={channels}
               comments={commentsMap[activeVideo.id] || []}
               onPlayVideo={handlePlayVideo}
@@ -1795,7 +1882,7 @@ function MainApp() {
             />
           )}
 
-          {/* HOME VIEW (YouTube-style feed: Sticky Category Chips -> Top Video Row -> Shorts & Reels Shelf -> Video Grid) */}
+          {/* HOME VIEW (YouTube-style feed: Sticky Category Chips -> Top Video Row -> Reels Shelf -> Video Grid) */}
           {currentPage === 'home' && (() => {
             const getWatchProgress = (video: VideoItem) => {
               const entry = history.find((h) => h.videoId === video.id);
@@ -1891,7 +1978,7 @@ function MainApp() {
                     </div>
                   ) : (
                     <>
-                      {/* YouTube-style Top Video Feed (1 full card above Shorts on mobile, 4-col grid on desktop) */}
+                      {/* YouTube-style Top Video Feed (1 full card above Reels on mobile, 4-col grid on desktop) */}
                       {topVideos.length > 0 && (
                         <section>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8">
@@ -1919,7 +2006,7 @@ function MainApp() {
                         </section>
                       )}
 
-                      {/* YouTube-style Shorts & Reels Horizontal Shelf (poster cards with crisp overlaid titles) */}
+                      {/* YouTube-style Reels Horizontal Shelf (poster cards with crisp overlaid titles) */}
                       {showReelsShelf && (
                         <section className="pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]">
                           <div className="flex items-center justify-between mb-3 px-3 sm:px-0">
@@ -2128,9 +2215,9 @@ function MainApp() {
           {/* SUBSCRIPTIONS VIEW */}
           {currentPage === 'subscriptions' && (
             <SubscriptionsView
-              subscribedChannels={Object.values(channels).filter((c) => c.isSubscribed)}
-              allChannels={Object.values(channels)}
-              videos={videos}
+              subscribedChannels={Object.values(channels).filter((c) => c.isSubscribed && !blockedChannelsSet.has(c.id))}
+              allChannels={Object.values(channels).filter((c) => !blockedChannelsSet.has(c.id))}
+              videos={videos.filter((v) => !blockedChannelsSet.has(v.channelId))}
               channelsMap={channels}
               onPlayVideo={handlePlayVideo}
               onSelectChannel={handleSelectChannel}
@@ -2171,6 +2258,12 @@ function MainApp() {
                 setCurrentPage('reels');
               }}
               onPlayQueue={handlePlayQueue}
+              isBlocked={blockedChannelsSet.has(viewingChannel.id)}
+              onToggleBlock={
+                currentUser?.uid && viewingChannel.id !== `channel-${currentUser.uid}`
+                  ? handleToggleBlockChannel
+                  : undefined
+              }
             />
           )}
 
@@ -2309,6 +2402,11 @@ function MainApp() {
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         onPreferencesChange={refreshPreferences}
+        isChannelVerified={Boolean(creatorChannel.verified)}
+        blockedChannelIds={blockedChannelIds}
+        channelsMap={channels}
+        onUnblockChannel={handleToggleBlockChannel}
+        onDeleteAccount={currentUser?.uid ? handleDeleteOwnAccount : undefined}
       />
     </div>
   );

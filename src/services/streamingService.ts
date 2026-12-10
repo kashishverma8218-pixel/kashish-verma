@@ -227,7 +227,7 @@ async function getFirebaseAuthToken(): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
     throw new StreamingServiceError(
-      'Firebase authentication required. Please sign in with Google or Email/Password (local demo accounts cannot upload to Cloud Storage).',
+      'Firebase authentication required. Please sign in with Google or Email/Password before uploading to Cloud Storage.',
       'AUTH_REQUIRED',
       401
     );
@@ -256,7 +256,7 @@ export async function checkUploadPermissions(): Promise<UploadPermissionCheck> {
       storageReady: false,
       transcoderReady: false,
       message:
-        'Please sign in with a real Firebase account (Google or Email/Password). Local demo sessions do not have Cloud Storage upload permissions.',
+        'Please sign in with a Firebase account (Google or Email/Password) to access Cloud Storage upload permissions.',
     };
   }
 

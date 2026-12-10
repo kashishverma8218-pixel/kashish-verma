@@ -13,11 +13,15 @@ import {
   Trash2,
   LogOut,
   Server,
-  Globe
+  Globe,
+  Ban,
+  FileText,
+  AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, APP_LANGUAGES, filterLanguages, detectBrowserLanguage } from '../context/LanguageContext';
 import { CloudInfrastructureModal } from './CloudInfrastructureModal';
+import { Channel } from '../types/video';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -28,6 +32,11 @@ interface SettingsModalProps {
   onOpenProfile?: () => void;
   onOpenAuth?: () => void;
   onPreferencesChange?: () => void;
+  isChannelVerified?: boolean;
+  blockedChannelIds?: string[];
+  channelsMap?: Record<string, Channel>;
+  onUnblockChannel?: (channelId: string) => void;
+  onDeleteAccount?: () => Promise<void>;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -39,11 +48,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenProfile,
   onOpenAuth,
   onPreferencesChange,
+  isChannelVerified = false,
+  blockedChannelIds = [],
+  channelsMap = {},
+  onUnblockChannel,
+  onDeleteAccount,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [langQuery, setLangQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>('account');
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Playback settings
   const [autoplayNext, setAutoplayNext] = useState<boolean>(() => {
@@ -296,10 +313,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div className="text-xs text-[var(--ink-medium)] truncate">
                         {userProfile?.handle || '@creator'} · {currentUser.email}
                       </div>
-                      <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md">
-                        <Check className="h-3 w-3" />
-                        Verified Creator
-                      </div>
+                      {isChannelVerified ? (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                          <Check className="h-3 w-3" />
+                          Verified Creator
+                        </div>
+                      ) : (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 px-2 py-0.5 rounded-md">
+                          Signed In Account
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -355,18 +378,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:bg-[var(--card-hover)] transition-colors">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--ink)]">Channel Membership & Revenue</div>
-                    <div className="text-[11px] text-[var(--ink-medium)]">Track 30% creator payouts & follower perks</div>
+                    <div className="text-xs font-semibold text-[var(--ink)]">Channel Monetization &amp; Ledger</div>
+                    <div className="text-[11px] text-[var(--ink-medium)]">Track 30% creator payouts &amp; verified ledger in Studio</div>
                   </div>
-                  <span className="text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]">Active</span>
+                  <span className="text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]">
+                    {currentUser ? 'Available in Studio' : 'Sign in required'}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:bg-[var(--card-hover)] transition-colors">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--ink)]">Connected Services & Cloud</div>
-                    <div className="text-[11px] text-[var(--ink-medium)]">Vio streaming Cloud Storage & 4K CDN Encoding</div>
+                    <div className="text-xs font-semibold text-[var(--ink)]">Connected Services &amp; Cloud</div>
+                    <div className="text-[11px] text-[var(--ink-medium)]">Vio streaming Cloud Storage &amp; HLS Encoding</div>
                   </div>
-                  <span className="text-xs text-[var(--ink-medium)]">Ready</span>
+                  <span className="text-xs text-[var(--ink-medium)]">Configured</span>
                 </div>
               </div>
             </div>
@@ -659,6 +684,144 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   />
                 </button>
               </div>
+
+              {/* Blocked Creators Management */}
+              <div className="p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                    <Ban className="h-4 w-4 text-rose-500" />
+                    <span>Blocked Channels ({blockedChannelIds.length})</span>
+                  </div>
+                </div>
+                {blockedChannelIds.length === 0 ? (
+                  <p className="text-[11px] text-[var(--ink-medium)]">
+                    No blocked channels. You can block channels directly from their channel page.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {blockedChannelIds.map((chId) => {
+                      const ch = channelsMap[chId];
+                      return (
+                        <div
+                          key={chId}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-xs"
+                        >
+                          <span className="font-semibold text-[var(--ink)] truncate">
+                            {ch?.name || chId}
+                          </span>
+                          {onUnblockChannel && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUnblockChannel(chId);
+                                showSavedBadge('Channel unblocked');
+                              }}
+                              className="text-[11px] font-bold text-[#155EEF] dark:text-[#00CFE8] hover:underline shrink-0 cursor-pointer"
+                            >
+                              Unblock
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Privacy Policy & Terms Links */}
+              <div className="p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
+                  <FileText className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                  <span>Legal &amp; Safety Policies</span>
+                </div>
+                <div className="flex items-center gap-4 text-xs font-semibold">
+                  <a
+                    href="/privacy-policy.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#155EEF] dark:text-[#00CFE8] hover:underline"
+                  >
+                    Privacy Policy
+                  </a>
+                  <a
+                    href="/terms.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#155EEF] dark:text-[#00CFE8] hover:underline"
+                  >
+                    Terms of Service
+                  </a>
+                </div>
+              </div>
+
+              {/* Account Deletion */}
+              {currentUser && onDeleteAccount && (
+                <div className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/25 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-rose-500 flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        <span>Delete Account</span>
+                      </div>
+                      <p className="text-[11px] text-[var(--ink-medium)]">
+                        Permanently remove your profile, channel metadata, and Firebase Authentication account.
+                      </p>
+                    </div>
+                    {!confirmDeleteAccount && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setConfirmDeleteAccount(true);
+                        }}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-rose-500/40 text-xs font-bold text-rose-500 hover:bg-rose-500/10 shrink-0 cursor-pointer"
+                      >
+                        Delete Account
+                      </button>
+                    )}
+                  </div>
+
+                  {deleteError && (
+                    <div className="text-[11px] text-rose-500 font-semibold">{deleteError}</div>
+                  )}
+
+                  {confirmDeleteAccount && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-rose-500/20">
+                      <span className="text-[11px] text-[var(--ink)] mr-auto">
+                        This action cannot be undone. Proceed?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteAccount(false)}
+                        disabled={deletingAccount}
+                        className="min-h-[34px] px-3 py-1 rounded-lg border border-[var(--ink-faint)] text-xs font-semibold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingAccount}
+                        onClick={async () => {
+                          setDeletingAccount(true);
+                          setDeleteError(null);
+                          try {
+                            await onDeleteAccount();
+                            setConfirmDeleteAccount(false);
+                            onClose();
+                          } catch (err: any) {
+                            setDeleteError(err?.message || 'Could not delete account. Please sign in again and retry.');
+                          } finally {
+                            setDeletingAccount(false);
+                          }
+                        }}
+                        className="min-h-[34px] px-3.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                      >
+                        {deletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

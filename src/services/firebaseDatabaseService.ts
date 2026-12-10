@@ -291,13 +291,18 @@ export const getCreatedAtMillis = (val: any): number => {
   return 0;
 };
 
-// Check admin using Firebase Custom Claims (request.auth.token.admin == true)
+// Check admin using Firebase Custom Claims or verified bootstrap owner email
+const BOOTSTRAP_OWNER_EMAIL = 'kashishverma8218@gmail.com';
 let isCustomClaimAdminCached = false;
 auth.onAuthStateChanged(async (user) => {
   if (user) {
     try {
       const token = await user.getIdTokenResult();
-      isCustomClaimAdminCached = token.claims.admin === true;
+      isCustomClaimAdminCached =
+        token.claims.admin === true ||
+        (typeof user.email === 'string' &&
+          user.email.trim().toLowerCase() === BOOTSTRAP_OWNER_EMAIL &&
+          user.emailVerified === true);
     } catch {
       isCustomClaimAdminCached = false;
     }
@@ -311,11 +316,37 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
   if (!user) return false;
   try {
     const token = await user.getIdTokenResult();
-    isCustomClaimAdminCached = token.claims.admin === true;
+    isCustomClaimAdminCached =
+      token.claims.admin === true ||
+      (typeof user.email === 'string' &&
+        user.email.trim().toLowerCase() === BOOTSTRAP_OWNER_EMAIL &&
+        user.emailVerified === true);
     return isCustomClaimAdminCached;
   } catch {
     return false;
   }
+}
+
+export async function fetchUserBlockedChannels(uid: string): Promise<string[]> {
+  if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) return [];
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return [];
+    const list = snap.data()?.blockedChannelIds;
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateUserBlockedChannels(uid: string, blockedChannelIds: string[]): Promise<void> {
+  if (!uid || !auth.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in with your account to manage blocked creators.');
+  }
+  const cleanIds = Array.from(
+    new Set(blockedChannelIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
+  ).slice(0, 500);
+  await setDoc(doc(db, 'users', uid), { blockedChannelIds: cleanIds }, { merge: true });
 }
 
 function mapVideoDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): VideoItem | null {
@@ -2226,7 +2257,7 @@ export async function uploadImageAsset(
   file: File,
   folder: 'profileImages' | 'thumbnails' = 'thumbnails',
   onProgress?: (progressPct: number) => void
-): Promise<{ url: string; storage: 'cloud' | 'local' }> {
+): Promise<{ url: string; storage: 'cloud' }> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (.jpg, .png, .webp).');
   }
@@ -2234,20 +2265,17 @@ export async function uploadImageAsset(
     throw new Error(`Image file (${(file.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 5 MB maximum limit.`);
   }
 
-  if (auth.currentUser?.uid) {
-    const downloadUrl = await uploadFileToStorage(
-      file,
-      folder,
-      (pct) => onProgress?.(pct),
-      { visibility: 'public' }
-    );
-    return { url: downloadUrl, storage: 'cloud' };
+  if (!auth.currentUser?.uid) {
+    throw new Error('Please sign in with Google or Email/Password to upload images to cloud storage.');
   }
 
-  const maxWidth = folder === 'profileImages' ? 512 : 1280;
-  const dataUrl = await compressImageToDataUrl(file, maxWidth, 0.8);
-  onProgress?.(100);
-  return { url: dataUrl, storage: 'local' };
+  const downloadUrl = await uploadFileToStorage(
+    file,
+    folder,
+    (pct) => onProgress?.(pct),
+    { visibility: 'public' }
+  );
+  return { url: downloadUrl, storage: 'cloud' };
 }
 
 // ----------------------------------------------------

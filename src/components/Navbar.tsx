@@ -829,7 +829,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Search className="h-5 w-5" />
             </button>
 
-            {/* + Create Menu Button (Upload Long Video / Upload Shorts & Reels) */}
+            {/* + Create Menu Button (Upload Long Video / Upload Reels) */}
             {onOpenCreate && (
               <div ref={createMenuRef} className="relative hidden sm:block">
                 <button

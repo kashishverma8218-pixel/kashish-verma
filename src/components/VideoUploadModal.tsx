@@ -1041,7 +1041,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
     if (!currentUser?.uid || !auth.currentUser?.uid) {
       setError(
-        'Firebase sign-in is required to upload videos. Please sign in with Google or Email/Password (local demo mode cannot access Cloud Storage).'
+        'Firebase sign-in is required to upload videos. Please sign in with Google or Email/Password before uploading.'
       );
       return;
     }
@@ -1516,13 +1516,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
             </h2>
             {hasSource && (
               <span className="hidden sm:inline-flex items-center rounded-md bg-[var(--card-hover)] px-2 py-0.5 text-xs font-medium text-[var(--ink-medium)] capitalize shrink-0">
-                {uploadPhase === 'completed' ? 'Published' : `${visibility} · ${publishTarget === 'reel' ? 'Short/Reel' : 'Long Video'}`}
+                {uploadPhase === 'completed' ? 'Published' : `${visibility} · ${publishTarget === 'reel' ? 'Reel' : 'Long Video'}`}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* Quick Target Toggle: Upload Long Video vs Upload Shorts/Reels */}
+            {/* Quick Target Toggle: Upload Long Video vs Upload Reels */}
             <div className="hidden sm:flex items-center rounded-full bg-[var(--card-hover)] p-0.5 text-xs font-medium">
               <button
                 type="button"
@@ -1592,7 +1592,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
               </div>
             )}
 
-            {/* Prominent Dual Upload Mode Cards: Upload Long Video vs Upload Shorts/Reels */}
+            {/* Prominent Dual Upload Mode Cards: Upload Long Video vs Upload Reels */}
             <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
               <button
                 type="button"
@@ -1980,7 +1980,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <LinkIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-medium)]" />
                     <input
                       type="url"
-                      placeholder="https://example.com/video.mp4"
+                      placeholder="https://cdn.your-domain.com/video.mp4"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-10 pr-3 text-base sm:text-sm text-[var(--ink)] focus:border-[#00CFE8] focus:outline-none"
@@ -3123,11 +3123,11 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           <span>{isMutedAudio ? 'Muted' : previewMuted ? 'Preview muted' : 'Audio on'}</span>
                         </button>
 
-                        {/* 9:16 Shorts / Reels Overlay Preview */}
+                        {/* 9:16 Reels Overlay Preview */}
                         {publishTarget === 'reel' && (
                           <div className="pointer-events-none absolute bottom-10 inset-x-2.5 z-10 text-left">
                             <p className="text-[11px] font-bold text-white drop-shadow line-clamp-1">
-                              {title.trim() || 'Short / Reel Preview'}
+                              {title.trim() || 'Reel Preview'}
                             </p>
                             {parsedHashtags.length > 0 && (
                               <p className="text-[10px] text-sky-300 font-medium truncate">

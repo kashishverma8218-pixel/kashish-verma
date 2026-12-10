@@ -12,7 +12,8 @@ import {
   Sparkles,
   ListVideo,
   Search,
-  X
+  X,
+  Ban
 } from 'lucide-react';
 import { Channel, VideoItem, ReelItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
@@ -31,6 +32,8 @@ interface ChannelViewProps {
   onAddToPlaylist?: (playlistId: string, videoId: string) => void;
   onOpenReel?: (reelId: string) => void;
   onPlayQueue?: (title: string, videoIds: string[], playlistId?: string) => void;
+  isBlocked?: boolean;
+  onToggleBlock?: (channelId: string) => void;
 }
 
 export const ChannelView: React.FC<ChannelViewProps> = ({
@@ -46,6 +49,8 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
   onAddToPlaylist,
   onOpenReel,
   onPlayQueue,
+  isBlocked = false,
+  onToggleBlock,
 }) => {
   const [activeTab, setActiveTab] = useState<'videos' | 'reels' | 'playlists' | 'about'>('videos');
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'oldest'>('latest');
@@ -226,6 +231,22 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
               className="min-h-[42px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-[#155EEF]/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
             >
               Follow
+            </button>
+          )}
+
+          {onToggleBlock && (
+            <button
+              type="button"
+              onClick={() => onToggleBlock(channel.id)}
+              title={isBlocked ? 'Unblock channel' : 'Block channel'}
+              className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                isBlocked
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
+                  : 'border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink-medium)] hover:text-rose-500 hover:border-rose-500/40'
+              }`}
+            >
+              <Ban className="h-3.5 w-3.5" />
+              <span>{isBlocked ? 'Blocked' : 'Block'}</span>
             </button>
           )}
 

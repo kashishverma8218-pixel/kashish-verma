@@ -1625,6 +1625,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           </div>
         )}
 
+        {!reconnecting && !reconnectToast && (video.transcodingStatus === 'processing' || video.transcodingStatus === 'failed') && (
+          <div
+            className={`absolute top-4 left-4 z-20 flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md border shadow-lg ${
+              video.transcodingStatus === 'processing'
+                ? 'bg-[#0F172D]/90 text-[#00CFE8] border-[#00CFE8]/30'
+                : 'bg-[#0F172D]/90 text-amber-300 border-amber-500/30'
+            }`}
+          >
+            {video.transcodingStatus === 'processing' ? (
+              <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+            ) : (
+              <AlertCircle className="h-3 w-3 shrink-0" />
+            )}
+            <span>
+              {video.transcodingStatus === 'processing'
+                ? 'Adaptive HLS processing'
+                : 'Playing source stream'}
+            </span>
+          </div>
+        )}
+
         {/* Resilient Error Recovery Overlay */}
         {errorMessage && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080D1C]/95 p-6 text-center text-white backdrop-blur-sm animate-in fade-in">
@@ -2823,7 +2844,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               rows={4}
               value={pastedUrlOrText}
               onChange={(e) => setPastedUrlOrText(e.target.value)}
-              placeholder="https://example.com/movie_subtitles.srt&#10;or paste&#10;1&#10;00:00:01,000 --> 00:00:04,000&#10;Welcome to Vio streaming..."
+              placeholder="Paste direct .srt or .vtt subtitle URL&#10;or paste&#10;1&#10;00:00:01,000 --> 00:00:04,000&#10;Welcome to Vio streaming..."
               className="w-full rounded-xl border border-white/10 bg-[#080D1C] p-3 text-xs font-mono text-white placeholder:text-white/40 focus:border-[#00CFE8] focus:outline-none focus:ring-1 focus:ring-[#00CFE8] resize-none"
             />
 
