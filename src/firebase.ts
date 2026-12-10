@@ -25,13 +25,16 @@ export const googleWebClientId = (
 function createFirestoreInstance(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId || undefined;
   try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalAutoDetectLongPolling: true,
-      },
-      databaseId
-    );
+    const settings =
+      typeof window !== 'undefined'
+        ? {
+            experimentalForceLongPolling: true,
+            experimentalLongPollingOptions: {
+              timeoutSeconds: 20,
+            },
+          }
+        : {};
+    return initializeFirestore(app, settings, databaseId);
   } catch {
     return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
   }

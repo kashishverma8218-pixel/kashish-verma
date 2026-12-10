@@ -407,7 +407,8 @@ function mapVideoDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): Video
 export function subscribeVideos(
   callback: (videos: VideoItem[], lastDoc?: DocumentSnapshot | null) => void,
   categoryFilter?: string,
-  limitCount: number = 50
+  limitCount: number = 50,
+  onError?: (error: unknown) => void
 ): Unsubscribe {
   const colRef = collection(db, COLLECTIONS.VIDEOS);
   const publicDocsMap = new Map<string, VideoItem>();
@@ -455,6 +456,7 @@ export function subscribeVideos(
     },
     (error) => {
       console.warn(`Firestore listener warning (${COLLECTIONS.VIDEOS} public):`, error?.message || error);
+      onError?.(error);
     }
   );
 

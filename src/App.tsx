@@ -372,20 +372,39 @@ function MainApp() {
 
   // Firestore Real-Time Subscriptions: Videos & Reels
   useEffect(() => {
+    let active = true;
     testFirestoreConnection().catch(() => {});
 
+    const loadingFallbackTimer = window.setTimeout(() => {
+      if (active) {
+        setIsLoadingVideos(false);
+      }
+    }, 8000);
+
     // Live real-time sync for videos collection (honors empty Firestore results)
-    const unsubVideos = subscribeVideos((firestoreVideos) => {
-      setVideos(
-        Array.isArray(firestoreVideos)
-          ? firestoreVideos.map((v) => ({
-              ...v,
-              url: sanitizePlayableVideoUrl(v.url, v.id, 'video', true),
-            }))
-          : []
-      );
-      setIsLoadingVideos(false);
-    });
+    const unsubVideos = subscribeVideos(
+      (firestoreVideos) => {
+        window.clearTimeout(loadingFallbackTimer);
+        if (!active) return;
+        setVideos(
+          Array.isArray(firestoreVideos)
+            ? firestoreVideos.map((v) => ({
+                ...v,
+                url: sanitizePlayableVideoUrl(v.url, v.id, 'video', true),
+              }))
+            : []
+        );
+        setIsLoadingVideos(false);
+      },
+      undefined,
+      50,
+      () => {
+        window.clearTimeout(loadingFallbackTimer);
+        if (active) {
+          setIsLoadingVideos(false);
+        }
+      }
+    );
 
     // Live real-time sync for reels collection (honors empty Firestore results)
     const unsubReels = subscribeReels((firestoreReels) => {
@@ -453,6 +472,8 @@ function MainApp() {
     });
 
     return () => {
+      active = false;
+      window.clearTimeout(loadingFallbackTimer);
       unsubVideos();
       unsubReels();
       unsubChannels();
