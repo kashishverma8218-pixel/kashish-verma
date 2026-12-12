@@ -31,10 +31,6 @@
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 -dontwarn androidx.credentials.**
 
-# Google Mobile Ads (AdMob)
--keep class com.google.android.gms.ads.** { *; }
--keep public class com.google.ads.** { *; }
-
 # Keep Parcelable & Serialization signatures used by Play Services / AndroidX
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;

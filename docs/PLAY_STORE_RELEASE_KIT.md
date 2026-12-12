@@ -2,7 +2,7 @@
 
 - **App Name:** VIO Streaming (`Vio streaming`)
 - **Android Package Name:** `com.viostreaming.app`
-- **Target API / Stack:** Capacitor Android 8.6.0, Java 21, `androidx.appcompat`, `com.google.android.gms:play-services-ads:23.0.0`
+- **Target API / Stack:** Capacitor Android 8.6.0 (`compileSdk 36`, `targetSdk 36`), Java 21, `androidx.appcompat`, `@capawesome/capacitor-google-sign-in` (Ad-Free v1.0)
 - **Primary Brand Colors:** Royal Blue `#155EEF`, Electric Purple `#713BFF`, Cyan `#00CFE8`, Dark Navy `#080D1C`, White `#FFFFFF`
 
 ---
@@ -78,7 +78,7 @@
       - *Personal Info:* Name, Email address, User IDs (Firebase UID) — Purpose: Account management, App functionality (Authentication, Creator Profile, Payout Requests if creator opts in).
       - *Photos & Videos / Files:* User-uploaded videos, Reels, thumbnails, profile images — Purpose: App functionality (Media hosting & streaming).
       - *User Activity / Interactions:* Watch history, playlists, likes, comments, subscriptions/follows, search history — Purpose: App functionality, Personalization.
-      - *Device / Ad Identifiers:* AdMob SDK (`play-services-ads`) telemetry on Android — Purpose: Advertising (when production AdMob IDs are configured).
+      - *Device / Ad Identifiers:* None for v1.0 (Ad-Free release; no third-party mobile ad SDK included).
     - **Is data encrypted in transit?** Yes (TLS 1.3 / HTTPS enforced via `network_security_config.xml` and `allowMixedContent: false`).
     - **Can users request data deletion?** Yes (self-service inside Settings and via Privacy Policy deletion steps).
 
@@ -88,8 +88,7 @@
     - Age Rating Target: **Teen / 12+** (due to UGC video & comment capabilities + Restricted Mode toggle + moderation/reporting tools).
 
 12. **Ads Declaration:**
-    - **Does your app contain ads?** Yes (when production `ADMOB_APP_ID` and `ADMOB_NATIVE_AD_UNIT_ID` are set for release builds).
-    - Release Gradle guard in `android/app/build.gradle` strictly blocks building `bundleRelease` with Google test AdMob IDs (`ca-app-pub-3940256099942544*`).
+    - **Does your app contain ads?** **No** (for Ad-Free v1.0: `play-services-ads` SDK and AdMob meta-data are removed).
 
 13. **Target Audience Declaration:**
     - Target Age Group: **13+ / 16+ and 18+** (Do NOT target children under 13 unless COPPA/Families Policy compliance is explicitly implemented).
@@ -124,12 +123,11 @@
 
 ## 3. Release Track Rollout Plan
 
-19. **Release Build Prerequisites (Currently BLOCKED in Cloud Container):**
-    - Install JDK 21 & Android SDK (Platform 35/36 + Build Tools).
+19. **Release Build Prerequisites (Use Local JDK 21/Android SDK or `.github/workflows/android-release-aab.yml`):**
+    - Install JDK 21 & Android SDK (Platform 36 + Build Tools).
     - Place real `android/app/google-services.json` for `com.viostreaming.app`.
-    - Set environment variables / Gradle properties:
-      - `ADMOB_APP_ID` / `VIO_ADMOB_APP_ID`
-      - `ADMOB_NATIVE_AD_UNIT_ID` / `VIO_ADMOB_NATIVE_AD_UNIT_ID`
+    - Set environment variables / GitHub Encrypted Secrets:
+      - `VITE_API_BASE_URL` (HTTPS Cloud Run backend URL)
       - `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
     - Run:
       ```bash

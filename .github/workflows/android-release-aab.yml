@@ -1,0 +1,137 @@
+name: Build Signed Android Release AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-aab:
+    name: Build Play Store Signed AAB (com.viostreaming.app)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          S_VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          S_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          S_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          S_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          S_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          S_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in \
+            S_VITE_API_BASE_URL \
+            S_GOOGLE_SERVICES_JSON_BASE64 \
+            S_ANDROID_KEYSTORE_BASE64 \
+            S_ANDROID_KEYSTORE_PASSWORD \
+            S_ANDROID_KEY_ALIAS \
+            S_ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "ERROR: Missing required GitHub secret (${name#S_}). Configure it in Repository Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+          done
+
+          case "$S_VITE_API_BASE_URL" in
+            https://*) ;;
+            *)
+              echo "ERROR: VITE_API_BASE_URL must start with https://"
+              exit 1
+              ;;
+          esac
+
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE 'localhost|127\.0\.0\.1|0\.0\.0\.0|10\.0\.2\.2'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to localhost or loopback addresses."
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 36 and Build Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build production web bundle
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          rm -rf dist
+          npm run build
+          rm -rf dist/downloads
+
+      - name: Sync web assets to Capacitor Android
+        run: npx cap copy android
+
+      - name: Decode Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 -d > android/app/google-services.json
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("android/app/google-services.json", "utf8"));
+            const pkgs = (cfg.client || []).map(c => c?.client_info?.android_client_info?.package_name).filter(Boolean);
+            if (!pkgs.includes("com.viostreaming.app")) {
+              throw new Error("google-services.json does not contain com.viostreaming.app");
+            }
+          '
+
+      - name: Decode upload keystore to runner temp directory
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "${{ runner.temp }}/vio-upload.jks"
+          chmod 600 "${{ runner.temp }}/vio-upload.jks"
+
+      - name: Build signed Play Store AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/vio-upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Verify signed AAB
+        run: |
+          AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
+          test -f "$AAB_PATH"
+          jarsigner -verify "$AAB_PATH"
+          ls -lh "$AAB_PATH"
+
+      - name: Clean up temporary secret files
+        if: always()
+        run: |
+          rm -f "${{ runner.temp }}/vio-upload.jks" android/app/google-services.json
+
+      - name: Upload signed AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vio-streaming-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14

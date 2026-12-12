@@ -267,8 +267,33 @@ assert.equal(isValidWithdrawalStatusTransition('rejected', 'approved').valid, fa
 assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'paid_manual').valid, true);
 
 const privacyHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/privacy-policy.html'), 'utf8');
-assert.ok(privacyHtml.includes('AdMob'), 'Privacy policy must disclose Google AdMob SDK usage');
+assert.ok(privacyHtml.includes('ad-free release'), 'Privacy policy must accurately describe Ad-Free v1.0');
 assert.ok(privacyHtml.includes('/delete-account'), 'Privacy policy must document /delete-account path');
+
+const buildGradleSrc = fs.readFileSync(path.resolve(process.cwd(), 'android/app/build.gradle'), 'utf8');
+assert.ok(!buildGradleSrc.includes('play-services-ads'), 'Ad-Free v1.0 must not depend on play-services-ads');
+assert.ok(!buildGradleSrc.includes('ADMOB_APP_ID'), 'Ad-Free v1.0 must not require ADMOB_APP_ID');
+assert.ok(buildGradleSrc.includes('!hasReleaseSigning'), 'Release signing guard must remain enforced');
+assert.ok(!androidManifestXml.includes('com.google.android.gms.ads.APPLICATION_ID'), 'Ad-Free v1.0 must not embed AdMob APPLICATION_ID');
+
+const gitignoreSrc = fs.readFileSync(path.resolve(process.cwd(), '.gitignore'), 'utf8');
+for (const pattern of ['*.jks', '*.keystore', '*.aab', '*.apk', 'keystore.properties', 'android/app/google-services.json']) {
+  assert.ok(gitignoreSrc.includes(pattern), `.gitignore must ignore ${pattern}`);
+}
+
+const gradleWrapperProps = fs.readFileSync(
+  path.resolve(process.cwd(), 'android/gradle/wrapper/gradle-wrapper.properties'),
+  'utf8'
+);
+assert.ok(
+  gradleWrapperProps.includes('services.gradle.org/distributions/gradle-8.11.1-bin.zip'),
+  'Gradle wrapper must use official services.gradle.org distribution'
+);
+
+assert.ok(
+  fs.existsSync(path.resolve(process.cwd(), '.github/workflows/android-release-aab.yml')),
+  'GitHub Actions manual release AAB workflow must exist'
+);
 
 assert.ok(fs.existsSync(path.resolve(process.cwd(), '.dockerignore')), '.dockerignore must exist');
 
@@ -297,5 +322,6 @@ for (const docFile of [
 }
 
 console.log('PASS: All monetization, security, playback HMAC, CORS, Android/PWA, and hygiene tests passed.');
+
 
 
