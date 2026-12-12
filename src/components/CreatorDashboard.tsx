@@ -70,11 +70,10 @@ import {
   verifyAdminSessionOnServer,
 } from '../services/managementService';
 import { AdminPanel } from './AdminPanel';
+import { DEFAULT_AVATAR_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 
-const FALLBACK_POSTER =
-  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
-const FALLBACK_AVATAR =
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+const FALLBACK_POSTER = DEFAULT_POSTER_URL;
+const FALLBACK_AVATAR = DEFAULT_AVATAR_URL;
 
 interface CreatorDashboardProps {
   channel: Channel;
@@ -2303,22 +2302,18 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 
             const handleRunRender = () => {
               if (!currentEditVideo) return;
-              setIsProcessingAI(true);
-              setTimeout(() => {
-                persistPreset(aiTools);
-                onUpdateVideo({
-                  ...currentEditVideo,
-                  filterPreset: aiTools.lutGrade ? 'Cinema Teal' : 'Original',
-                  filterStyle: aiTools.lutGrade
-                    ? 'saturate(1.25) contrast(1.1) brightness(1.05)'
-                    : 'none',
-                  cropAspect: aiTools.shortsFormat ? '9:16' : currentEditVideo.cropAspect || 'original',
-                  cropFit: aiTools.autoZoom ? 'cover' : currentEditVideo.cropFit || 'contain',
-                });
-                setIsProcessingAI(false);
-                setAiStatusMsg('Studio look & framing preset saved & applied!');
-                setTimeout(() => setAiStatusMsg(null), 3000);
-              }, 450);
+              persistPreset(aiTools);
+              onUpdateVideo({
+                ...currentEditVideo,
+                filterPreset: aiTools.lutGrade ? 'Cinema Teal' : 'Original',
+                filterStyle: aiTools.lutGrade
+                  ? 'saturate(1.25) contrast(1.1) brightness(1.05)'
+                  : 'none',
+                cropAspect: aiTools.shortsFormat ? '9:16' : currentEditVideo.cropAspect || 'original',
+                cropFit: aiTools.autoZoom ? 'cover' : currentEditVideo.cropFit || 'contain',
+              });
+              setAiStatusMsg('Studio look & framing preset saved & applied.');
+              setTimeout(() => setAiStatusMsg(null), 3000);
             };
 
             return (
@@ -2335,7 +2330,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <video
                       key={currentEditVideo?.id || 'studio-preview'}
                       src={sanitizePlayableVideoUrl(currentEditVideo?.url, currentEditVideo?.id, 'video', false)}
-                      poster={currentEditVideo?.poster}
+                      poster={currentEditVideo?.poster || FALLBACK_POSTER}
                       controls
                       muted
                       playsInline
@@ -2343,23 +2338,6 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         aiTools.lutGrade ? 'saturate-125 contrast-110 brightness-105' : ''
                       } ${aiTools.autoZoom ? 'scale-105' : ''}`}
                     />
-
-                    {/* Captions Overlay Preview */}
-                    {aiTools.autoCaptions && (
-                      <div className="absolute bottom-12 inset-x-4 flex justify-center pointer-events-none">
-                        <span className="rounded-lg bg-black/80 px-3 py-1 text-xs font-bold text-yellow-300 shadow-md backdrop-blur-xs text-center">
-                          {currentEditVideo?.title || 'Live caption preview'}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Active Processing Indicator */}
-                    {isProcessingAI && (
-                      <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-3 z-30 animate-in fade-in">
-                        <RefreshCw className="h-8 w-8 animate-spin text-[#155EEF] dark:text-[#00CFE8]" />
-                        <span className="text-sm font-bold">Applying color LUT & framing preset...</span>
-                      </div>
-                    )}
                   </div>
 
                   {/* Status Banner */}
@@ -2375,63 +2353,33 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   <div>
                     <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
                       <SlidersHorizontal className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
-                      Studio Adjustments
+                      Color & Framing Presets
                     </h3>
                     <p className="text-[11px] text-[var(--ink-medium)] mt-0.5">
-                      Toggle color grade, subtitles, zoom & vertical framing live.
+                      Toggle color grade, crop zoom & vertical framing and save directly to the video.
                     </p>
                   </div>
 
-                  {/* 40x40px Toolbar Buttons Grid */}
+                  {/* Real Video Look & Framing Controls */}
                   <div className="space-y-2.5">
                     {[
                       {
-                        key: 'autoCut' as const,
-                        name: 'Trim Dead Air Markers',
-                        desc: 'Mark quiet gaps in timeline',
-                        icon: Scissors,
-                      },
-                      {
-                        key: 'autoCaptions' as const,
-                        name: 'Preview Subtitles',
-                        desc: 'Display burned-in caption bar',
-                        icon: Subtitles,
-                      },
-                      {
                         key: 'lutGrade' as const,
                         name: 'Cinematic Color Grade',
-                        desc: 'Warm contrast & saturation LUT',
+                        desc: 'Apply contrast & saturation LUT',
                         icon: Palette,
-                      },
-                      {
-                        key: 'audioDucking' as const,
-                        name: 'Voice Clarity Leveler',
-                        desc: 'Normalize vocal headroom',
-                        icon: Volume2,
-                      },
-                      {
-                        key: 'highlights' as const,
-                        name: 'Chapter Markers',
-                        desc: 'Highlight key timestamps',
-                        icon: Sparkles,
                       },
                       {
                         key: 'shortsFormat' as const,
                         name: '9:16 Vertical Framing',
-                        desc: 'Switch preview to Reels ratio',
+                        desc: 'Set playback container to 9:16',
                         icon: Smartphone,
                       },
                       {
                         key: 'autoZoom' as const,
-                        name: '1.05x Punch-In Crop',
-                        desc: 'Subtle tight framing zoom',
+                        name: '1.05x Cover Crop',
+                        desc: 'Edge-to-edge cover framing',
                         icon: Maximize2,
-                      },
-                      {
-                        key: 'sfxEnhance' as const,
-                        name: 'Loudness Target (-14 LUFS)',
-                        desc: 'Streaming audio normalization',
-                        icon: SlidersHorizontal,
                       },
                     ].map((tool) => {
                       const Icon = tool.icon;
@@ -2481,16 +2429,16 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     })}
                   </div>
 
-                  {/* Save & Export Action */}
+                  {/* Save & Apply Action */}
                   <div className="pt-2 border-t border-[var(--ink-faint)] flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleRunRender}
-                      disabled={isProcessingAI}
+                      disabled={!currentEditVideo}
                       className="flex-1 min-h-[42px] flex items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#0F4ACC] disabled:opacity-50 transition-all cursor-pointer"
                     >
                       <Save className="h-4 w-4" />
-                      <span>Apply Preview Preset</span>
+                      <span>Apply & Save Preset</span>
                     </button>
 
                     <button
@@ -2500,8 +2448,8 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         setAiStatusMsg('Preset saved for this video.');
                         setTimeout(() => setAiStatusMsg(null), 2500);
                       }}
-                      title="Save Preset"
-                      aria-label="Save Preset"
+                      title="Save Local Preset"
+                      aria-label="Save Local Preset"
                       className="min-h-[42px] min-w-[42px] flex items-center justify-center p-2.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer"
                     >
                       <Download className="h-4 w-4" />

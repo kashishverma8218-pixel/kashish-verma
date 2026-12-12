@@ -399,7 +399,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <img
-                      src={userProfile?.photoURL || currentUser.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'}
+                      src={userProfile?.photoURL || currentUser.photoURL || '/assets/defaults/default-avatar.svg'}
                       alt="Avatar"
                       referrerPolicy="no-referrer"
                       className="h-8 w-8 rounded-full object-cover shrink-0"

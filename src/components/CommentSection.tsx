@@ -9,9 +9,13 @@ import {
   Pin,
   Pencil,
   Check,
-  X
+  X,
+  Flag
 } from 'lucide-react';
 import { Comment } from '../types/video';
+import { EmptyState } from './EmptyState';
+import { ReportModal } from './ReportModal';
+import { DEFAULT_AVATAR_URL } from '../utils/defaultAssets';
 
 interface CommentSectionProps {
   videoId: string;
@@ -30,8 +34,7 @@ interface CommentSectionProps {
   disabled?: boolean;
 }
 
-const DEFAULT_COMMENT_AVATAR =
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+const DEFAULT_COMMENT_AVATAR = DEFAULT_AVATAR_URL;
 
 export const CommentSection: React.FC<CommentSectionProps> = ({
   videoId,
@@ -57,6 +60,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
+  const [reportCommentTarget, setReportCommentTarget] = useState<Comment | null>(null);
 
   const handleCommentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +188,14 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
 
       {/* Comments List */}
       <div className="space-y-6">
-        {sortedComments.map((comment) => {
+        {sortedComments.length === 0 ? (
+          <EmptyState
+            compact
+            icon={MessageSquare}
+            title="No comments yet"
+            description="Start the conversation by sharing your thoughts above."
+          />
+        ) : sortedComments.map((comment) => {
           const isOwnComment =
             (Boolean(currentUserId && comment.userId === currentUserId)) ||
             (!comment.userId && comment.authorHandle === (currentUserHandle || '@creative_viewer'));
@@ -348,6 +359,18 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
+
+                    {!isOwnComment && (
+                      <button
+                        type="button"
+                        title="Report comment"
+                        aria-label="Report comment"
+                        onClick={() => setReportCommentTarget(comment)}
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ink-medium)] hover:text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -442,6 +465,17 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
           );
         })}
       </div>
+
+      {reportCommentTarget && (
+        <ReportModal
+          isOpen={Boolean(reportCommentTarget)}
+          onClose={() => setReportCommentTarget(null)}
+          targetId={reportCommentTarget.id}
+          targetType="comment"
+          targetTitle={`${reportCommentTarget.authorName}: ${reportCommentTarget.content.slice(0, 60)}`}
+          mode="report"
+        />
+      )}
     </section>
   );
 };

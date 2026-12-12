@@ -2,20 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, User, Save, CheckCircle2, AlertCircle, Camera, Upload, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { uploadImageAsset } from '../services/firebaseDatabaseService';
+import { DEFAULT_BANNER_URL, PRESET_AVATAR_URLS } from '../utils/defaultAssets';
 
 interface ProfileManagementModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const PRESET_AVATARS = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
-  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=250&q=80',
-  'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=250&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=250&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=250&q=80',
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=250&q=80',
-];
+const PRESET_AVATARS = [...PRESET_AVATAR_URLS];
 
 export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
   isOpen,
@@ -327,8 +321,7 @@ export const ProfileManagementModal: React.FC<ProfileManagementModalProps> = ({
                   referrerPolicy="no-referrer"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    const fallback = 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80';
-                    if (target.src !== fallback) target.src = fallback;
+                    if (!target.src.endsWith(DEFAULT_BANNER_URL)) target.src = DEFAULT_BANNER_URL;
                   }}
                   className="h-full w-full object-cover"
                 />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Clapperboard, Play, Clock, Check, CheckCircle2, Flame } from 'lucide-react';
+import { Clapperboard, Play, Clock, Check, CheckCircle2, Flame, Film, Tv } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
@@ -23,6 +23,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { CustomFeedView } from './components/CustomFeedView';
 import { SettingsModal } from './components/SettingsModal';
 import { MiniplayerDock } from './components/MiniplayerDock';
+import { EmptyState } from './components/EmptyState';
 import { deleteUser } from 'firebase/auth';
 import { auth, testFirestoreConnection } from './firebase';
 import {
@@ -48,6 +49,7 @@ import {
   deleteCommentDoc,
   incrementVideoViews,
   recordWatchHistory,
+  fetchWatchHistory,
   removeWatchHistoryDoc,
   clearWatchHistoryDocs,
   recordSearchQuery,
@@ -66,6 +68,7 @@ import {
 } from './services/firebaseDatabaseService';
 import { deleteOwnAccountFromServer } from './services/managementService';
 import { sanitizePlayableVideoUrl } from './services/streamingService';
+import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL } from './utils/defaultAssets';
 import {
   VideoItem,
   Channel,
@@ -301,6 +304,7 @@ function MainApp() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>('account');
 
   const [saveHistoryPref, setSaveHistoryPref] = useState<boolean>(() => {
     return localStorage.getItem('vio_pref_save_history') !== 'false';
@@ -319,9 +323,140 @@ function MainApp() {
   }, []);
 
   const deepLinkResolvedRef = useRef(false);
+  const [pendingDeepLink, setPendingDeepLink] = useState<{
+    videoId?: string;
+    reelId?: string;
+    seekSeconds?: number | null;
+  } | null>(null);
+
+  // Open Settings account-deletion panel if user visits /delete-account
+  useEffect(() => {
+    const cleanPath = window.location.pathname.replace(/\/+$/, '');
+    if (cleanPath === '/delete-account') {
+      setSettingsInitialTab('privacy');
+      setIsSettingsOpen(true);
+    }
+  }, []);
+
+  // Register Android hardware Back button & deep link bridge handlers
+  useEffect(() => {
+    const win = window as Window & {
+      __vioHandleAndroidBack?: () => boolean;
+      __vioHandleDeepLink?: (rawUrl: string) => void;
+      __vioPendingDeepLink?: string | null;
+    };
+
+    win.__vioHandleAndroidBack = () => {
+      if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+        return true;
+      }
+      if (isShortcutsOpen) {
+        setIsShortcutsOpen(false);
+        return true;
+      }
+      if (isInfoOpen) {
+        setIsInfoOpen(false);
+        return true;
+      }
+      if (isFiltersOpen) {
+        setIsFiltersOpen(false);
+        return true;
+      }
+      if (isProfileOpen) {
+        setIsProfileOpen(false);
+        return true;
+      }
+      if (isAuthOpen) {
+        setIsAuthOpen(false);
+        return true;
+      }
+      if (isCreateOpen) {
+        setIsCreateOpen(false);
+        return true;
+      }
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return true;
+      }
+      if (currentPage !== 'home') {
+        setCurrentPage('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return true;
+      }
+      return false;
+    };
+
+    win.__vioHandleDeepLink = (rawUrl: string) => {
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.pathname.replace(/\/+$/, '') === '/delete-account') {
+          setSettingsInitialTab('privacy');
+          setIsSettingsOpen(true);
+          return;
+        }
+        const vParam = parsed.searchParams.get('v') || undefined;
+        const reelParam = parsed.searchParams.get('reel') || undefined;
+        const tParam = parsed.searchParams.get('t');
+        const parsedTime = tParam ? parseInt(tParam, 10) : NaN;
+        if (vParam || reelParam) {
+          setPendingDeepLink({
+            videoId: vParam,
+            reelId: reelParam,
+            seekSeconds: Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : null,
+          });
+        }
+      } catch {
+        // ignore malformed external URL
+      }
+    };
+
+    if (win.__vioPendingDeepLink) {
+      const queuedUrl = win.__vioPendingDeepLink;
+      win.__vioPendingDeepLink = null;
+      win.__vioHandleDeepLink(queuedUrl);
+    }
+
+    return () => {
+      delete win.__vioHandleAndroidBack;
+      delete win.__vioHandleDeepLink;
+    };
+  }, [
+    isSettingsOpen,
+    isShortcutsOpen,
+    isInfoOpen,
+    isFiltersOpen,
+    isProfileOpen,
+    isAuthOpen,
+    isCreateOpen,
+    mobileMenuOpen,
+    currentPage,
+  ]);
 
   // Resolve shared deep links (?v=id&t=sec or ?reel=id)
   useEffect(() => {
+    if (pendingDeepLink) {
+      if (pendingDeepLink.reelId) {
+        const matchedReel = reels.find((r) => r.id === pendingDeepLink.reelId);
+        if (matchedReel) {
+          setInitialReelId(matchedReel.id);
+          setCurrentPage('reels');
+          setPendingDeepLink(null);
+          return;
+        }
+      }
+      if (pendingDeepLink.videoId) {
+        const matchedVideo = videos.find((v) => v.id === pendingDeepLink.videoId);
+        if (matchedVideo) {
+          setActiveVideoId(matchedVideo.id);
+          setInitialSeekTime(pendingDeepLink.seekSeconds ?? null);
+          setCurrentPage('watch');
+          setPendingDeepLink(null);
+          return;
+        }
+      }
+    }
+
     if (deepLinkResolvedRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const vParam = params.get('v');
@@ -353,7 +488,7 @@ function MainApp() {
         deepLinkResolvedRef.current = true;
       }
     }
-  }, [videos, reels]);
+  }, [videos, reels, pendingDeepLink]);
 
   // Sync Dark / Light Mode
   useEffect(() => {
@@ -447,11 +582,11 @@ function MainApp() {
             avatar:
               fsCh.avatar ||
               existing?.avatar ||
-              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+              DEFAULT_AVATAR_URL,
             banner:
               fsCh.banner ||
               existing?.banner ||
-              'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+              DEFAULT_BANNER_URL,
             verified: typeof fsCh.verified === 'boolean' ? fsCh.verified : Boolean(existing?.verified),
             subscribersCount:
               typeof fsCh.subscribersCount === 'number'
@@ -542,6 +677,33 @@ function MainApp() {
           if (Array.isArray(blocked)) {
             setBlockedChannelIds(blocked);
           }
+        })
+        .catch(() => {});
+
+      fetchWatchHistory(currentUser.uid)
+        .then((cloudHistory) => {
+          if (!Array.isArray(cloudHistory) || cloudHistory.length === 0) return;
+          setHistory((prev) => {
+            const mergedMap = new Map<string, HistoryItem>();
+            for (const item of prev) {
+              mergedMap.set(item.videoId, item);
+            }
+            for (const docItem of cloudHistory) {
+              if (!docItem?.videoId) continue;
+              const cloudEntry: HistoryItem = {
+                videoId: String(docItem.videoId),
+                watchedAt: typeof docItem.watchedAt === 'number' ? docItem.watchedAt : Date.now(),
+                progressSeconds: typeof docItem.progressSeconds === 'number' ? docItem.progressSeconds : 0,
+              };
+              const existing = mergedMap.get(cloudEntry.videoId);
+              if (!existing || cloudEntry.watchedAt >= existing.watchedAt) {
+                mergedMap.set(cloudEntry.videoId, cloudEntry);
+              }
+            }
+            return Array.from(mergedMap.values())
+              .sort((a, b) => b.watchedAt - a.watchedAt)
+              .slice(0, 100);
+          });
         })
         .catch(() => {});
 
@@ -1170,7 +1332,7 @@ function MainApp() {
     const authorAvatar =
       userProfile?.photoURL ||
       currentUser?.photoURL ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+      DEFAULT_AVATAR_URL;
 
     const commentId = `c-${Date.now()}`;
     const newComment: Comment = {
@@ -1306,7 +1468,7 @@ function MainApp() {
     const authorAvatar =
       userProfile?.photoURL ||
       currentUser?.photoURL ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+      DEFAULT_AVATAR_URL;
 
     if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
       incrementCommentRepliesDoc(commentId).catch(() => {});
@@ -1530,8 +1692,13 @@ function MainApp() {
         videoCount: videos.filter((v) => v.channelId === activeVideo.channelId).length,
       }
     : null;
-  const viewingChannel: Channel | null =
+  const rawViewingChannel: Channel | null =
     (activeChannelId ? channels[activeChannelId] : undefined) || Object.values(channels)[0] || null;
+  const viewingChannel: Channel | null =
+    rawViewingChannel &&
+    (!rawViewingChannel.suspended || rawViewingChannel.id === `channel-${currentUser?.uid}`)
+      ? rawViewingChannel
+      : null;
   const channelVideos = viewingChannel
     ? videos.filter(
         (v) =>
@@ -1578,7 +1745,7 @@ function MainApp() {
     const avatar =
       userProfile?.photoURL ||
       currentUser?.photoURL ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+      DEFAULT_AVATAR_URL;
 
     const newComment: ReelComment = {
       id: `rc-${Date.now()}`,
@@ -1620,10 +1787,15 @@ function MainApp() {
   };
 
   const blockedChannelsSet = new Set(blockedChannelIds);
+  const suspendedChannelsSet = new Set(
+    Object.values(channels)
+      .filter((ch) => Boolean(ch.suspended))
+      .map((ch) => ch.id)
+  );
 
   // Filtered Videos for Homepage / Trending (includes title, description, category names, tags, and channel names)
   const filteredVideos = videos.filter((v) => {
-    if (blockedChannelsSet.has(v.channelId)) return false;
+    if (blockedChannelsSet.has(v.channelId) || suspendedChannelsSet.has(v.channelId)) return false;
 
     const term = activeSearchTerm.toLowerCase().trim();
     const matchesSearch =
@@ -1657,6 +1829,7 @@ function MainApp() {
   const visibleReels = reels.filter(
     (r) =>
       !blockedChannelsSet.has(r.channelId) &&
+      !suspendedChannelsSet.has(r.channelId) &&
       ((r.visibility || 'public') === 'public' ||
         (r.visibility !== 'unlisted' &&
           Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid))))
@@ -1665,6 +1838,7 @@ function MainApp() {
   const trendingVideos = videos.filter(
     (v) =>
       !blockedChannelsSet.has(v.channelId) &&
+      !suspendedChannelsSet.has(v.channelId) &&
       v.isTrending &&
       (v.visibility || 'public') === 'public' &&
       (!restrictedModePref || !v.ageRestricted)
@@ -1722,7 +1896,10 @@ function MainApp() {
           setCurrentPage('studio');
           setMobileMenuOpen(false);
         }}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('account');
+          setIsSettingsOpen(true);
+        }}
         onOpenCreate={(target = 'video') => {
           setCreateTarget(target);
           setIsCreateOpen(true);
@@ -1788,7 +1965,10 @@ function MainApp() {
           }}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenProfile={() => setIsProfileOpen(true)}
-          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenSettings={() => {
+            setSettingsInitialTab('account');
+            setIsSettingsOpen(true);
+          }}
         />
 
         {/* Content View Switcher (Reels sits flush above MobileBottomNav; other pages include safe bottom padding) */}
@@ -1801,16 +1981,13 @@ function MainApp() {
         >
           {/* WATCH VIEW */}
           {currentPage === 'watch' && !activeVideo && (
-            <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
-              <p className="text-base font-semibold text-[var(--ink)]">{t('home.noVideosYet', 'No video selected')}</p>
-              <p className="text-xs mt-1.5">{t('home.tryAnother', 'This video may have been removed or is unavailable.')}</p>
-              <button
-                onClick={() => setCurrentPage('home')}
-                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#155EEF]/90 transition-colors"
-              >
-                {t('nav.home', 'Home')}
-              </button>
-            </div>
+            <EmptyState
+              icon={Film}
+              title={t('home.noVideosYet', 'No video selected')}
+              description={t('home.tryAnother', 'This video may have been removed or is unavailable.')}
+              actionLabel={t('nav.home', 'Home')}
+              onAction={() => setCurrentPage('home')}
+            />
           )}
           {currentPage === 'watch' && activeVideo && activeChannel && (
             <WatchView
@@ -1836,9 +2013,10 @@ function MainApp() {
               onEditComment={handleEditComment}
               onPinComment={handlePinComment}
               canPinComments={Boolean(
-                currentUser?.uid
-                  ? (activeVideo.ownerId === currentUser.uid || activeVideo.uploaderId === currentUser.uid || activeVideo.channelId === `channel-${currentUser.uid}`)
-                  : true
+                currentUser?.uid &&
+                  (activeVideo.ownerId === currentUser.uid ||
+                    activeVideo.uploaderId === currentUser.uid ||
+                    activeVideo.channelId === `channel-${currentUser.uid}`)
               )}
               onAddReply={handleAddReply}
               userAvatar={userProfile?.photoURL || currentUser?.photoURL || undefined}
@@ -1970,33 +2148,45 @@ function MainApp() {
                       ))}
                     </div>
                   ) : filteredVideos.length === 0 ? (
-                    <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
-                      <p className="text-base font-semibold text-[var(--ink)]">
-                        {videos.length === 0
+                    <EmptyState
+                      icon={Film}
+                      title={
+                        videos.length === 0
                           ? t('home.noVideosYet', 'No videos uploaded yet')
-                          : t('home.noMatchingVideos', 'No matching videos found')}
-                      </p>
-                      <p className="text-xs mt-1.5">
-                        {videos.length === 0
+                          : t('home.noMatchingVideos', 'No matching videos found')
+                      }
+                      description={
+                        videos.length === 0
                           ? t('home.uploadFirstVideo', 'Upload your first video or Reel to get started.')
-                          : t('home.tryAnother', 'Try another search query or category.')}
-                      </p>
-                      {videos.length === 0 && (
-                        <button
-                          onClick={() => {
-                            if (!currentUser) {
-                              setIsAuthOpen(true);
-                            } else {
-                              setCreateTarget('video');
-                              setIsCreateOpen(true);
+                          : t('home.tryAnother', 'Try another search query or category.')
+                      }
+                      actionLabel={
+                        videos.length === 0
+                          ? currentUser
+                            ? t('nav.upload', 'Upload')
+                            : t('auth.signIn', 'Sign in')
+                          : activeSearchTerm
+                          ? t('home.clearSearch', 'Clear search')
+                          : undefined
+                      }
+                      onAction={
+                        videos.length === 0
+                          ? () => {
+                              if (!currentUser) {
+                                setIsAuthOpen(true);
+                              } else {
+                                setCreateTarget('video');
+                                setIsCreateOpen(true);
+                              }
                             }
-                          }}
-                          className="mt-4 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 transition-opacity"
-                        >
-                          {currentUser ? t('nav.upload', 'Upload') : t('auth.signIn', 'Sign in')}
-                        </button>
-                      )}
-                    </div>
+                          : activeSearchTerm
+                          ? () => {
+                              setActiveSearchTerm('');
+                              setSearchQuery('');
+                            }
+                          : undefined
+                      }
+                    />
                   ) : (
                     <>
                       {/* YouTube-style Top Video Feed (1 full card above Reels on mobile, 4-col grid on desktop) */}
@@ -2214,22 +2404,33 @@ function MainApp() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-                {trendingVideos.map((video) => (
-                  <VideoCard
-                    key={video.id}
-                    video={video}
-                    channel={channels[video.channelId]}
-                    onPlay={handlePlayVideo}
-                    onSelectChannel={handleSelectChannel}
-                    onToggleWatchLater={handleToggleWatchLater}
-                    isWatchLater={watchLaterIds.includes(video.id)}
-                    playlists={playlists}
-                    onAddToPlaylist={handleToggleVideoInPlaylist}
-                    onCreatePlaylist={handleCreatePlaylist}
-                  />
-                ))}
-              </div>
+              {trendingVideos.length === 0 ? (
+                <EmptyState
+                  icon={Flame}
+                  title={t('empty.noTrendingTitle', 'No trending videos yet')}
+                  description={t(
+                    'empty.noTrendingDesc',
+                    'Popular streams and trending uploads will appear here as viewers watch.'
+                  )}
+                />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+                  {trendingVideos.map((video) => (
+                    <VideoCard
+                      key={video.id}
+                      video={video}
+                      channel={channels[video.channelId]}
+                      onPlay={handlePlayVideo}
+                      onSelectChannel={handleSelectChannel}
+                      onToggleWatchLater={handleToggleWatchLater}
+                      isWatchLater={watchLaterIds.includes(video.id)}
+                      playlists={playlists}
+                      onAddToPlaylist={handleToggleVideoInPlaylist}
+                      onCreatePlaylist={handleCreatePlaylist}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -2252,15 +2453,16 @@ function MainApp() {
 
           {/* CHANNEL VIEW */}
           {currentPage === 'channel' && !viewingChannel && (
-            <div className="py-24 px-4 text-center text-[var(--ink-medium)]">
-              <p className="text-base font-semibold text-[var(--ink)]">Channel not found</p>
-              <button
-                onClick={() => setCurrentPage('home')}
-                className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#155EEF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#155EEF]/90 transition-colors"
-              >
-                {t('nav.home', 'Home')}
-              </button>
-            </div>
+            <EmptyState
+              icon={Tv}
+              title={t('empty.noChannelTitle', 'Channel not found')}
+              description={t(
+                'empty.noChannelDesc',
+                'This channel may have been removed or is no longer public.'
+              )}
+              actionLabel={t('nav.home', 'Home')}
+              onAction={() => setCurrentPage('home')}
+            />
           )}
           {currentPage === 'channel' && viewingChannel && (
             <ChannelView
@@ -2417,6 +2619,7 @@ function MainApp() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        initialTab={settingsInitialTab}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         onClearHistory={handleClearHistory}

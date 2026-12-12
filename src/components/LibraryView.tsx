@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { VideoItem, Channel, HistoryItem, PlaylistItem, ReelItem } from '../types/video';
 import { VideoCard } from './VideoCard';
+import { EmptyState } from './EmptyState';
 import { formatTime } from '../utils/formatTime';
 import { exportPlaylistToCsv } from '../utils/exportPlaylistCsv';
 
@@ -309,11 +310,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
 
           {historyVideos.length === 0 ? (
-            <div className="py-16 text-center text-[var(--ink-medium)]">
-              <History className="h-12 w-12 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-semibold text-[var(--ink)]">No watch history yet</p>
-              <p className="text-xs mt-1">Videos you watch will show up here.</p>
-            </div>
+            <EmptyState
+              icon={History}
+              title="No watch history yet"
+              description="Videos you watch will show up here."
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
               {historyVideos.map(({ video, progress }) => (
@@ -354,11 +355,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             )}
           </div>
           {likedVideos.length === 0 ? (
-            <div className="py-16 text-center text-[var(--ink-medium)]">
-              <ThumbsUp className="h-12 w-12 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-semibold text-[var(--ink)]">No liked videos yet</p>
-              <p className="text-xs mt-1">Click the thumbs-up button under any video to save it here.</p>
-            </div>
+            <EmptyState
+              icon={ThumbsUp}
+              title="No liked videos yet"
+              description="Click the thumbs-up button under any video to save it here."
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
               {likedVideos.map((video) => (
@@ -397,11 +398,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             )}
           </div>
           {watchLaterVideos.length === 0 ? (
-            <div className="py-16 text-center text-[var(--ink-medium)]">
-              <Clock className="h-12 w-12 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-semibold text-[var(--ink)]">No videos saved for later</p>
-              <p className="text-xs mt-1">Use the menu or Watch Later button on any video to save it here.</p>
-            </div>
+            <EmptyState
+              icon={Clock}
+              title="No videos saved for later"
+              description="Use the menu or Watch Later button on any video to save it here."
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
               {watchLaterVideos.map((video) => (
@@ -462,11 +463,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
 
           {playlists.length === 0 ? (
-            <div className="py-16 text-center text-[var(--ink-medium)]">
-              <ListVideo className="h-12 w-12 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-semibold text-[var(--ink)]">No playlists yet</p>
-              <p className="text-xs mt-1">Create a playlist above or save any video to a playlist from its menu.</p>
-            </div>
+            <EmptyState
+              icon={ListVideo}
+              title="No playlists yet"
+              description="Create a playlist above or save any video to a playlist from its menu."
+            />
           ) : (
             <div className="space-y-6">
               {/* Playlist Selector Cards */}
@@ -905,11 +906,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             Saved Reels
           </h2>
           {savedReels.length === 0 ? (
-            <div className="py-16 text-center text-[var(--ink-medium)]">
-              <Sparkles className="h-12 w-12 mx-auto mb-2 opacity-40" />
-              <p className="text-sm font-semibold text-[var(--ink)]">No saved reels yet</p>
-              <p className="text-xs mt-1">Tap Save inside Reels to bookmark short clips here.</p>
-            </div>
+            <EmptyState
+              icon={Sparkles}
+              title="No saved reels yet"
+              description="Tap Save inside Reels to bookmark short clips here."
+            />
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {savedReels.map((reel) => {

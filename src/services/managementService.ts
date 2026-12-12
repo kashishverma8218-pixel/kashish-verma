@@ -88,6 +88,19 @@ export async function deleteOwnAccountFromServer(): Promise<{
   return parseApiJson(res, 'Could not delete account');
 }
 
+export async function cleanupMediaAssetsFromServer(mediaId: string): Promise<void> {
+  if (!auth.currentUser || !mediaId) return;
+  try {
+    const headers = await buildAuthHeaders(false);
+    await fetch(resolveApiUrl(`/api/media/${encodeURIComponent(mediaId)}/assets`), {
+      method: 'DELETE',
+      headers,
+    });
+  } catch {
+    // Non-fatal: Firestore deletion must still succeed even if storage bucket is unavailable
+  }
+}
+
 export async function verifyAdminSessionOnServer(): Promise<{
   isAdmin: boolean;
   uid?: string;

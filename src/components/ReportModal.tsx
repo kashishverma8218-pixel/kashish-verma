@@ -63,6 +63,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!currentUser?.uid) {
+      setErrorMsg('Please sign in to submit a moderation report.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -189,9 +193,9 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </div>
 
             {!currentUser && (
-              <p className="text-[11px] text-[var(--ink-medium)]">
-                You are browsing as a guest; report notes will be stored in this browser session.
-              </p>
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-300 font-medium">
+                Please sign in to your VIO Streaming account to submit {mode === 'feedback' ? 'feedback' : 'a moderation report'} for review.
+              </div>
             )}
 
             {errorMsg && (
@@ -210,11 +214,17 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
-                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-5 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-50 transition-colors cursor-pointer"
+                disabled={submitting || !currentUser?.uid}
+                className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#155EEF] px-5 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{mode === 'feedback' ? 'Send Feedback' : 'Submit Report'}</span>
+                <span>
+                  {!currentUser?.uid
+                    ? 'Sign in to Submit'
+                    : mode === 'feedback'
+                    ? 'Send Feedback'
+                    : 'Submit Report'}
+                </span>
               </button>
             </div>
           </form>

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Channel, VideoItem, ReelItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
+import { EmptyState } from './EmptyState';
 import { formatSubscribers, formatViews } from '../utils/formatters';
 
 interface ChannelViewProps {
@@ -397,14 +398,19 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
             )}
 
             {displayedVideos.length === 0 ? (
-              <div className="py-12 text-center text-[var(--ink-medium)]">
-                <Film className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                <p>
-                  {channelSearch
-                    ? `No videos matching "${channelSearch}" on this channel.`
-                    : 'This channel has not uploaded any public videos yet.'}
-                </p>
-              </div>
+              <EmptyState
+                icon={Film}
+                title={
+                  channelSearch
+                    ? `No videos matching "${channelSearch}"`
+                    : 'No public videos yet'
+                }
+                description={
+                  channelSearch
+                    ? 'Try clearing or changing your search keyword.'
+                    : 'This channel has not uploaded any public videos yet.'
+                }
+              />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
                 {displayedVideos.map((video) => (
@@ -427,10 +433,11 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
 
         {activeTab === 'reels' && (
           channelReels.length === 0 ? (
-            <div className="py-12 text-center text-[var(--ink-medium)]">
-              <Sparkles className="h-10 w-10 mx-auto mb-2 opacity-50" />
-              <p>This channel has not published any Reels yet.</p>
-            </div>
+            <EmptyState
+              icon={Sparkles}
+              title="No Reels published yet"
+              description="This channel has not published any Reels yet."
+            />
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
               {channelReels.map((reel) => (
@@ -463,10 +470,11 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
 
         {activeTab === 'playlists' && (
           channelPlaylists.length === 0 ? (
-            <div className="py-12 text-center text-[var(--ink-medium)]">
-              <ListVideo className="h-10 w-10 mx-auto mb-2 opacity-50" />
-              <p>No playlists featuring videos from this channel yet.</p>
-            </div>
+            <EmptyState
+              icon={ListVideo}
+              title="No playlists yet"
+              description="No playlists featuring videos from this channel yet."
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {channelPlaylists.map((pl) => {

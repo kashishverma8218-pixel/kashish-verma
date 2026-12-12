@@ -1505,8 +1505,8 @@ export const WatchView: React.FC<WatchViewProps> = ({
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         const target = e.currentTarget as HTMLImageElement;
-                        const fallback = 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80';
-                        if (target.src !== fallback) target.src = fallback;
+                        const fallback = '/assets/defaults/default-poster.svg';
+                        if (!target.src.endsWith(fallback)) target.src = fallback;
                       }}
                       className="h-full w-full object-cover group-hover:scale-105 transition-transform"
                     />

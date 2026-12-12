@@ -1,96 +1,92 @@
 package com.viostreaming.app;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.util.Log;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
-import com.google.android.gms.ads.MobileAds;
-import com.google.android.gms.ads.AdLoader;
-import com.google.android.gms.ads.AdRequest;
-import com.google.android.gms.ads.LoadAdError;
-import com.google.android.gms.ads.AdListener;
-import com.google.android.gms.ads.nativead.NativeAd;
+import com.getcapacitor.WebViewListener;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
-    private static final String TAG = "MainActivity";
-    private static final String GOOGLE_TEST_ADMOB_PREFIX = "ca-app-pub-3940256099942544";
-
-    private NativeAd loadedNativeAd;
+    private OnBackPressedCallback backPressedCallback;
+    private String pendingDeepLinkUrl;
+    private boolean pageLoaded = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        String adUnitId = BuildConfig.ADMOB_NATIVE_AD_UNIT_ID != null
-            ? BuildConfig.ADMOB_NATIVE_AD_UNIT_ID.trim()
-            : "";
-
-        if (adUnitId.isEmpty() || (!BuildConfig.DEBUG && adUnitId.startsWith(GOOGLE_TEST_ADMOB_PREFIX))) {
-            Log.w(TAG, "Skipping native ad load: missing or invalid AdMob ad unit ID for this build.");
-            return;
-        }
-
-        // 1. Initialize Google Mobile Ads SDK
-        MobileAds.initialize(this, initializationStatus -> {
-            Log.d(TAG, "Google Mobile Ads initialized successfully.");
-        });
-
-        // 2. Build AdLoader for Native Ads with error handling and ad request
-        AdLoader adLoader = new AdLoader.Builder(this, adUnitId)
-            .forNativeAd(nativeAd -> {
-                // Prevent memory leaks if activity was destroyed while loading
-                if (isDestroyed()) {
-                    nativeAd.destroy();
+        backPressedCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView == null) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
                     return;
                 }
-                
-                Log.d(TAG, "Native ad loaded successfully: " + nativeAd.getHeadline());
-                
-                // Clean up previous native ad instance if any
-                if (loadedNativeAd != null) {
-                    loadedNativeAd.destroy();
-                }
-                loadedNativeAd = nativeAd;
-            })
-            .withAdListener(new AdListener() {
-                @Override
-                public void onAdFailedToLoad(LoadAdError adError) {
-                    // Error handling for native ad load failure
-                    Log.e(TAG, "Native ad failed to load: " + adError.getMessage() 
-                            + " (Code: " + adError.getCode() + ", Domain: " + adError.getDomain() + ")");
-                }
 
-                @Override
-                public void onAdClicked() {
-                    Log.d(TAG, "Native ad clicked by user.");
-                }
+                webView.evaluateJavascript(
+                    "(function(){try{return window.__vioHandleAndroidBack ? String(Boolean(window.__vioHandleAndroidBack())) : 'false';}catch(e){return 'false';}})()",
+                    value -> {
+                        if ("\"true\"".equals(value) || "true".equals(value)) {
+                            return;
+                        }
+                        if (webView.canGoBack()) {
+                            webView.goBack();
+                            return;
+                        }
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                    }
+                );
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backPressedCallback);
 
+        if (getBridge() != null) {
+            getBridge().addWebViewListener(new WebViewListener() {
                 @Override
-                public void onAdOpened() {
-                    Log.d(TAG, "Native ad opened.");
+                public void onPageLoaded(WebView webView) {
+                    pageLoaded = true;
+                    flushPendingDeepLink(webView);
                 }
+            });
+        }
 
-                @Override
-                public void onAdClosed() {
-                    Log.d(TAG, "Native ad closed.");
-                }
-
-                @Override
-                public void onAdImpression() {
-                    Log.d(TAG, "Native ad impression recorded.");
-                }
-            })
-            .build();
-
-        // 3. Load the native ad
-        adLoader.loadAd(new AdRequest.Builder().build());
+        dispatchDeepLinkIntent(getIntent());
     }
 
     @Override
-    protected void onDestroy() {
-        if (loadedNativeAd != null) {
-            loadedNativeAd.destroy();
-            loadedNativeAd = null;
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        dispatchDeepLinkIntent(intent);
+    }
+
+    private void dispatchDeepLinkIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data == null) return;
+        pendingDeepLinkUrl = data.toString();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null && pageLoaded) {
+            flushPendingDeepLink(webView);
         }
-        super.onDestroy();
+    }
+
+    private void flushPendingDeepLink(WebView webView) {
+        if (pendingDeepLinkUrl == null || webView == null) return;
+        String urlToDispatch = pendingDeepLinkUrl;
+        pendingDeepLinkUrl = null;
+        String quotedUrl = JSONObject.quote(urlToDispatch);
+        webView.post(() -> webView.evaluateJavascript(
+            "(function(){window.__vioPendingDeepLink=" + quotedUrl + ";if(window.__vioHandleDeepLink){window.__vioHandleDeepLink(" + quotedUrl + ");window.__vioPendingDeepLink=null;}})();",
+            null
+        ));
     }
 }

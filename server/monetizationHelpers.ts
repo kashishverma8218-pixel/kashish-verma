@@ -164,6 +164,35 @@ export function validateWithdrawalRequestInput(params: {
   };
 }
 
+export const WITHDRAWAL_ALLOWED_TRANSITIONS: Record<WithdrawalStatus, readonly WithdrawalStatus[]> = {
+  pending_admin_review: ['pending_admin_review', 'approved', 'rejected', 'paid_manual'],
+  approved: ['approved', 'rejected', 'paid_manual'],
+  rejected: ['rejected'],
+  paid_manual: ['paid_manual'],
+};
+
+export function isValidWithdrawalStatusTransition(
+  currentStatus: unknown,
+  nextStatus: WithdrawalStatus
+): { valid: boolean; reason?: string } {
+  const current =
+    currentStatus === 'pending_admin_review' ||
+    currentStatus === 'approved' ||
+    currentStatus === 'rejected' ||
+    currentStatus === 'paid_manual'
+      ? (currentStatus as WithdrawalStatus)
+      : 'pending_admin_review';
+
+  if (WITHDRAWAL_ALLOWED_TRANSITIONS[current].includes(nextStatus)) {
+    return { valid: true };
+  }
+
+  return {
+    valid: false,
+    reason: `Cannot transition withdrawal request from "${current}" to "${nextStatus}".`,
+  };
+}
+
 export function isVerifiedOwnerOrClaimAdmin(params: {
   uid?: string | null;
   email?: string | null;

@@ -31,7 +31,7 @@
         "poster": { "type": "string", "description": "Video thumbnail poster" },
         "duration": { "type": "number", "description": "Video duration in seconds" },
         "category": { "type": "string", "description": "Content category" },
-        "tags": { "type": "string", "description": "Comma-separated or JSON list of tags" },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "List of video tags" },
         "views": { "type": "number", "description": "View counter" },
         "likes": { "type": "number", "description": "Like counter" },
         "dislikes": { "type": "number", "description": "Dislike counter" },
@@ -50,7 +50,7 @@
         "isMutedAudio": { "type": "boolean", "description": "Whether original audio is muted by creator" },
         "storagePath": { "type": "string", "description": "Firebase Storage path for video file" },
         "thumbnailStoragePath": { "type": "string", "description": "Firebase Storage path for thumbnail file" },
-        "hashtags": { "type": "string", "description": "List of hashtags" },
+        "hashtags": { "type": "array", "items": { "type": "string" }, "description": "List of hashtags" },
         "createdAt": { "type": "number", "description": "Upload timestamp" }
       },
       "required": ["id", "ownerId", "title", "url"]
@@ -88,7 +88,7 @@
         "isMutedAudio": { "type": "boolean", "description": "Whether original audio is muted by creator" },
         "storagePath": { "type": "string", "description": "Firebase Storage path for vertical reel video" },
         "thumbnailStoragePath": { "type": "string", "description": "Firebase Storage path for cover thumbnail" },
-        "hashtags": { "type": "string", "description": "List of reel hashtags" },
+        "hashtags": { "type": "array", "items": { "type": "string" }, "description": "List of reel hashtags" },
         "createdAt": { "type": "number", "description": "Creation timestamp" }
       },
       "required": ["id", "ownerId", "videoUrl"]
@@ -208,7 +208,7 @@
         "description": { "type": "string", "description": "Playlist description" },
         "isPublic": { "type": "boolean", "description": "Public visibility flag" },
         "isPrivate": { "type": "boolean", "description": "Private visibility flag" },
-        "videoIds": { "type": "string", "description": "JSON array of contained video IDs" },
+        "videoIds": { "type": "array", "items": { "type": "string" }, "description": "List of contained video IDs" },
         "thumbnailUrl": { "type": "string", "description": "Playlist preview thumbnail" },
         "videoCount": { "type": "number", "description": "Count of videos" },
         "createdAt": { "type": "number", "description": "Creation timestamp" },
@@ -289,6 +289,7 @@
         "avatar": { "type": "string", "description": "Public avatar URL" },
         "banner": { "type": "string", "description": "Public banner URL" },
         "verified": { "type": "boolean", "description": "Verified badge status (admin-controlled)" },
+        "suspended": { "type": "boolean", "description": "Channel suspension status (admin-controlled)" },
         "subscribersCount": { "type": "number", "description": "Subscriber count" },
         "followersCount": { "type": "number", "description": "Follower count" },
         "bio": { "type": "string", "description": "Public channel bio" },
@@ -298,6 +299,55 @@
         "updatedAt": { "type": "number", "description": "Last update timestamp" }
       },
       "required": ["id", "ownerId", "name", "handle", "subscribersCount", "createdAt", "updatedAt"]
+    },
+    "RevenueLedgerEntry": {
+      "title": "RevenueLedgerEntry",
+      "description": "Server-recorded creator earnings ledger entry (30% creator / 70% platform)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "grossUsd": { "type": "number" },
+        "creatorShareUsd": { "type": "number" },
+        "platformShareUsd": { "type": "number" },
+        "note": { "type": "string" },
+        "creditedByUid": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "creatorUid", "sourceType", "grossUsd", "creatorShareUsd", "platformShareUsd", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Creator payout withdrawal request ($100 minimum) managed via Admin SDK transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "creatorEmail": { "type": "string" },
+        "amountUsd": { "type": "number" },
+        "payoutMethod": { "type": "string" },
+        "payoutAccountMasked": { "type": "string" },
+        "status": { "type": "string" },
+        "adminNote": { "type": "string" },
+        "reviewedByUid": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "creatorUid", "amountUsd", "payoutMethod", "status", "createdAt", "updatedAt"]
+    },
+    "PayoutProfile": {
+      "title": "PayoutProfile",
+      "description": "Creator payout destination record stored server-side",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string" },
+        "method": { "type": "string" },
+        "account": { "type": "string" },
+        "holderName": { "type": "string" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["creatorUid", "method", "account", "updatedAt"]
     }
   },
   "firestore": {
@@ -359,7 +409,19 @@
     },
     "/channels/{channelId}": {
       "schema": "Channel",
-      "description": "Public creator channel metadata with owner-restricted writes and admin-controlled verification"
+      "description": "Public creator channel metadata with owner-restricted writes and admin-controlled verification/suspension"
+    },
+    "/revenueLedger/{entryId}": {
+      "schema": "RevenueLedgerEntry",
+      "description": "Server-managed creator revenue ledger entries (Admin SDK access only)"
+    },
+    "/withdrawalRequests/{requestId}": {
+      "schema": "WithdrawalRequest",
+      "description": "Server-managed creator withdrawal requests (Admin SDK transactional access only)"
+    },
+    "/payoutProfiles/{uid}": {
+      "schema": "PayoutProfile",
+      "description": "Server-managed creator payout profiles (Admin SDK access only)"
     }
   }
 }

@@ -299,3 +299,128 @@ export async function tryCreateSignedReadUrl(
     return null;
   }
 }
+
+export async function deleteOwnedMediaStorageAssets(params: {
+  ownerId: string;
+  objectPaths?: Array<string | undefined | null>;
+  hlsOutputPrefix?: string | null;
+}): Promise<{
+  bucketAvailable: boolean;
+  deletedCount: number;
+  skippedPaths: string[];
+}> {
+  const { ownerId, objectPaths = [], hlsOutputPrefix } = params;
+  if (!ownerId) {
+    return { bucketAvailable: false, deletedCount: 0, skippedPaths: [] };
+  }
+
+  let bucket: Bucket;
+  try {
+    bucket = getMediaBucket();
+    const [exists] = await bucket.exists();
+    if (!exists) {
+      return { bucketAvailable: false, deletedCount: 0, skippedPaths: [] };
+    }
+  } catch {
+    return { bucketAvailable: false, deletedCount: 0, skippedPaths: [] };
+  }
+
+  const allowedPrefixes = [
+    `videos/${ownerId}/`,
+    `reels/${ownerId}/`,
+    `thumbnails/${ownerId}/`,
+    `processed/${ownerId}/`,
+  ];
+
+  const isOwnedSafePath = (rawPath: string): string | null => {
+    const clean = rawPath.replace(/^\/+/, '').trim();
+    if (!clean || clean.includes('..') || clean.includes('\0')) return null;
+    if (!allowedPrefixes.some((prefix) => clean.startsWith(prefix))) return null;
+    return clean;
+  };
+
+  let deletedCount = 0;
+  const skippedPaths: string[] = [];
+
+  for (const raw of objectPaths) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const safePath = isOwnedSafePath(raw);
+    if (!safePath) {
+      skippedPaths.push(raw);
+      continue;
+    }
+    try {
+      await bucket.file(safePath).delete({ ignoreNotFound: true });
+      deletedCount += 1;
+    } catch {
+      skippedPaths.push(safePath);
+    }
+  }
+
+  if (typeof hlsOutputPrefix === 'string' && hlsOutputPrefix.trim()) {
+    const safePrefix = isOwnedSafePath(hlsOutputPrefix);
+    if (safePrefix) {
+      try {
+        await bucket.deleteFiles({
+          prefix: safePrefix.endsWith('/') ? safePrefix : `${safePrefix}/`,
+          force: true,
+        });
+        deletedCount += 1;
+      } catch {
+        skippedPaths.push(safePrefix);
+      }
+    } else {
+      skippedPaths.push(hlsOutputPrefix);
+    }
+  }
+
+  return {
+    bucketAvailable: true,
+    deletedCount,
+    skippedPaths,
+  };
+}
+
+export async function deleteUserAccountStorageAssets(uid: string): Promise<{
+  bucketAvailable: boolean;
+  deletedPrefixes: number;
+}> {
+  if (!uid) {
+    return { bucketAvailable: false, deletedPrefixes: 0 };
+  }
+  let bucket: Bucket;
+  try {
+    bucket = getMediaBucket();
+    const [exists] = await bucket.exists();
+    if (!exists) {
+      return { bucketAvailable: false, deletedPrefixes: 0 };
+    }
+  } catch {
+    return { bucketAvailable: false, deletedPrefixes: 0 };
+  }
+
+  const prefixes = [
+    `videos/${uid}/`,
+    `reels/${uid}/`,
+    `thumbnails/${uid}/`,
+    `profileImages/${uid}/`,
+    `processed/${uid}/`,
+  ];
+
+  let deletedPrefixes = 0;
+  for (const prefix of prefixes) {
+    try {
+      await bucket.deleteFiles({ prefix, force: true });
+      deletedPrefixes += 1;
+    } catch {
+      // Non-fatal if prefix has no objects or bucket permissions are restricted
+    }
+  }
+
+  return {
+    bucketAvailable: true,
+    deletedPrefixes,
+  };
+}
+
+

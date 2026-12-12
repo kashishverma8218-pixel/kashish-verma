@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Mail, User, Sparkles, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { useAuth, isDemoLoginAvailable } from '../context/AuthContext';
+import { X, Lock, Mail, User, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { VioLogo } from './VioLogo';
 
 interface AuthModalProps {
@@ -14,9 +14,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   initialMode = 'signin',
 }) => {
-  const { signInWithEmail, signUpWithEmail, signInWithGoogle, signInDemoUser } = useAuth();
+  const { signInWithEmail, signUpWithEmail, signInWithGoogle, resetPassword } = useAuth();
 
-  const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -27,12 +27,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setMode(initialMode);
+    setError(null);
+    setSuccessFeedback(null);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, initialMode, onClose]);
 
   if (!isOpen) return null;
 
@@ -45,7 +48,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Please provide a valid email address.');
       return;
     }
-    if (password.length < 6) {
+    if (mode !== 'reset' && password.length < 6) {
       setError('Password must be at least 6 characters.');
       return;
     }
@@ -53,6 +56,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
 
     try {
+      if (mode === 'reset') {
+        await resetPassword(email.trim());
+        setSuccessFeedback(
+          'Password reset email sent. Check your inbox (and spam folder) for the Firebase recovery link.'
+        );
+        return;
+      }
+
       if (mode === 'signin') {
         await signInWithEmail(email.trim(), password);
         setSuccessFeedback('Signed in securely with Firebase Authentication.');
@@ -100,19 +111,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleDemo = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      await signInDemoUser();
-      onClose();
-    } catch (err: any) {
-      setError(err?.message || 'Could not sign into demo account.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div
       onClick={onClose}
@@ -128,12 +126,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <VioLogo size="sm" showWordmark={false} />
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[var(--ink)] truncate">
-                {mode === 'signin' ? 'Sign in to Vio streaming' : 'Create Vio streaming Creator Account'}
+                {mode === 'signin'
+                  ? 'Sign in to Vio streaming'
+                  : mode === 'signup'
+                  ? 'Create Vio streaming Creator Account'
+                  : 'Reset Vio streaming Password'}
               </h3>
               <p className="text-xs text-[var(--ink-medium)] truncate">
                 {mode === 'signin'
                   ? 'Access your following channels, reels & creator studio'
-                  : 'Join the global video streaming community'}
+                  : mode === 'signup'
+                  ? 'Join the global video streaming community'
+                  : 'Receive a secure Firebase password recovery email'}
               </p>
             </div>
           </div>
@@ -147,20 +151,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {/* Google & Optional Dev Demo Account Buttons */}
+        {/* Google Auth Button */}
         <div className="mt-4 space-y-2.5">
-          {isDemoLoginAvailable && (
-            <button
-              type="button"
-              onClick={handleDemo}
-              disabled={loading}
-              className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-amber-500 py-2.5 px-4 text-xs font-bold text-white shadow-md hover:opacity-95 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>1-Click Dev Creator Login</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={handleGoogle}
@@ -259,34 +251,59 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-[var(--ink)] mb-1">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-medium)]" />
-              <input
-                type="password"
-                required
-                placeholder="At least 6 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
-              />
+          {mode !== 'reset' && (
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-[var(--ink)]">
+                  Password
+                </label>
+                {mode === 'signin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('reset');
+                      setError(null);
+                      setSuccessFeedback(null);
+                    }}
+                    className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-medium)]" />
+                <input
+                  type="password"
+                  required
+                  placeholder="At least 6 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] py-2 pl-10 pr-3 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-xl bg-[#155EEF] py-2.5 text-xs font-bold text-white hover:bg-[#0F4ACC] shadow-md active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
           >
-            <span>{loading ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}</span>
+            <span>
+              {loading
+                ? 'Please wait...'
+                : mode === 'signin'
+                ? 'Sign In'
+                : mode === 'signup'
+                ? 'Create Account'
+                : 'Send Password Reset Email'}
+            </span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        {/* Toggle between Sign In / Sign Up */}
+        {/* Toggle between Sign In / Sign Up / Password Reset */}
         <div className="mt-5 pt-3 border-t border-[var(--ink-faint)] text-center text-xs text-[var(--ink-medium)]">
           {mode === 'signin' ? (
             <p>
@@ -296,6 +313,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => {
                   setMode('signup');
                   setError(null);
+                  setSuccessFeedback(null);
                 }}
                 className="min-h-[36px] inline-flex items-center px-1.5 font-bold text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
@@ -304,12 +322,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </p>
           ) : (
             <p>
-              Already have an account?{' '}
+              {mode === 'reset' ? 'Remembered your password? ' : 'Already have an account? '}
               <button
                 type="button"
                 onClick={() => {
                   setMode('signin');
                   setError(null);
+                  setSuccessFeedback(null);
                 }}
                 className="min-h-[36px] inline-flex items-center px-1.5 font-bold text-[var(--accent-ink)] hover:underline cursor-pointer"
               >

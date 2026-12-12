@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Tv } from 'lucide-react';
+import { Tv, Film } from 'lucide-react';
 import { Channel, VideoItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
+import { EmptyState } from './EmptyState';
 import { formatSubscribers } from '../utils/formatters';
 
 interface SubscriptionsViewProps {
@@ -151,9 +152,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
         </div>
 
         {subVideos.length === 0 ? (
-          <p className="py-12 text-center text-sm text-[var(--ink-medium)]">
-            No recent uploads from followed channels.
-          </p>
+          <EmptyState
+            icon={Film}
+            title="No recent uploads yet"
+            description="New videos from channels you follow will appear here."
+          />
         ) : (
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {subVideos.map((video) => (

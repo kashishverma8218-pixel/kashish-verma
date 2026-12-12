@@ -39,6 +39,7 @@ import {
   streamGcsObjectWithRange,
 } from './server/playbackService';
 import { createManagementRouter } from './server/managementRoutes';
+import { isVerifiedOwnerOrClaimAdmin } from './server/monetizationHelpers';
 import {
   isOriginAllowedByPolicy,
   isPermissionDeniedErr,
@@ -428,7 +429,7 @@ async function startServer() {
       const gcpCode = typeof err?.code === 'number' ? err.code : undefined;
       console.error('[Vio Upload] Failed to create GCS resumable upload session:', sanitizeLogError(err));
       return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 503).json({
-        error: err?.message || 'Failed to initialize Google Cloud Storage resumable upload.',
+        error: 'Failed to initialize Google Cloud Storage resumable upload.',
         code: gcpCode === 404 ? 'GCS_BUCKET_NOT_FOUND' : gcpCode === 403 ? 'GCS_PERMISSION_DENIED' : 'GCS_UPLOAD_SESSION_ERROR',
         bucketName: serverConfig.gcsBucketName,
       });
@@ -550,9 +551,9 @@ async function startServer() {
         objectPath: session.objectPath,
       });
     } catch (err: any) {
-      console.error('[Vio Upload] Chunk forward error:', err?.message || err);
+      console.error('[Vio Upload] Chunk forward error:', sanitizeLogError(err));
       return res.status(502).json({
-        error: err?.message || 'Failed to forward upload chunk to Google Cloud Storage.',
+        error: 'Failed to forward upload chunk to Google Cloud Storage.',
         code: 'GCS_PROXY_ERROR',
       });
     }
@@ -647,9 +648,12 @@ async function startServer() {
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 503;
       const errCode = typeof err?.code === 'string' ? err.code : 'TRANSCODER_START_FAILED';
-      console.error('[Vio Transcoder] Failed to create Cloud Transcoder job:', err?.message || err);
+      console.error('[Vio Transcoder] Failed to create Cloud Transcoder job:', sanitizeLogError(err));
       return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 503).json({
-        error: err?.message || 'Failed to start Google Cloud Transcoder job.',
+        error:
+          statusCode >= 400 && statusCode < 500
+            ? sanitizeLogError(err) || 'Invalid transcoding request.'
+            : 'Failed to start Google Cloud Transcoder job.',
         code: errCode,
       });
     }
@@ -674,9 +678,15 @@ async function startServer() {
         return res.status(403).json({ error: 'Forbidden: You do not have access to this private video.' });
       }
 
-      const isOwnerOrAdmin = Boolean(
-        req.user && (req.user.uid === record.ownerId || req.user.admin === true)
-      );
+      const isVerifiedAdmin = req.user
+        ? isVerifiedOwnerOrClaimAdmin({
+            uid: req.user.uid,
+            email: req.user.email,
+            emailVerified: req.user.email_verified,
+            customClaimAdmin: req.user.admin,
+          }).isAdmin
+        : false;
+      const isOwnerOrAdmin = Boolean(req.user && (req.user.uid === record.ownerId || isVerifiedAdmin));
       if (!isOwnerOrAdmin) {
         const transcodingStatus = record.transcodingStatus || 'ready';
         return res.json({
@@ -698,9 +708,10 @@ async function startServer() {
       });
       return res.json({ success: true, ...status });
     } catch (err: any) {
-      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 503;
+      console.error('[Vio Transcoder] Status query error:', sanitizeLogError(err));
+      const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503;
       return res.status(statusCode).json({
-        error: err?.message || 'Could not query Cloud Transcoder job status.',
+        error: 'Could not query Cloud Transcoder job status.',
       });
     }
   });
@@ -750,9 +761,9 @@ async function startServer() {
         expiresInSeconds: 3600,
       });
     } catch (err: any) {
-      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
-      console.error('[Vio Playback] Error resolving playback session:', err?.message || err);
-      return res.status(statusCode).json({ error: err?.message || 'Failed to authorize playback.' });
+      const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+      console.error('[Vio Playback] Error resolving playback session:', sanitizeLogError(err));
+      return res.status(statusCode).json({ error: 'Failed to authorize playback.' });
     }
   });
 
@@ -815,10 +826,10 @@ async function startServer() {
 
       await streamGcsObjectWithRange(req, res, gcsObjectPath, mimeType, record.visibility === 'private');
     } catch (err: any) {
-      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
-      console.error('[Vio HLS] Streaming error:', err?.message || err);
+      const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+      console.error('[Vio HLS] Streaming error:', sanitizeLogError(err));
       if (!res.headersSent) {
-        res.status(statusCode).json({ error: err?.message || 'Failed to stream HLS asset.' });
+        res.status(statusCode).json({ error: 'Failed to stream HLS asset.' });
       }
     }
   });
@@ -839,10 +850,10 @@ async function startServer() {
       }
       await streamGcsObjectWithRange(req, res, record.sourceObjectPath, undefined, record.visibility === 'private');
     } catch (err: any) {
-      const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
-      console.error('[Vio Media] Range stream error:', err?.message || err);
+      const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+      console.error('[Vio Media] Range stream error:', sanitizeLogError(err));
       if (!res.headersSent) {
-        res.status(statusCode).json({ error: err?.message || 'Failed to stream media object.' });
+        res.status(statusCode).json({ error: 'Failed to stream media object.' });
       }
     }
   });
@@ -861,8 +872,9 @@ async function startServer() {
     try {
       await streamGcsObjectWithRange(req, res, cleanPath);
     } catch (err: any) {
+      console.error('[Vio Media Asset] Load error:', sanitizeLogError(err));
       if (!res.headersSent) {
-        res.status(500).json({ error: err?.message || 'Failed to load asset.' });
+        res.status(500).json({ error: 'Failed to load asset.' });
       }
     }
   });
@@ -1011,9 +1023,10 @@ async function startServer() {
           });
         }
       } catch (err: any) {
-        const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+        console.error('[Vio View Count] Error:', sanitizeLogError(err));
+        const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
         return res.status(statusCode).json({
-          error: err?.message || 'Failed to record media view.',
+          error: 'Failed to record media view.',
           code: err?.code || 'VIEW_COUNT_ERROR',
         });
       }
@@ -1247,8 +1260,9 @@ async function startServer() {
         });
       } catch (dbErr: any) {
         if (!isPermissionDeniedErr(dbErr)) {
+          console.error('[Vio Notification] Create error:', sanitizeLogError(dbErr));
           return res.status(500).json({
-            error: dbErr?.message || 'Failed to create notification.',
+            error: 'Failed to create notification.',
             code: 'NOTIFICATION_CREATE_ERROR',
           });
         }
@@ -1308,6 +1322,14 @@ async function startServer() {
 
   // 11. Creator Monetization, Account Management & Owner Administration Routes
   app.use('/api', interactionLimiter, createManagementRouter());
+
+  // 12. Explicit 404 JSON catch-all for unmatched /api/* routes (prevents normalized path traversal falling through to SPA HTML)
+  app.all('/api/*', (_req: Request, res: Response) => {
+    return res.status(404).json({
+      error: 'API endpoint not found.',
+      code: 'API_NOT_FOUND',
+    });
+  });
 
   // Vite Integration (Dev middleware / Prod static files)
   if (serverConfig.nodeEnv === 'production') {

@@ -13,6 +13,7 @@ export interface Channel {
   bio: string;
   joinedDate: string;
   videoCount?: number;
+  suspended?: boolean;
 }
 
 export interface CommentReply {

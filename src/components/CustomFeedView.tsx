@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { VideoItem, Channel, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
+import { EmptyState } from './EmptyState';
 import { CATEGORIES } from '../utils/formatters';
 
 interface CustomFeedViewProps {
@@ -236,15 +237,11 @@ export const CustomFeedView: React.FC<CustomFeedViewProps> = ({
 
       {/* Video Grid */}
       {visibleVideos.length === 0 ? (
-        <div className="py-20 text-center text-[var(--ink-medium)]">
-          <Film className="h-8 w-8 mx-auto mb-2 text-[#155EEF] dark:text-[#00CFE8]" />
-          <p className="text-base font-bold text-[var(--ink)]">
-            No videos match this category filter
-          </p>
-          <p className="text-xs text-[var(--ink-medium)] mt-1">
-            Try switching to Balanced mode or selecting All Categories.
-          </p>
-        </div>
+        <EmptyState
+          icon={Film}
+          title="No videos match this category filter"
+          description="Try switching to Balanced mode or selecting All Categories."
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {visibleVideos.map((video) => (

@@ -81,5 +81,45 @@ const uploadModalSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/componen
 assert.ok(!uploadModalSrc.includes('bunny/movie.mp4'), 'VideoUploadModal must not expose sample bunny URL');
 assert.ok(!uploadModalSrc.includes('flower.mp4'), 'VideoUploadModal must not expose sample flower URL');
 assert.ok(!uploadModalSrc.includes('Quick sample streams'), 'VideoUploadModal must not expose quick sample stream buttons');
+assert.ok(!uploadModalSrc.includes('Demo/local session active'), 'VideoUploadModal must not show demo session copy');
 
-console.log('PASS: All Phase 2 unit assertions passed (formatters, compatibility re-exports, upload limits, demo removal).');
+const authModalHygieneSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AuthModal.tsx'), 'utf8');
+assert.ok(!authModalHygieneSrc.includes('signInDemoUser'), 'AuthModal must not expose signInDemoUser');
+assert.ok(!authModalHygieneSrc.includes('1-Click Dev Creator Login'), 'AuthModal must not expose dev demo login button');
+
+const subtitleSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/utils/subtitleParser.ts'), 'utf8');
+assert.ok(!subtitleSrc.includes('video-bbb'), 'subtitleParser must not include video-bbb preset tracks');
+
+const metricsPanelSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HlsStreamingMetricsPanel.tsx'), 'utf8');
+assert.ok(!metricsPanelSrc.includes('video-bbb'), 'HlsStreamingMetricsPanel must not include video-bbb');
+assert.ok(!metricsPanelSrc.includes('Inject Stall'), 'HlsStreamingMetricsPanel must not include Inject Stall debug control');
+
+const infraModalSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/CloudInfrastructureModal.tsx'), 'utf8');
+assert.ok(!infraModalSrc.includes('285 Edge PoPs'), 'CloudInfrastructureModal must not show synthetic offline fallback telemetry');
+
+assert.ok(fs.existsSync(path.resolve(process.cwd(), 'src/components/EmptyState.tsx')), 'EmptyState component must exist');
+
+const playerSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/VideoPlayer.tsx'), 'utf8');
+assert.ok(playerSrc.includes('does not have a valid playable stream URL'), 'VideoPlayer must handle missing/invalid URLs');
+assert.ok(playerSrc.includes('timed out'), 'VideoPlayer must include loading timeout guard');
+
+const reelsViewSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ReelsView.tsx'), 'utf8');
+assert.ok(reelsViewSrc.includes('does not have a valid playable video URL'), 'ReelsView must handle missing/invalid URLs');
+assert.ok(reelsViewSrc.includes('timed out'), 'ReelsView must include buffering timeout guard');
+
+const collectFiles = (dir: string): string[] => {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...collectFiles(full));
+    else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.test.ts')) out.push(full);
+  }
+  return out;
+};
+for (const filePath of collectFiles(path.resolve(process.cwd(), 'src'))) {
+  const contents = fs.readFileSync(filePath, 'utf8');
+  assert.ok(!contents.includes('images.unsplash.com'), `Found leftover Unsplash URL in ${path.relative(process.cwd(), filePath)}`);
+}
+
+console.log('PASS: All Phase 2 and Final Cleanup unit assertions passed (formatters, upload limits, zero Unsplash/demo assets, player guards).');
+

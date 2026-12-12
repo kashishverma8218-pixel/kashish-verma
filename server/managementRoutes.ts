@@ -11,6 +11,7 @@ import {
 } from './firebaseAdmin';
 import {
   calculateRevenueSplitCents,
+  isValidWithdrawalStatusTransition,
   isVerifiedOwnerOrClaimAdmin,
   MIN_WITHDRAWAL_USD,
   PayoutMethodType,
@@ -19,6 +20,8 @@ import {
   WithdrawalStatus,
 } from './monetizationHelpers';
 import { isPermissionDeniedErr, isValidResourceId, sanitizeLogError } from './securityHelpers';
+import { deleteOwnedMediaStorageAssets, deleteUserAccountStorageAssets } from './storageService';
+import { lookupMediaRecord } from './playbackService';
 
 export interface AdminAuthenticatedRequest extends AuthenticatedRequest {
   adminReason?: 'custom_claim' | 'owner_email' | 'admins_doc';
@@ -443,8 +446,9 @@ export function createManagementRouter(): express.Router {
         });
       } catch (err: any) {
         console.error('[Payout Profile Save Error]:', sanitizeLogError(err));
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to save payout profile.',
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to save payout profile.',
           code: 'PAYOUT_PROFILE_SAVE_FAILED',
         });
       }
@@ -464,89 +468,110 @@ export function createManagementRouter(): express.Router {
 
       try {
         const userDoc = await getDocWithFallback('users', uid, bearer).catch(() => null);
-        let payoutProfile = userDoc?.payoutProfile || null;
-        try {
-          const payoutSnap = await adminDb.collection('payoutProfiles').doc(uid).get();
-          if (payoutSnap.exists) payoutProfile = payoutSnap.data();
-        } catch {
-          // use users/{uid}.payoutProfile
-        }
-
-        let ledgerSnap;
-        let existingWithdrawalsSnap;
-        try {
-          [ledgerSnap, existingWithdrawalsSnap] = await Promise.all([
-            adminDb.collection('revenueLedger').where('creatorUid', '==', uid).limit(200).get(),
-            adminDb.collection('withdrawalRequests').where('creatorUid', '==', uid).limit(50).get(),
-          ]);
-        } catch (err: any) {
-          if (isPermissionDeniedErr(err)) {
-            return res.status(503).json({
-              error:
-                'Withdrawal ledger requires Firestore Admin IAM permissions or approved firestore.rules deployment before payout requests can be recorded.',
-              code: 'WITHDRAWAL_STORAGE_UNAVAILABLE',
-            });
-          }
-          throw err;
-        }
-
-        let creatorNetCents = 0;
-        for (const docItem of ledgerSnap.docs) {
-          const split = calculateRevenueSplitCents(Number(docItem.data()?.grossUsd || 0));
-          creatorNetCents += Math.round(split.creatorShareUsd * 100);
-        }
-
-        let reservedCents = 0;
-        let hasPendingWithdrawal = false;
-        for (const wDoc of existingWithdrawalsSnap.docs) {
-          const wData = wDoc.data();
-          if (wData?.status === 'pending_admin_review') {
-            hasPendingWithdrawal = true;
-          }
-          if (
-            wData?.status === 'pending_admin_review' ||
-            wData?.status === 'approved' ||
-            wData?.status === 'paid_manual'
-          ) {
-            reservedCents += Math.round(Number(wData?.amountUsd || 0) * 100);
-          }
-        }
-
-        const availableBalanceUsd = Math.max(0, Number(((creatorNetCents - reservedCents) / 100).toFixed(2)));
-        const validation = validateWithdrawalRequestInput({
-          amountUsd: req.body?.amountUsd,
-          availableBalanceUsd,
-          hasPayoutProfile: Boolean(payoutProfile?.method && payoutProfile?.account),
-          hasPendingWithdrawal,
-        });
-
-        if (!validation.valid || !validation.normalizedAmountUsd) {
-          return res.status(400).json({
-            error: validation.error || 'Invalid withdrawal request.',
-            code: validation.code || 'INVALID_WITHDRAWAL',
-          });
-        }
+        const fallbackPayoutProfile = userDoc?.payoutProfile || null;
 
         const requestId = `wd-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-        const record = {
-          id: requestId,
-          creatorUid: uid,
-          creatorEmail: req.user?.email || '',
-          amountUsd: validation.normalizedAmountUsd,
-          payoutMethod: payoutProfile.method,
-          payoutAccountMasked: String(payoutProfile.account).slice(0, 64),
-          status: 'pending_admin_review' as WithdrawalStatus,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
+        const txResult = await adminDb.runTransaction(async (tx) => {
+          const payoutRef = adminDb.collection('payoutProfiles').doc(uid);
+          const lockRef = adminDb.collection('withdrawalLocks').doc(uid);
+          const ledgerQuery = adminDb.collection('revenueLedger').where('creatorUid', '==', uid).limit(200);
+          const existingQuery = adminDb.collection('withdrawalRequests').where('creatorUid', '==', uid).limit(50);
 
-        await adminDb.collection('withdrawalRequests').doc(requestId).set(record);
+          const [payoutSnap, _lockSnap, ledgerSnap, existingWithdrawalsSnap] = await Promise.all([
+            tx.get(payoutRef),
+            tx.get(lockRef),
+            tx.get(ledgerQuery),
+            tx.get(existingQuery),
+          ]);
+
+          const payoutProfile = payoutSnap.exists ? payoutSnap.data() : fallbackPayoutProfile;
+
+          let creatorNetCents = 0;
+          for (const docItem of ledgerSnap.docs) {
+            const split = calculateRevenueSplitCents(Number(docItem.data()?.grossUsd || 0));
+            creatorNetCents += Math.round(split.creatorShareUsd * 100);
+          }
+
+          let reservedCents = 0;
+          let hasPendingWithdrawal = false;
+          for (const wDoc of existingWithdrawalsSnap.docs) {
+            const wData = wDoc.data();
+            if (wData?.status === 'pending_admin_review') {
+              hasPendingWithdrawal = true;
+            }
+            if (
+              wData?.status === 'pending_admin_review' ||
+              wData?.status === 'approved' ||
+              wData?.status === 'paid_manual'
+            ) {
+              reservedCents += Math.round(Number(wData?.amountUsd || 0) * 100);
+            }
+          }
+
+          const availableBalanceUsd = Math.max(0, Number(((creatorNetCents - reservedCents) / 100).toFixed(2)));
+          const validation = validateWithdrawalRequestInput({
+            amountUsd: req.body?.amountUsd,
+            availableBalanceUsd,
+            hasPayoutProfile: Boolean(payoutProfile?.method && payoutProfile?.account),
+            hasPendingWithdrawal,
+          });
+
+          if (!validation.valid || !validation.normalizedAmountUsd) {
+            const valErr: any = new Error(validation.error || 'Invalid withdrawal request.');
+            valErr.statusCode = 400;
+            valErr.code = validation.code || 'INVALID_WITHDRAWAL';
+            throw valErr;
+          }
+
+          const now = Date.now();
+          const record = {
+            id: requestId,
+            creatorUid: uid,
+            creatorEmail: req.user?.email || '',
+            amountUsd: validation.normalizedAmountUsd,
+            payoutMethod: payoutProfile.method,
+            payoutAccountMasked: String(payoutProfile.account).slice(0, 64),
+            status: 'pending_admin_review' as WithdrawalStatus,
+            createdAt: now,
+            updatedAt: now,
+          };
+
+          tx.set(adminDb.collection('withdrawalRequests').doc(requestId), record);
+          tx.set(
+            lockRef,
+            {
+              creatorUid: uid,
+              lastRequestId: requestId,
+              updatedAt: now,
+            },
+            { merge: true }
+          );
+
+          return {
+            record,
+            remainingBalanceUsd: Number((availableBalanceUsd - validation.normalizedAmountUsd).toFixed(2)),
+          };
+        });
+
         return res.status(201).json({
           success: true,
-          withdrawalRequest: record,
-          availableBalanceUsd: Number((availableBalanceUsd - validation.normalizedAmountUsd).toFixed(2)),
+          withdrawalRequest: txResult.record,
+          availableBalanceUsd: txResult.remainingBalanceUsd,
         });
       } catch (err: any) {
+        if (err?.statusCode === 400) {
+          return res.status(400).json({
+            error: err.message || 'Invalid withdrawal request.',
+            code: err.code || 'INVALID_WITHDRAWAL',
+          });
+        }
+        if (isPermissionDeniedErr(err)) {
+          return res.status(503).json({
+            error:
+              'Withdrawal ledger requires Firestore Admin IAM permissions or approved firestore.rules deployment before payout requests can be recorded.',
+            code: 'WITHDRAWAL_STORAGE_UNAVAILABLE',
+          });
+        }
         console.error('[Withdrawal Request Error]:', sanitizeLogError(err));
         return res.status(500).json({
           error: 'Could not submit withdrawal request.',
@@ -579,14 +604,57 @@ export function createManagementRouter(): express.Router {
       }
 
       let deletedFirestore = false;
+      let deletedStorage = false;
       let deletedAuth = false;
+
+      const deleteCollectionForUser = async (collectionName: string, field: string) => {
+        while (true) {
+          const snap = await adminDb
+            .collection(collectionName)
+            .where(field, '==', uid)
+            .limit(200)
+            .get();
+          if (snap.empty) break;
+          const batch = adminDb.batch();
+          snap.docs.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+          if (snap.size < 200) break;
+        }
+      };
 
       try {
         await deleteDocWithFallback('users', uid, bearer);
         await deleteDocWithFallback('channels', `channel-${uid}`, bearer);
+        await deleteDocWithFallback('payoutProfiles', uid, bearer).catch(() => {});
+
+        const userOwnedCollections: Array<[string, string]> = [
+          ['playlists', 'userId'],
+          ['watchHistory', 'userId'],
+          ['notifications', 'userId'],
+          ['subscriptions', 'userId'],
+          ['followers', 'followerId'],
+          ['followers', 'creatorId'],
+          ['comments', 'userId'],
+          ['likes', 'userId'],
+          ['searchHistory', 'userId'],
+          ['viewLogs', 'uid'],
+          ['analytics', 'userId'],
+          ['videos', 'ownerId'],
+          ['reels', 'ownerId'],
+        ];
+        for (const [col, field] of userOwnedCollections) {
+          await deleteCollectionForUser(col, field).catch(() => {});
+        }
         deletedFirestore = true;
       } catch (err: any) {
         console.warn('[Account Delete Firestore Warning]:', sanitizeLogError(err));
+      }
+
+      try {
+        const storageRes = await deleteUserAccountStorageAssets(uid);
+        deletedStorage = storageRes.bucketAvailable;
+      } catch (err: any) {
+        console.warn('[Account Delete Storage Warning]:', sanitizeLogError(err));
       }
 
       try {
@@ -599,9 +667,85 @@ export function createManagementRouter(): express.Router {
       return res.status(200).json({
         success: deletedFirestore || deletedAuth,
         deletedFirestore,
+        deletedStorage,
         deletedAuth,
         requiresClientAuthDelete: !deletedAuth,
       });
+    }
+  );
+
+  // =========================================================================
+  // 2b. CREATOR-OWNED STORAGE ASSET CLEANUP (DELETE /api/media/:mediaId/assets)
+  // =========================================================================
+
+  router.delete(
+    '/media/:mediaId/assets',
+    verifyFirebaseAppCheck,
+    requireFirebaseAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.user?.uid;
+      if (!uid) {
+        return res.status(401).json({ error: 'Authentication required.', code: 'AUTH_REQUIRED' });
+      }
+      const { mediaId } = req.params;
+      if (!isValidResourceId(mediaId)) {
+        return res.status(400).json({ error: 'Invalid media ID.', code: 'INVALID_ID' });
+      }
+
+      const bearer = extractBearerToken(req);
+      try {
+        const record = await lookupMediaRecord(mediaId, bearer);
+        if (!record) {
+          return res.status(404).json({ error: 'Media record not found.', code: 'NOT_FOUND' });
+        }
+        const isOwner = Boolean(record.ownerId && record.ownerId === uid);
+        let isAdminsCollectionMember = false;
+        if (!isOwner && req.user?.admin !== true) {
+          try {
+            const adminDoc = await adminDb.collection('admins').doc(uid).get();
+            isAdminsCollectionMember = adminDoc.exists;
+          } catch {
+            isAdminsCollectionMember = false;
+          }
+        }
+        const isAdmin = isVerifiedOwnerOrClaimAdmin({
+          uid,
+          email: req.user?.email,
+          emailVerified: req.user?.email_verified,
+          customClaimAdmin: req.user?.admin,
+          isAdminsCollectionMember,
+        }).isAdmin;
+        if (!isOwner && !isAdmin) {
+          return res.status(403).json({
+            error: 'Forbidden: Only the creator or administrator can delete media storage assets.',
+            code: 'FORBIDDEN',
+          });
+        }
+
+        const rawDoc = await getDocWithFallback(record.collectionName, mediaId, bearer).catch(() => null);
+        const targetOwnerId = record.ownerId || uid;
+        const cleanup = await deleteOwnedMediaStorageAssets({
+          ownerId: targetOwnerId,
+          objectPaths: [
+            record.sourceObjectPath,
+            rawDoc?.storagePath,
+            rawDoc?.thumbnailStoragePath,
+          ],
+          hlsOutputPrefix: record.hlsOutputPrefix,
+        });
+
+        return res.status(200).json({
+          success: true,
+          mediaId,
+          ...cleanup,
+        });
+      } catch (err: any) {
+        console.warn('[Media Asset Cleanup Warning]:', sanitizeLogError(err));
+        return res.status(500).json({
+          error: 'Could not clean up media storage assets.',
+          code: 'MEDIA_CLEANUP_ERROR',
+        });
+      }
     }
   );
 
@@ -658,7 +802,9 @@ export function createManagementRouter(): express.Router {
           videos.reduce((acc, v) => acc + (Number(v.views) || 0), 0) +
           reels.reduce((acc, r) => acc + (Number(r.views) || 0), 0);
 
-        const openReportsCount = reports.filter((r) => !r.status || r.status === 'open').length;
+        const openReportsCount = reports.filter(
+          (r) => !r.status || r.status === 'open' || r.status === 'pending'
+        ).length;
         const pendingWithdrawalsCount = withdrawals.filter(
           (w) => w.status === 'pending_admin_review'
         ).length;
@@ -705,7 +851,7 @@ export function createManagementRouter(): express.Router {
       }
 
       const { status, moderationNote } = req.body || {};
-      const allowedStatuses = new Set(['open', 'reviewed', 'resolved', 'dismissed']);
+      const allowedStatuses = new Set(['pending', 'open', 'reviewed', 'resolved', 'dismissed']);
       if (typeof status !== 'string' || !allowedStatuses.has(status)) {
         return res.status(400).json({ error: 'Invalid report status.', code: 'INVALID_STATUS' });
       }
@@ -728,8 +874,10 @@ export function createManagementRouter(): express.Router {
         );
         return res.json({ success: true, reportId, status, moderationNote: cleanNote });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to update report.',
+        console.error('[Admin Report Update Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to update report.',
           code: 'ADMIN_REPORT_UPDATE_ERROR',
         });
       }
@@ -769,8 +917,10 @@ export function createManagementRouter(): express.Router {
         await patchDocWithFallback('videos', videoId, updates, extractBearerToken(req));
         return res.json({ success: true, videoId, updates });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to moderate video.',
+        console.error('[Admin Video Moderate Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to moderate video.',
           code: 'ADMIN_VIDEO_MODERATE_ERROR',
         });
       }
@@ -787,12 +937,28 @@ export function createManagementRouter(): express.Router {
       if (!isValidResourceId(videoId)) {
         return res.status(400).json({ error: 'Invalid video ID.', code: 'INVALID_ID' });
       }
+      const bearer = extractBearerToken(req);
       try {
-        await deleteDocWithFallback('videos', videoId, extractBearerToken(req));
-        return res.json({ success: true, videoId });
+        const rawDoc = await getDocWithFallback('videos', videoId, bearer).catch(() => null);
+        const targetOwnerId = rawDoc?.ownerId || rawDoc?.userId || '';
+        const storageCleanup = targetOwnerId
+          ? await deleteOwnedMediaStorageAssets({
+              ownerId: targetOwnerId,
+              objectPaths: [
+                rawDoc?.sourceObjectPath,
+                rawDoc?.storagePath,
+                rawDoc?.thumbnailStoragePath,
+              ],
+              hlsOutputPrefix: rawDoc?.hlsOutputPrefix,
+            }).catch(() => null)
+          : null;
+        await deleteDocWithFallback('videos', videoId, bearer);
+        return res.json({ success: true, videoId, storageCleanup });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to delete video.',
+        console.error('[Admin Video Delete Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to delete video.',
           code: 'ADMIN_VIDEO_DELETE_ERROR',
         });
       }
@@ -832,8 +998,10 @@ export function createManagementRouter(): express.Router {
         await patchDocWithFallback('reels', reelId, updates, extractBearerToken(req));
         return res.json({ success: true, reelId, updates });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to moderate reel.',
+        console.error('[Admin Reel Moderate Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to moderate reel.',
           code: 'ADMIN_REEL_MODERATE_ERROR',
         });
       }
@@ -850,12 +1018,28 @@ export function createManagementRouter(): express.Router {
       if (!isValidResourceId(reelId)) {
         return res.status(400).json({ error: 'Invalid reel ID.', code: 'INVALID_ID' });
       }
+      const bearer = extractBearerToken(req);
       try {
-        await deleteDocWithFallback('reels', reelId, extractBearerToken(req));
-        return res.json({ success: true, reelId });
+        const rawDoc = await getDocWithFallback('reels', reelId, bearer).catch(() => null);
+        const targetOwnerId = rawDoc?.ownerId || rawDoc?.userId || '';
+        const storageCleanup = targetOwnerId
+          ? await deleteOwnedMediaStorageAssets({
+              ownerId: targetOwnerId,
+              objectPaths: [
+                rawDoc?.sourceObjectPath,
+                rawDoc?.storagePath,
+                rawDoc?.thumbnailStoragePath,
+              ],
+              hlsOutputPrefix: rawDoc?.hlsOutputPrefix,
+            }).catch(() => null)
+          : null;
+        await deleteDocWithFallback('reels', reelId, bearer);
+        return res.json({ success: true, reelId, storageCleanup });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to delete reel.',
+        console.error('[Admin Reel Delete Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to delete reel.',
           code: 'ADMIN_REEL_DELETE_ERROR',
         });
       }
@@ -876,8 +1060,10 @@ export function createManagementRouter(): express.Router {
         await deleteDocWithFallback('comments', commentId, extractBearerToken(req));
         return res.json({ success: true, commentId });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to delete comment.',
+        console.error('[Admin Comment Delete Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to delete comment.',
           code: 'ADMIN_COMMENT_DELETE_ERROR',
         });
       }
@@ -909,8 +1095,10 @@ export function createManagementRouter(): express.Router {
         await patchDocWithFallback('channels', channelId, updates, extractBearerToken(req));
         return res.json({ success: true, channelId, updates });
       } catch (err: any) {
-        return res.status(err?.statusCode || 500).json({
-          error: err?.message || 'Failed to update channel moderation status.',
+        console.error('[Admin Channel Update Error]:', sanitizeLogError(err));
+        const status = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+        return res.status(status).json({
+          error: 'Failed to update channel moderation status.',
           code: 'ADMIN_CHANNEL_UPDATE_ERROR',
         });
       }
@@ -995,20 +1183,45 @@ export function createManagementRouter(): express.Router {
 
       try {
         const ref = adminDb.collection('withdrawalRequests').doc(requestId);
-        const snap = await ref.get();
-        if (!snap.exists) {
-          return res.status(404).json({ error: 'Withdrawal request not found.', code: 'NOT_FOUND' });
-        }
-
         const updates = {
-          status,
+          status: status as WithdrawalStatus,
           adminNote: typeof adminNote === 'string' ? adminNote.trim().slice(0, 400) : '',
           reviewedByUid: req.user?.uid || '',
           updatedAt: Date.now(),
         };
-        await ref.set(updates, { merge: true });
+
+        await adminDb.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists) {
+            const notFoundErr: any = new Error('Withdrawal request not found.');
+            notFoundErr.statusCode = 404;
+            notFoundErr.code = 'NOT_FOUND';
+            throw notFoundErr;
+          }
+
+          const currentStatus = snap.data()?.status;
+          const transition = isValidWithdrawalStatusTransition(currentStatus, status as WithdrawalStatus);
+          if (!transition.valid) {
+            const conflictErr: any = new Error(transition.reason || 'Invalid withdrawal status transition.');
+            conflictErr.statusCode = 409;
+            conflictErr.code = 'INVALID_STATUS_TRANSITION';
+            throw conflictErr;
+          }
+
+          tx.set(ref, updates, { merge: true });
+        });
+
         return res.json({ success: true, requestId, ...updates });
       } catch (err: any) {
+        if (err?.statusCode === 404) {
+          return res.status(404).json({ error: 'Withdrawal request not found.', code: 'NOT_FOUND' });
+        }
+        if (err?.statusCode === 409) {
+          return res.status(409).json({
+            error: err.message || 'Invalid withdrawal status transition.',
+            code: 'INVALID_STATUS_TRANSITION',
+          });
+        }
         if (isPermissionDeniedErr(err)) {
           return res.status(503).json({
             error:
@@ -1016,6 +1229,7 @@ export function createManagementRouter(): express.Router {
             code: 'FIRESTORE_ADMIN_PERMISSION_DENIED',
           });
         }
+        console.error('[Admin Withdrawal Update Error]:', sanitizeLogError(err));
         return res.status(500).json({
           error: 'Failed to update withdrawal request.',
           code: 'ADMIN_WITHDRAWAL_UPDATE_ERROR',

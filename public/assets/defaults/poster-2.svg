@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" fill="none">
+  <defs><linearGradient id="p2" x1="0" y1="0" x2="1280" y2="720" gradientUnits="userSpaceOnUse"><stop stop-color="#080D1C"/><stop offset="0.5" stop-color="#713BFF"/><stop offset="1" stop-color="#155EEF"/></linearGradient></defs>
+  <rect width="1280" height="720" fill="url(#p2)"/>
+  <circle cx="320" cy="520" r="280" fill="#00CFE8" fill-opacity="0.2"/>
+  <path d="M585 300L715 360L585 420V300Z" fill="#FFF" fill-opacity="0.88"/>
+</svg>

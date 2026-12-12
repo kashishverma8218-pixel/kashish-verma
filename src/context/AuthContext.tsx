@@ -8,12 +8,15 @@ import {
   signInWithCredential,
   GoogleAuthProvider,
   signOut,
-  updateProfile
+  updateProfile,
+  sendPasswordResetEmail,
+  sendEmailVerification
 } from 'firebase/auth';
 import { Capacitor } from '@capacitor/core';
 import { GoogleSignIn, ErrorCode as GoogleSignInErrorCode } from '@capawesome/capacitor-google-sign-in';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, googleProvider, googleWebClientId, db } from '../firebase';
+import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL } from '../utils/defaultAssets';
 
 export interface UserProfile {
   uid: string;
@@ -37,7 +40,7 @@ interface AuthContextType {
   signInWithEmail: (email: string, pass: string) => Promise<void>;
   signUpWithEmail: (email: string, pass: string, displayName: string, handle: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
-  signInDemoUser: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   updateUserProfileData: (updates: Partial<UserProfile>) => Promise<void>;
   verifyBackendSession: () => Promise<{ success: boolean; token: string | null }>;
@@ -45,12 +48,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80';
-const DEFAULT_BANNER = 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1600&q=80';
-
-export const isDemoLoginAvailable =
-  import.meta.env.DEV &&
-  Boolean(import.meta.env.VITE_DEV_DEMO_EMAIL && import.meta.env.VITE_DEV_DEMO_PASSWORD);
+const DEFAULT_AVATAR = DEFAULT_AVATAR_URL;
+const DEFAULT_BANNER = DEFAULT_BANNER_URL;
 
 export function formatFirebaseAuthError(err: unknown): Error & { code?: string } {
   const code = (err as { code?: string } | null)?.code || '';
@@ -259,6 +258,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (displayName) {
         await updateProfile(cred.user, { displayName });
       }
+      sendEmailVerification(cred.user).catch(() => {});
       const token = await cred.user.getIdToken();
       setJwtToken(token);
       await fetchOrCreateProfile(cred.user, displayName, handle);
@@ -295,18 +295,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signInDemoUser = async () => {
-    if (!import.meta.env.DEV) {
-      throw new Error('Demo login is disabled in production builds. Please sign in with Google or Email/Password.');
+  const resetPassword = async (email: string) => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      throw new Error('Please enter your email address first.');
     }
-    const devEmail = (import.meta.env.VITE_DEV_DEMO_EMAIL || '').trim();
-    const devPassword = import.meta.env.VITE_DEV_DEMO_PASSWORD || '';
-    if (!devEmail || !devPassword) {
-      throw new Error(
-        'Development demo credentials are not configured. Set VITE_DEV_DEMO_EMAIL and VITE_DEV_DEMO_PASSWORD locally or sign in with Firebase.'
-      );
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+    } catch (err) {
+      throw formatFirebaseAuthError(err);
     }
-    await signInWithEmail(devEmail, devPassword);
   };
 
   const signOutUser = async () => {
@@ -335,17 +333,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('You must be signed in to update your profile.');
     }
 
-    const userDocRef = doc(db, 'users', firebaseUser.uid);
-    await updateDoc(userDocRef, updates);
+    const allowedUpdates: Partial<Pick<UserProfile, 'displayName' | 'handle' | 'photoURL' | 'bannerURL' | 'bio'>> = {};
+    if (typeof updates.displayName === 'string') {
+      allowedUpdates.displayName = updates.displayName.trim().slice(0, 100);
+    }
+    if (typeof updates.handle === 'string') {
+      allowedUpdates.handle = updates.handle.trim().slice(0, 60);
+    }
+    if (typeof updates.photoURL === 'string') {
+      allowedUpdates.photoURL = updates.photoURL.trim().slice(0, 2048);
+    }
+    if (typeof updates.bannerURL === 'string') {
+      allowedUpdates.bannerURL = updates.bannerURL.trim().slice(0, 2048);
+    }
+    if (typeof updates.bio === 'string') {
+      allowedUpdates.bio = updates.bio.trim().slice(0, 1000);
+    }
 
-    if (updates.displayName || (updates.photoURL && updates.photoURL.startsWith('http'))) {
+    if (Object.keys(allowedUpdates).length === 0) return;
+
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    await updateDoc(userDocRef, allowedUpdates);
+
+    if (allowedUpdates.displayName || (allowedUpdates.photoURL && allowedUpdates.photoURL.startsWith('http'))) {
       try {
         await updateProfile(firebaseUser, {
-          displayName: updates.displayName,
-          photoURL: updates.photoURL && updates.photoURL.startsWith('http') ? updates.photoURL : undefined,
+          displayName: allowedUpdates.displayName,
+          photoURL: allowedUpdates.photoURL && allowedUpdates.photoURL.startsWith('http') ? allowedUpdates.photoURL : undefined,
         });
       } catch {
-        // ignore if Firebase Auth rejects data URI or offline
+        // ignore if Firebase Auth rejects non-http URI or offline
       }
     }
 
@@ -361,10 +378,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subscribersCount: 0,
         createdAt: Date.now(),
       };
-      return { ...base, ...updates };
+      return { ...base, ...allowedUpdates };
     });
 
-    if (updates.displayName !== undefined || updates.photoURL !== undefined) {
+    if (allowedUpdates.displayName !== undefined || allowedUpdates.photoURL !== undefined) {
       setCurrentUser(auth.currentUser);
     }
   };
@@ -399,7 +416,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,
-        signInDemoUser,
+        resetPassword,
         signOutUser,
         updateUserProfileData,
         verifyBackendSession,

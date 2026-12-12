@@ -14,6 +14,8 @@ import {
   Play
 } from 'lucide-react';
 import { NotificationItem } from '../types/video';
+import { EmptyState } from './EmptyState';
+import { DEFAULT_AVATAR_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 
 interface NotificationsPanelProps {
   isOpen: boolean;
@@ -180,17 +182,12 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
         {/* Notifications List */}
         <div className="flex-1 overflow-y-auto divide-y divide-[var(--ink-faint)] max-h-[460px]">
           {filteredNotifications.length === 0 ? (
-            <div className="py-14 text-center text-[var(--ink-medium)] px-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bg)] text-[var(--ink-medium)] mx-auto mb-3 border border-[var(--ink-faint)]">
-                <Bell className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-[var(--ink)]">
-                Your notifications live here
-              </p>
-              <p className="mt-1 text-xs text-[var(--ink-medium)]">
-                Follow your favorite channels to get notified about new videos, premieres, and replies.
-              </p>
-            </div>
+            <EmptyState
+              compact
+              icon={Bell}
+              title="Your notifications live here"
+              description="Follow your favorite channels to get notified about new videos, premieres, and replies."
+            />
           ) : (
             filteredNotifications.map((item) => (
               <div
@@ -210,15 +207,13 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                 {/* Avatar with Type Icon Badge */}
                 <div className="relative shrink-0">
                   <img
-                    src={
-                      item.avatar ||
-                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'
-                    }
+                    src={item.avatar || DEFAULT_AVATAR_URL}
                     alt=""
                     referrerPolicy="no-referrer"
                     onError={(e) => {
-                      const fallback = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
-                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                      if (!e.currentTarget.src.endsWith(DEFAULT_AVATAR_URL)) {
+                        e.currentTarget.src = DEFAULT_AVATAR_URL;
+                      }
                     }}
                     className="h-10 w-10 rounded-full object-cover ring-1 ring-[var(--ink-faint)]"
                   />
@@ -251,8 +246,9 @@ export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({
                       alt=""
                       referrerPolicy="no-referrer"
                       onError={(e) => {
-                        const fallback = 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=300&q=80';
-                        if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+                        if (!e.currentTarget.src.endsWith(DEFAULT_POSTER_URL)) {
+                          e.currentTarget.src = DEFAULT_POSTER_URL;
+                        }
                       }}
                       className="h-full w-full object-cover"
                     />

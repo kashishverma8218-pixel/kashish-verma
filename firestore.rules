@@ -175,7 +175,7 @@ service cloud.firestore {
     function isValidChannelDoc(data, channelId) {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'handle', 'subscribersCount', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'name', 'handle', 'avatar', 'banner', 'verified',
+          'id', 'ownerId', 'name', 'handle', 'avatar', 'banner', 'verified', 'suspended',
           'subscribersCount', 'followersCount', 'bio', 'joinedDate', 'videoCount',
           'createdAt', 'updatedAt'
         ])
@@ -188,6 +188,7 @@ service cloud.firestore {
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
         && (!('joinedDate' in data) || (data.joinedDate is string && data.joinedDate.size() <= 64))
         && (!('verified' in data) || data.verified is bool)
+        && (!('suspended' in data) || data.suspended is bool)
         && data.subscribersCount is int && data.subscribersCount >= 0
         && (!('followersCount' in data) || (data.followersCount is int && data.followersCount >= 0))
         && (!('videoCount' in data) || (data.videoCount is int && data.videoCount >= 0))
@@ -197,7 +198,7 @@ service cloud.firestore {
 
     function isValidChannelInteraction() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscribersCount', 'followersCount', 'updatedAt'])
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'verified', 'name', 'handle'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerId', 'verified', 'suspended', 'name', 'handle'])
         && isValidCounterDelta('subscribersCount', true)
         && isValidCounterDelta('followersCount', true);
     }
@@ -210,7 +211,8 @@ service cloud.firestore {
                     && isValidId(channelId)
                     && isValidChannelDoc(request.resource.data, channelId)
                     && request.resource.data.ownerId == request.auth.uid
-                    && (!('verified' in request.resource.data) || request.resource.data.verified == false))
+                    && (!('verified' in request.resource.data) || request.resource.data.verified == false)
+                    && (!('suspended' in request.resource.data) || request.resource.data.suspended == false))
                     || isAdmin();
 
       allow update: if isValidId(channelId) && ((signedIn() && (
@@ -218,7 +220,8 @@ service cloud.firestore {
                         && isValidChannelDoc(request.resource.data, channelId)
                         && request.resource.data.ownerId == resource.data.ownerId
                         && request.resource.data.createdAt == resource.data.createdAt
-                        && (!('verified' in request.resource.data) || request.resource.data.get('verified', false) == resource.data.get('verified', false)))
+                        && (!('verified' in request.resource.data) || request.resource.data.get('verified', false) == resource.data.get('verified', false))
+                        && (!('suspended' in request.resource.data) || request.resource.data.get('suspended', false) == resource.data.get('suspended', false)))
                       || isValidChannelInteraction()
                     )) || isAdmin());
 

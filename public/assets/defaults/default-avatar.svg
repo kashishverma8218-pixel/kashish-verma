@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <linearGradient id="vioAvatarBg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#155EEF"/>
+      <stop offset="55%" stop-color="#713BFF"/>
+      <stop offset="100%" stop-color="#00CFE8"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="100" fill="url(#vioAvatarBg)"/>
+  <circle cx="100" cy="78" r="34" fill="#FFFFFF" fill-opacity="0.92"/>
+  <path d="M40 168C46 135 70 118 100 118C130 118 154 135 160 168" fill="#FFFFFF" fill-opacity="0.92"/>
+</svg>

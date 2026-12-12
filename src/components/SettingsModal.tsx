@@ -37,6 +37,7 @@ interface SettingsModalProps {
   channelsMap?: Record<string, Channel>;
   onUnblockChannel?: (channelId: string) => void;
   onDeleteAccount?: () => Promise<void>;
+  initialTab?: 'account' | 'playback' | 'notifications' | 'privacy' | 'appearance';
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -53,11 +54,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   channelsMap = {},
   onUnblockChannel,
   onDeleteAccount,
+  initialTab = 'account',
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [langQuery, setLangQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>('account');
+  const [activeTab, setActiveTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>(initialTab);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -104,6 +106,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
   const [showInfra, setShowInfra] = useState<boolean>(false);
   const [avatarFailed, setAvatarFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(initialTab);
+  }, [isOpen, initialTab]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -755,7 +762,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Account Deletion */}
-              {currentUser && onDeleteAccount && (
+              {currentUser && onDeleteAccount ? (
                 <div className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/25 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -819,6 +826,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {deletingAccount ? 'Deleting...' : 'Confirm Permanent Deletion'}
                       </button>
                     </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/25 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-bold text-rose-500 flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      <span>Delete Account</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-medium)]">
+                      Sign in to verify ownership before permanently deleting your Vio streaming account and associated data.
+                    </p>
+                  </div>
+                  {onOpenAuth && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth();
+                      }}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#155EEF] text-white text-xs font-bold hover:bg-[#0F4ACC] shrink-0 cursor-pointer"
+                    >
+                      Sign in to delete account
+                    </button>
                   )}
                 </div>
               )}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" fill="none">
+  <defs>
+    <linearGradient id="vioBannerBg" x1="0" y1="0" x2="1200" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#080D1C"/>
+      <stop offset="50%" stop-color="#155EEF"/>
+      <stop offset="100%" stop-color="#713BFF"/>
+    </linearGradient>
+    <radialGradient id="vioGlowCyan" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(940 90) rotate(135) scale(420 260)">
+      <stop offset="0%" stop-color="#00CFE8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#00CFE8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="360" fill="url(#vioBannerBg)"/>
+  <rect width="1200" height="360" fill="url(#vioGlowCyan)"/>
+  <path d="M0 280C240 220 420 330 680 260C920 195 1040 245 1200 190V360H0V280Z" fill="#080D1C" fill-opacity="0.45"/>
+  <path d="M0 315C300 260 520 350 840 285C1020 248 1120 270 1200 250V360H0V315Z" fill="#00CFE8" fill-opacity="0.16"/>
+</svg>

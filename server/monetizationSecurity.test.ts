@@ -7,6 +7,7 @@ import {
   calculateRevenueSplitCents,
   validatePayoutProfileInput,
   validateWithdrawalRequestInput,
+  isValidWithdrawalStatusTransition,
   isVerifiedOwnerOrClaimAdmin,
 } from './monetizationHelpers';
 import {
@@ -176,7 +177,7 @@ assert.ok(!redacted.includes('secret.sig'));
 assert.ok(!redacted.includes('abc123'));
 assert.ok(!redacted.includes('eyJhbGci'));
 
-// 7. Static source hygiene checks (no hardcoded fake channel followers or SHORTS_SERIES demo array)
+// 7. Static source hygiene & production readiness checks
 const watchSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/WatchView.tsx'), 'utf8');
 assert.ok(!watchSrc.includes('100K followers'), 'WatchView must not contain 100K followers fallback');
 const reelsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/ReelsView.tsx'), 'utf8');
@@ -185,4 +186,116 @@ const settingsSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/
 assert.ok(settingsSrc.includes('/privacy-policy.html'), 'SettingsModal must link privacy-policy.html');
 assert.ok(settingsSrc.includes('/terms.html'), 'SettingsModal must link terms.html');
 
-console.log('PASS: All monetization, security, playback HMAC, CORS, and hygiene tests passed.');
+assert.equal(
+  fs.existsSync(path.resolve(process.cwd(), 'src/data/sampleVideos.ts')),
+  false,
+  'Unused demo file src/data/sampleVideos.ts must be deleted'
+);
+
+const dbServiceSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/services/firebaseDatabaseService.ts'), 'utf8');
+assert.ok(!dbServiceSrc.includes("'channel-blender'"), 'firebaseDatabaseService must not fall back to channel-blender');
+const uploadModalSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/VideoUploadModal.tsx'), 'utf8');
+assert.ok(!uploadModalSrc.includes("'channel-blender'"), 'VideoUploadModal must not fall back to channel-blender');
+
+const authCtxSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/context/AuthContext.tsx'), 'utf8');
+assert.ok(authCtxSrc.includes('sendPasswordResetEmail'), 'AuthContext must support sendPasswordResetEmail');
+const authModalSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/AuthModal.tsx'), 'utf8');
+assert.ok(authModalSrc.includes('Forgot password?'), 'AuthModal must expose Forgot password? recovery UI');
+
+const manifestJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'public/manifest.json'), 'utf8'));
+assert.equal(manifestJson.background_color, '#080D1C', 'PWA manifest background_color must match VIO Dark Navy');
+assert.equal(manifestJson.theme_color, '#155EEF', 'PWA manifest theme_color must match VIO Royal Blue');
+
+const androidManifestXml = fs.readFileSync(
+  path.resolve(process.cwd(), 'android/app/src/main/AndroidManifest.xml'),
+  'utf8'
+);
+assert.ok(
+  androidManifestXml.includes('android:networkSecurityConfig="@xml/network_security_config"'),
+  'AndroidManifest must enforce network_security_config'
+);
+assert.ok(
+  androidManifestXml.includes('android:scheme="viostreaming"'),
+  'AndroidManifest must register deep link scheme'
+);
+assert.ok(
+  fs.existsSync(path.resolve(process.cwd(), 'android/app/src/main/res/xml/network_security_config.xml')),
+  'Android network_security_config.xml must exist'
+);
+
+const mainActivityJava = fs.readFileSync(
+  path.resolve(process.cwd(), 'android/app/src/main/java/com/viostreaming/app/MainActivity.java'),
+  'utf8'
+);
+assert.ok(mainActivityJava.includes('OnBackPressedCallback'), 'MainActivity must handle hardware back navigation');
+assert.ok(mainActivityJava.includes('WebViewListener'), 'MainActivity must use WebViewListener for cold-start deep link flushing');
+assert.ok(mainActivityJava.includes('__vioPendingDeepLink'), 'MainActivity must buffer cold-start deep links');
+assert.ok(!mainActivityJava.includes('AdLoader'), 'MainActivity must not preload unused native AdLoader ads');
+
+const mgmtRoutesSrc = fs.readFileSync(path.resolve(process.cwd(), 'server/managementRoutes.ts'), 'utf8');
+assert.ok(mgmtRoutesSrc.includes("'/media/:mediaId/assets'"), 'Media storage asset cleanup route must be registered');
+assert.ok(mgmtRoutesSrc.includes("r.status === 'pending'"), 'Admin overview must count pending reports');
+assert.ok(mgmtRoutesSrc.includes("new Set(['pending'"), 'Admin report PATCH must support pending status');
+assert.ok(mgmtRoutesSrc.includes('deleteUserAccountStorageAssets'), 'Account deletion must clean up user storage prefixes');
+assert.ok(mgmtRoutesSrc.includes("['followers', 'followerId']"), 'Account deletion must clean up followers by followerId');
+assert.ok(mgmtRoutesSrc.includes("['followers', 'creatorId']"), 'Account deletion must clean up followers by creatorId');
+assert.ok(mgmtRoutesSrc.includes("deleteDocWithFallback('payoutProfiles'"), 'Account deletion must clean up payoutProfiles');
+assert.ok(mgmtRoutesSrc.includes('adminDb.runTransaction'), 'Withdrawals must run inside Firestore transactions');
+
+const serverTsSrc = fs.readFileSync(path.resolve(process.cwd(), 'server.ts'), 'utf8');
+assert.ok(serverTsSrc.includes("app.all('/api/*'"), 'server.ts must return JSON 404 for unmatched /api/* routes');
+
+const rulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+assert.ok(rulesSrc.includes("'suspended'"), 'firestore.rules must include suspended field on channels');
+
+const appHygieneSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+assert.ok(appHygieneSrc.includes('fetchWatchHistory(currentUser.uid)'), 'App must hydrate watchHistory from Firestore on sign-in');
+assert.ok(!appHygieneSrc.includes(': true\n              )}'), 'canPinComments must not allow signed-out guests');
+assert.ok(appHygieneSrc.includes('suspendedChannelsSet'), 'App must exclude suspended channels from discovery feeds');
+
+// 8. Withdrawal state machine transitions
+assert.equal(isValidWithdrawalStatusTransition('pending_admin_review', 'approved').valid, true);
+assert.equal(isValidWithdrawalStatusTransition('pending_admin_review', 'rejected').valid, true);
+assert.equal(isValidWithdrawalStatusTransition('pending_admin_review', 'paid_manual').valid, true);
+assert.equal(isValidWithdrawalStatusTransition('approved', 'paid_manual').valid, true);
+assert.equal(isValidWithdrawalStatusTransition('approved', 'rejected').valid, true);
+assert.equal(isValidWithdrawalStatusTransition('approved', 'pending_admin_review').valid, false);
+assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'rejected').valid, false);
+assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'pending_admin_review').valid, false);
+assert.equal(isValidWithdrawalStatusTransition('rejected', 'paid_manual').valid, false);
+assert.equal(isValidWithdrawalStatusTransition('rejected', 'approved').valid, false);
+assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'paid_manual').valid, true);
+
+const privacyHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/privacy-policy.html'), 'utf8');
+assert.ok(privacyHtml.includes('AdMob'), 'Privacy policy must disclose Google AdMob SDK usage');
+assert.ok(privacyHtml.includes('/delete-account'), 'Privacy policy must document /delete-account path');
+
+assert.ok(fs.existsSync(path.resolve(process.cwd(), '.dockerignore')), '.dockerignore must exist');
+
+const androidColorsPath = path.resolve(process.cwd(), 'android/app/src/main/res/values/colors.xml');
+assert.ok(fs.existsSync(androidColorsPath), 'Android values/colors.xml must exist');
+const androidColorsXml = fs.readFileSync(androidColorsPath, 'utf8');
+assert.ok(androidColorsXml.includes('colorPrimary'), 'colors.xml must define colorPrimary');
+assert.ok(androidColorsXml.includes('colorPrimaryDark'), 'colors.xml must define colorPrimaryDark');
+assert.ok(androidColorsXml.includes('colorAccent'), 'colors.xml must define colorAccent');
+
+assert.equal(
+  fs.existsSync(path.resolve(process.cwd(), 'public/downloads/vio-streaming-debug.apk')),
+  false,
+  'Legacy debug APK must not be bundled inside public/downloads/'
+);
+
+assert.ok(settingsSrc.includes("initialTab = 'account'"), 'SettingsModal must support initialTab prop');
+assert.ok(appHygieneSrc.includes("setSettingsInitialTab('privacy')"), 'App must route /delete-account to privacy tab');
+
+for (const docFile of [
+  'docs/PLAY_STORE_RELEASE_KIT.md',
+  'docs/CLOUD_SCALING_AND_EXPANSION_BLUEPRINT.md',
+  'docs/PROJECT_PROGRESS_TRACKER.md',
+]) {
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), docFile)), `${docFile} must exist`);
+}
+
+console.log('PASS: All monetization, security, playback HMAC, CORS, Android/PWA, and hygiene tests passed.');
+
+

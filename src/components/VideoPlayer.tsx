@@ -187,6 +187,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [bufferedEnd, setBufferedEnd] = useState<number>(0);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [isLoadingMedia, setIsLoadingMedia] = useState<boolean>(false);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(Boolean(video.isMutedAudio));
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -620,15 +621,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const handleManualRetry = useCallback(() => {
     setErrorMessage(null);
     setFailoverIndex(0);
-    setIsLoadingMedia(true);
+    setIsBuffering(false);
     const targetSrc = resolvedVideoUrl || currentSrc;
-    setCurrentSrc(targetSrc);
-    if (videoRef.current) {
-      videoRef.current.src = targetSrc;
-      videoRef.current.load();
-      videoRef.current.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+    if (!targetSrc && !video.sourceObjectPath && !video.hlsManifestUrl) {
+      setIsLoadingMedia(false);
+      setErrorMessage('This video does not have a valid playable stream URL.');
+      return;
     }
-  }, [resolvedVideoUrl, currentSrc]);
+    setIsLoadingMedia(true);
+    if (targetSrc) {
+      setCurrentSrc(targetSrc);
+    }
+    setRetryNonce((n) => n + 1);
+  }, [resolvedVideoUrl, currentSrc, video.sourceObjectPath, video.hlsManifestUrl]);
 
   // Upload local .srt or .vtt file
   const handleSubtitleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1356,15 +1361,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             videoEl.playbackRate = playbackRate;
             videoEl.load();
             videoEl.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+          } else {
+            setIsLoadingMedia(false);
+            setIsBuffering(false);
+            setErrorMessage('Video stream is currently unavailable for playback.');
           }
         })
         .catch((err) => {
           if (cancelled) return;
+          setIsLoadingMedia(false);
+          setIsBuffering(false);
           setErrorMessage(err instanceof Error ? err.message : 'Unable to authorize video playback.');
         });
     } else if (video.hlsManifestUrl && /\.m3u8(\?|$)/i.test(video.hlsManifestUrl)) {
       attachHlsStream(video.hlsManifestUrl, resolvedVideoUrl);
-    } else if (video.url || currentSrc) {
+    } else if (resolvedVideoUrl) {
+      setCurrentSrc(resolvedVideoUrl);
       videoEl.currentTime = 0;
       videoEl.playbackRate = playbackRate;
       videoEl.load();
@@ -1373,13 +1385,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }).catch(() => {
         setIsPlaying(false);
       });
+    } else {
+      setCurrentSrc('');
+      setIsLoadingMedia(false);
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setErrorMessage('This video does not have a valid playable stream URL.');
     }
 
     return () => {
       cancelled = true;
       cleanupHls();
     };
-  }, [video.id, video.url, video.hlsManifestUrl, video.transcodingStatus, video.sourceObjectPath, video.visibility]);
+  }, [video.id, video.url, video.hlsManifestUrl, video.transcodingStatus, video.sourceObjectPath, video.visibility, resolvedVideoUrl, retryNonce]);
+
+  // Prevent infinite loading/buffering spinner when stream stalls
+  useEffect(() => {
+    if ((!isLoadingMedia && !isBuffering) || errorMessage || reconnecting) return;
+    const timeoutId = window.setTimeout(() => {
+      setIsLoadingMedia(false);
+      setIsBuffering(false);
+      setErrorMessage('Video loading timed out. Check your connection or tap Retry Playback.');
+    }, 15000);
+    return () => window.clearTimeout(timeoutId);
+  }, [isLoadingMedia, isBuffering, errorMessage, reconnecting, video.id]);
 
   // Mobile tap (show/hide controls + 3s auto-hide, double-tap left/right 10s seek) & desktop click
   const handleVideoTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {

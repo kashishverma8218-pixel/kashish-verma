@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { serverConfig } from './config';
 import { adminDb, AuthenticatedRequest, extractBearerToken } from './firebaseAdmin';
+import { isVerifiedOwnerOrClaimAdmin } from './monetizationHelpers';
 import { getMediaBucket } from './storageService';
 
 interface PlaybackTokenPayload {
@@ -255,9 +256,15 @@ export function isAuthorizedForMedia(
     return true;
   }
 
-  // Check Firebase ID Token user
+  // Check Firebase ID Token user (creator owner, custom claim admin, or verified owner email)
   if (req.user) {
-    if (req.user.uid === record.ownerId || req.user.admin === true) {
+    const isAdmin = isVerifiedOwnerOrClaimAdmin({
+      uid: req.user.uid,
+      email: req.user.email,
+      emailVerified: req.user.email_verified,
+      customClaimAdmin: req.user.admin,
+    }).isAdmin;
+    if (req.user.uid === record.ownerId || isAdmin) {
       return true;
     }
   }

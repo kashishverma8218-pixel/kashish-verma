@@ -47,11 +47,13 @@ import {
 import { db, auth, storage } from '../firebase';
 import { VideoItem, Channel, Comment, ReelItem, ReelComment, NotificationItem, PlaylistItem } from '../types/video';
 import { CATEGORIES } from '../utils/formatters';
+import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 import {
   sanitizePlayableVideoUrl,
   recordVideoViewOnServer,
   createNotificationOnServer,
 } from './streamingService';
+import { cleanupMediaAssetsFromServer } from './managementService';
 
 // ----------------------------------------------------
 // Error Handling conforming to Firebase Skill Guidelines
@@ -173,6 +175,7 @@ export interface FirestoreChannelRecord {
   avatar: string;
   banner: string;
   verified: boolean;
+  suspended?: boolean;
   subscribersCount: number;
   followersCount: number;
   bio: string;
@@ -203,6 +206,7 @@ export function subscribeChannels(
           avatar: typeof data.avatar === 'string' ? data.avatar : '',
           banner: typeof data.banner === 'string' ? data.banner : '',
           verified: Boolean(data.verified),
+          suspended: Boolean(data.suspended),
           subscribersCount: typeof data.subscribersCount === 'number' ? data.subscribersCount : 0,
           followersCount: typeof data.followersCount === 'number' ? data.followersCount : 0,
           bio: typeof data.bio === 'string' ? data.bio : '',
@@ -260,6 +264,7 @@ export async function upsertChannelDoc(channel: Channel, ownerUid?: string): Pro
         : isCustomClaimAdminCached
         ? Boolean(channel.verified)
         : false,
+      suspended: existingData ? Boolean(existingData.suspended) : false,
       subscribersCount: Math.max(0, Math.floor(channel.subscribersCount ?? existingData?.subscribersCount ?? 0)),
       followersCount: Math.max(0, Math.floor(channel.followersCount ?? existingData?.followersCount ?? 0)),
       bio: (channel.bio || '').slice(0, 1000),
@@ -364,8 +369,8 @@ function mapVideoDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): Video
     title: data.title || 'Untitled',
     description: data.description || '',
     url: videoUrl,
-    poster: data.poster || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
-    channelId: data.channelId || 'channel-blender',
+    poster: data.poster || DEFAULT_POSTER_URL,
+    channelId: data.channelId || (data.ownerId ? `channel-${data.ownerId}` : ''),
     views: data.views || 0,
     likes: data.likes || 0,
     dislikes: data.dislikes || 0,
@@ -587,7 +592,7 @@ export async function addVideoDoc(video: VideoItem): Promise<void> {
     description: video.description || '',
     url: video.url,
     poster: video.poster,
-    channelId: video.channelId || 'channel-blender',
+    channelId: video.channelId || `channel-${ownerId}`,
     views: video.views || 0,
     likes: video.likes || 0,
     dislikes: video.dislikes || 0,
@@ -698,6 +703,7 @@ export async function updateVideoDoc(
 export async function deleteVideoDoc(videoId: string): Promise<void> {
   if (!auth.currentUser?.uid) return;
   const path = `${COLLECTIONS.VIDEOS}/${videoId}`;
+  await cleanupMediaAssetsFromServer(videoId);
   try {
     await deleteDoc(doc(db, COLLECTIONS.VIDEOS, videoId));
   } catch (error) {
@@ -722,8 +728,8 @@ function mapReelDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): (ReelI
     title: data.title || '',
     description: data.description || '',
     videoUrl: sanitizePlayableVideoUrl(rawUrl, d.id, 'reel', true),
-    poster: data.poster || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80',
-    channelId: data.channelId || 'channel-blender',
+    poster: data.poster || DEFAULT_POSTER_URL,
+    channelId: data.channelId || (data.ownerId ? `channel-${data.ownerId}` : ''),
     views: data.views || 0,
     likes: data.likes || 0,
     commentsCount: data.commentsCount || 0,
@@ -876,6 +882,7 @@ export async function updateReelDoc(
 export async function deleteReelDoc(reelId: string): Promise<void> {
   if (!auth.currentUser?.uid) return;
   const path = `${COLLECTIONS.REELS}/${reelId}`;
+  await cleanupMediaAssetsFromServer(reelId);
   try {
     await deleteDoc(doc(db, COLLECTIONS.REELS, reelId));
   } catch (error) {
@@ -902,7 +909,7 @@ export async function addReelDoc(reel: ReelItem): Promise<void> {
     description: reel.description || '',
     videoUrl: reel.videoUrl,
     poster: reel.poster,
-    channelId: reel.channelId || 'channel-blender',
+    channelId: reel.channelId || `channel-${ownerId}`,
     views: reel.views || 0,
     likes: reel.likes || 0,
     commentsCount: reel.commentsCount || 0,
@@ -963,7 +970,7 @@ export function subscribeComments(
           userId: data.userId,
           authorName: data.authorName || 'User',
           authorHandle: data.authorHandle || '@user',
-          authorAvatar: data.authorAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+          authorAvatar: data.authorAvatar || DEFAULT_AVATAR_URL,
           content: data.content || data.text || '',
           timestamp: data.timestamp || 'Just now',
           createdAt: getCreatedAtMillis(data.createdAt),
@@ -1447,6 +1454,9 @@ export async function recordWatchHistory(
 }
 
 export async function fetchWatchHistory(userId: string): Promise<any[]> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) {
+    return [];
+  }
   const path = `${COLLECTIONS.WATCH_HISTORY}?userId=${userId}`;
   try {
     const q = query(
@@ -1809,11 +1819,11 @@ function mapFirestoreChannelDoc(d: QueryDocumentSnapshot | DocumentSnapshot): Ch
     avatar:
       typeof data.avatar === 'string' && data.avatar
         ? data.avatar
-        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80',
+        : DEFAULT_AVATAR_URL,
     banner:
       typeof data.banner === 'string' && data.banner
         ? data.banner
-        : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80',
+        : DEFAULT_BANNER_URL,
     verified: Boolean(data.verified),
     subscribersCount: typeof data.subscribersCount === 'number' ? data.subscribersCount : 0,
     followersCount: typeof data.followersCount === 'number' ? data.followersCount : undefined,

@@ -35,6 +35,7 @@ import {
   SearchSuggestionResults,
   MatchedVideoSuggestion,
 } from '../services/firebaseDatabaseService';
+import { DEFAULT_AVATAR_URL } from '../utils/defaultAssets';
 
 interface NavbarProps {
   onToggleSidebar: () => void;
@@ -629,7 +630,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const avatarUrl =
     userProfile?.photoURL ||
     currentUser?.photoURL ||
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
+    DEFAULT_AVATAR_URL;
 
   useEffect(() => {
     setAvatarFailed(false);

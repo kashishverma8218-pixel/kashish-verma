@@ -181,14 +181,14 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   const preferredChannelId =
     channels.find((c) => currentUser?.uid && c.id === `channel-${currentUser.uid}`)?.id ||
     channels[0]?.id ||
-    'channel-blender';
+    (currentUser?.uid ? `channel-${currentUser.uid}` : '');
   const [channelId, setChannelId] = useState(preferredChannelId);
 
   // Thumbnails
   const DEFAULT_THUMBS = [
-    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
-    'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1200&q=80',
-    'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&q=80',
+    '/assets/defaults/poster-1.svg',
+    '/assets/defaults/poster-2.svg',
+    '/assets/defaults/poster-3.svg',
   ];
   const [autoThumbnails, setAutoThumbnails] = useState<string[]>(DEFAULT_THUMBS);
   const [selectedPoster, setSelectedPoster] = useState<string>(DEFAULT_THUMBS[0]);
@@ -396,7 +396,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       setChannelId(
         channels.find((c) => currentUser?.uid && c.id === `channel-${currentUser.uid}`)?.id ||
           channels[0]?.id ||
-          'channel-blender'
+          (currentUser?.uid ? `channel-${currentUser.uid}` : '')
       );
       setError(null);
     } else {
@@ -2067,7 +2067,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <span>
                       {!currentUser
                         ? 'Sign in with Google or Email/Password to upload and publish your video.'
-                        : 'Demo/local session active: Cloud Storage uploads require a real Firebase account. Sign in with Google to upload.'}
+                        : 'Cloud Storage uploads require an active Firebase account session. Please sign in again to upload.'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

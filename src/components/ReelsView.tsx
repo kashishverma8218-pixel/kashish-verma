@@ -44,7 +44,9 @@ import {
 } from '../services/streamingService';
 import { formatViews } from '../utils/formatters';
 import { ReportModal } from './ReportModal';
+import { EmptyState } from './EmptyState';
 import { useLanguage } from '../context/LanguageContext';
+import { DEFAULT_AVATAR_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 
 export interface ReelsSeries {
   id: string;
@@ -71,10 +73,8 @@ interface ReelsViewProps {
   initialReelId?: string;
 }
 
-const FALLBACK_AVATAR =
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80';
-const FALLBACK_POSTER =
-  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
+const FALLBACK_AVATAR = DEFAULT_AVATAR_URL;
+const FALLBACK_POSTER = DEFAULT_POSTER_URL;
 
 export const ReelsView: React.FC<ReelsViewProps> = ({
   reels,
@@ -107,6 +107,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [reportModalMode, setReportModalMode] = useState<'report' | 'feedback' | null>(null);
+  const [reportCommentTarget, setReportCommentTarget] = useState<ReelComment | null>(null);
   const [clearScreen, setClearScreen] = useState(false);
   const [showCaptions, setShowCaptions] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
@@ -348,6 +349,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               videoEl.load();
             }
             tryAutoplayActiveReel(videoEl, forceMuted);
+          } else {
+            setIsBufferingReel(false);
+            setReelError('This Reel stream is currently unavailable.');
           }
         })
         .catch((err) => {
@@ -359,9 +363,14 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               : 'Unable to authorize playback for this Short / Reel right now.'
           );
         });
-    } else {
+    } else if (activeVideoSrc) {
       setResolvedReelSrc(activeVideoSrc);
       tryAutoplayActiveReel(videoEl, forceMuted);
+    } else {
+      setResolvedReelSrc('');
+      setIsBufferingReel(false);
+      setIsPlaying(false);
+      setReelError('This Reel does not have a valid playable video URL.');
     }
 
     return () => {
@@ -372,6 +381,16 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
       }
     };
   }, [activeIndex, activeReel?.id, activeVideoSrc, playbackRetryKey, tryAutoplayActiveReel]);
+
+  // Prevent infinite buffering spinner if a Reel stalls on load
+  useEffect(() => {
+    if (!isBufferingReel || reelError || !activeReel?.id) return;
+    const timeoutId = window.setTimeout(() => {
+      setIsBufferingReel(false);
+      setReelError('Video loading timed out. Check your connection or tap Retry.');
+    }, 15000);
+    return () => window.clearTimeout(timeoutId);
+  }, [isBufferingReel, reelError, activeReel?.id]);
 
   // Keep playbackRate synchronized when user adjusts speed
   useEffect(() => {
@@ -606,14 +625,17 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
 
   if (!activeReel) {
     return (
-      <div className="flex flex-col items-center justify-center h-full py-20 text-center">
-        <p className="text-base font-bold text-[var(--ink)]">No reels found</p>
-        <button
-          onClick={onNavigateHome}
-          className="mt-4 px-5 py-2.5 rounded-full bg-[#155EEF] text-white font-semibold text-xs"
-        >
-          Back to Home
-        </button>
+      <div className="flex items-center justify-center h-full">
+        <EmptyState
+          icon={Sparkles}
+          title={t('empty.noReelsTitle', 'No Reels available yet')}
+          description={t(
+            'empty.noReelsDesc',
+            'Short vertical videos from creators will appear here once published.'
+          )}
+          actionLabel={t('nav.home', 'Back to Home')}
+          onAction={onNavigateHome}
+        />
       </div>
     );
   }
@@ -1486,11 +1508,12 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             {/* Comments List */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {activeComments.length === 0 ? (
-                <div className="py-12 text-center text-[var(--ink-medium)]">
-                  <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                  <p className="text-xs font-semibold text-[var(--ink)]">No comments yet</p>
-                  <p className="text-[11px] mt-0.5">Be the first to share your thoughts!</p>
-                </div>
+                <EmptyState
+                  compact
+                  icon={MessageCircle}
+                  title={t('empty.noCommentsTitle', 'No comments yet')}
+                  description={t('empty.noCommentsDesc', 'Be the first to share your thoughts!')}
+                />
               ) : (
                 activeComments.map((comment) => (
                   <div key={comment.id} className="flex gap-3 text-xs">
@@ -1516,8 +1539,9 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                         {comment.content}
                       </p>
 
-                      <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--ink-medium)]">
+                      <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-[var(--ink-medium)]">
                         <button
+                          type="button"
                           onClick={() => onLikeComment(activeReel.id, comment.id)}
                           className={`flex items-center gap-1 min-h-[28px] hover:text-[#EF4444] transition-colors ${
                             comment.userLiked ? 'text-[#EF4444] font-bold' : ''
@@ -1527,6 +1551,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                             className={`h-3.5 w-3.5 ${comment.userLiked ? 'fill-[#EF4444]' : ''}`}
                           />
                           <span className="tabular-nums">{comment.likes}</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Report comment"
+                          aria-label="Report comment"
+                          onClick={() => setReportCommentTarget(comment)}
+                          className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-md hover:text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                        >
+                          <Flag className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
@@ -1622,14 +1655,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               {/* Playlists Container */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
                 {dynamicSeries.length === 0 ? (
-                  <div className="py-12 text-center space-y-2">
-                    <p className="text-sm font-semibold text-[var(--ink)]">
-                      No Reels series available yet
-                    </p>
-                    <p className="text-xs text-[var(--ink-medium)]">
-                      Upload Reels to start building vertical creator collections.
-                    </p>
-                  </div>
+                  <EmptyState
+                    compact
+                    icon={Layers}
+                    title={t('empty.noSeriesTitle', 'No Reels series available yet')}
+                    description={t(
+                      'empty.noSeriesDesc',
+                      'Upload Reels to start building vertical creator collections.'
+                    )}
+                  />
                 ) : (
                   dynamicSeries.map((series) => {
                     const seriesReels = reels.filter((r) => series.reelIds.includes(r.id));
@@ -1731,15 +1765,22 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         );
       })()}
 
-      {/* Reel Report & Feedback Modal */}
-      {activeReel && (
+      {/* Reel & Comment Report / Feedback Modal */}
+      {(activeReel || reportCommentTarget) && (
         <ReportModal
-          isOpen={reportModalMode !== null}
-          onClose={() => setReportModalMode(null)}
-          targetId={activeReel.id}
-          targetType="reel"
-          targetTitle={activeReel.title}
-          mode={reportModalMode || 'report'}
+          isOpen={reportModalMode !== null || reportCommentTarget !== null}
+          onClose={() => {
+            setReportModalMode(null);
+            setReportCommentTarget(null);
+          }}
+          targetId={reportCommentTarget ? reportCommentTarget.id : activeReel.id}
+          targetType={reportCommentTarget ? 'comment' : 'reel'}
+          targetTitle={
+            reportCommentTarget
+              ? `${reportCommentTarget.authorName}: ${reportCommentTarget.content.slice(0, 60)}`
+              : activeReel.title
+          }
+          mode={reportCommentTarget ? 'report' : reportModalMode || 'report'}
         />
       )}
     </div>

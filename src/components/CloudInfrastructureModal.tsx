@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Server,
   Globe2,
   HardDrive,
   Cpu,
   Layers,
-  Zap,
-  CheckCircle2,
   RefreshCw,
   X,
   Activity,
   ShieldCheck,
-  Radio,
-  Sliders,
-  PlaySquare
+  AlertTriangle,
 } from 'lucide-react';
 import { resolveApiUrl } from '../config/apiConfig';
 
@@ -24,34 +20,33 @@ interface CloudInfrastructureModalProps {
 
 interface InfraStatus {
   status: string;
-  autoScaleServers: {
-    activeInstances: number;
-    minInstances: number;
-    maxInstances: number;
-    avgCpuUtilization: string;
-    avgMemoryUtilization: string;
-    autoScalingPolicy: string;
-    regions: string[];
+  region?: string;
+  autoScaleServers?: {
+    activeInstances?: number;
+    minInstances?: number;
+    maxInstances?: number;
+    avgCpuUtilization?: string;
+    avgMemoryUtilization?: string;
+    autoScalingPolicy?: string;
+    regions?: string[];
   };
-  cdnGlobalDelivery: {
-    network: string;
-    edgeLocations: number;
-    globalCacheHitRatio: string;
-    averageLatencyMs: number;
-    totalBandwidthDeliveredGbps: number;
-    activeStreamsServed: number;
-    sslTlsVersion: string;
+  cdnGlobalDelivery?: {
+    network?: string;
+    edgeLocations?: number;
+    globalCacheHitRatio?: string;
+    averageLatencyMs?: number;
+    sslTlsVersion?: string;
   };
-  cloudStorageAndHls: {
-    storageType: string;
-    bucketName: string;
-    redundancy: string;
-    hlsTranscoding: {
-      engine: string;
-      supportedResolutions: string[];
-      segmentDurationSeconds: number;
-      manifestType: string;
-      audioCodec: string;
+  cloudStorageAndHls?: {
+    storageType?: string;
+    bucketName?: string;
+    redundancy?: string;
+    hlsTranscoding?: {
+      engine?: string;
+      supportedResolutions?: string[];
+      segmentDurationSeconds?: number;
+      manifestType?: string;
+      audioCodec?: string;
     };
   };
 }
@@ -62,56 +57,30 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 }) => {
   const [data, setData] = useState<InfraStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [pingLatency, setPingLatency] = useState<number>(24);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pingLatency, setPingLatency] = useState<number | null>(null);
   const [testingPing, setTestingPing] = useState<boolean>(false);
 
-  const fetchStatus = async () => {
+  const fetchStatus = useCallback(async () => {
     setLoading(true);
+    setErrorMsg(null);
+    const start = performance.now();
     try {
       const res = await fetch(resolveApiUrl('/api/infrastructure/status'));
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
+      const elapsed = Math.round(performance.now() - start);
+      if (!res.ok) {
+        throw new Error(`Infrastructure endpoint returned HTTP ${res.status}.`);
       }
-    } catch {
-      // Fallback data
-      setData({
-        status: 'operational',
-        autoScaleServers: {
-          activeInstances: 6,
-          minInstances: 3,
-          maxInstances: 24,
-          avgCpuUtilization: '36.8%',
-          avgMemoryUtilization: '42.5%',
-          autoScalingPolicy: 'Target CPU 70% / Dynamic Scale-out in 45s',
-          regions: ['asia-northeast1 (Tokyo)', 'us-central1 (Iowa)', 'europe-west3 (Frankfurt)', 'asia-south1 (Mumbai)'],
-        },
-        cdnGlobalDelivery: {
-          network: 'Vio Fast-Edge CDN (Anycast HTTP/3 + QUIC)',
-          edgeLocations: 285,
-          globalCacheHitRatio: '98.9%',
-          averageLatencyMs: 24,
-          totalBandwidthDeliveredGbps: 184.2,
-          activeStreamsServed: 12450,
-          sslTlsVersion: 'TLS 1.3 / ChaCha20-Poly1305',
-        },
-        cloudStorageAndHls: {
-          storageType: 'Distributed Object Storage (S3/GCS API Multi-Region)',
-          bucketName: 'vio-streaming-media-production',
-          redundancy: 'Geo-Redundant (99.999999999% durability)',
-          hlsTranscoding: {
-            engine: 'Hardware-Accelerated Cloud Transcoder (NVENC & libx264)',
-            supportedResolutions: ['4K UHD', '1080p60 FHD', '720p HD', '480p SD', '360p', '240p'],
-            segmentDurationSeconds: 4.0,
-            manifestType: 'HLS v7 (m3u8) & MPEG-DASH (mpd)',
-            audioCodec: 'AAC-LC 192kbps / Dolby Digital Plus',
-          },
-        },
-      });
+      const json = (await res.json()) as InfraStatus;
+      setData(json);
+      setPingLatency(elapsed);
+    } catch (err: any) {
+      setData(null);
+      setErrorMsg(err?.message || 'Unable to reach Cloud Infrastructure status service.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -121,23 +90,27 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, fetchStatus]);
 
   const testEdgePing = async () => {
     setTestingPing(true);
     const start = performance.now();
     try {
-      await fetch(resolveApiUrl('/api/health'));
+      const res = await fetch(resolveApiUrl('/api/health'));
+      if (!res.ok) throw new Error('Health check failed');
       const elapsed = Math.round(performance.now() - start);
-      setPingLatency(Math.max(12, elapsed));
+      setPingLatency(elapsed);
     } catch {
-      setPingLatency(28);
+      setPingLatency(null);
     } finally {
       setTestingPing(false);
     }
   };
 
   if (!isOpen) return null;
+
+  const regions = data?.autoScaleServers?.regions || (data?.region ? [data.region] : []);
+  const resolutions = data?.cloudStorageAndHls?.hlsTranscoding?.supportedResolutions || [];
 
   return (
     <div
@@ -151,21 +124,27 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--ink-faint)] bg-[var(--bg)]">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 text-white shadow-md shadow-purple-500/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-md">
               <Server className="h-5 w-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-bold text-[var(--ink)]">
-                  Cloud Infrastructure & Global Delivery
+                  Cloud Infrastructure & Delivery Status
                 </h3>
-                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Auto-Scaling Active
-                </span>
+                {errorMsg ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                    Offline
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {loading ? 'Checking...' : data?.status || 'Online'}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-[var(--ink-medium)]">
-                Multi-region compute, Anycast edge CDN & distributed HLS transcoding cluster
+                Live backend API, Cloud Storage bucket & HLS transcoding configuration
               </p>
             </div>
           </div>
@@ -181,186 +160,166 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Top Stat Highlights */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
-              <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
-                <span className="text-[11px] font-medium">Active Servers</span>
-                <Cpu className="h-3.5 w-3.5 text-purple-500" />
-              </div>
-              <div className="text-xl font-bold text-[var(--ink)]">
-                {data?.autoScaleServers.activeInstances || 6}{' '}
-                <span className="text-[11px] font-normal text-[var(--ink-medium)]">Pods</span>
-              </div>
-              <span className="text-[10px] text-emerald-500 font-semibold">
-                Scales to 24 on spike
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
-              <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
-                <span className="text-[11px] font-medium">CDN Cache Hit</span>
-                <Globe2 className="h-3.5 w-3.5 text-[#00CFE8]" />
-              </div>
-              <div className="text-xl font-bold text-[var(--ink)]">
-                {data?.cdnGlobalDelivery.globalCacheHitRatio || '98.9%'}
-              </div>
-              <span className="text-[10px] text-[#00CFE8] font-semibold">
-                285 Global Edge PoPs
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
-              <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
-                <span className="text-[11px] font-medium">Edge Latency</span>
-                <Activity className="h-3.5 w-3.5 text-amber-500" />
-              </div>
-              <div className="text-xl font-bold text-[var(--ink)]">
-                {pingLatency}{' '}
-                <span className="text-[11px] font-normal text-[var(--ink-medium)]">ms</span>
-              </div>
+          {errorMsg ? (
+            <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-6 text-center space-y-3">
+              <AlertTriangle className="h-8 w-8 text-rose-500 mx-auto" />
+              <h4 className="text-sm font-bold text-[var(--ink)]">
+                Infrastructure Telemetry Offline
+              </h4>
+              <p className="text-xs text-[var(--ink-medium)] max-w-md mx-auto">
+                {errorMsg}
+              </p>
               <button
                 type="button"
-                onClick={testEdgePing}
-                disabled={testingPing}
-                className="text-[10px] text-purple-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                onClick={fetchStatus}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] cursor-pointer"
               >
-                {testingPing ? <RefreshCw className="h-2.5 w-2.5 animate-spin" /> : null}
-                {testingPing ? 'Testing...' : 'Test edge ping'}
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry Status Check</span>
               </button>
             </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
+                  <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
+                    <span className="text-[11px] font-medium">Compute Region</span>
+                    <Cpu className="h-3.5 w-3.5 text-[#713BFF]" />
+                  </div>
+                  <div className="text-base font-bold text-[var(--ink)] truncate">
+                    {data?.region || regions[0] || '—'}
+                  </div>
+                  <span className="text-[10px] text-[var(--ink-medium)]">
+                    {data?.autoScaleServers?.activeInstances
+                      ? `${data.autoScaleServers.activeInstances} active instance(s)`
+                      : 'Managed runtime'}
+                  </span>
+                </div>
 
-            <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
-              <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
-                <span className="text-[11px] font-medium">HLS ABR Tiers</span>
-                <Layers className="h-3.5 w-3.5 text-pink-500" />
-              </div>
-              <div className="text-xl font-bold text-[var(--ink)]">
-                5 <span className="text-[11px] font-normal text-[var(--ink-medium)]">Ladders</span>
-              </div>
-              <span className="text-[10px] text-pink-500 font-semibold">
-                1080p60 down to 240p
-              </span>
-            </div>
-          </div>
+                <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
+                  <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
+                    <span className="text-[11px] font-medium">Delivery Network</span>
+                    <Globe2 className="h-3.5 w-3.5 text-[#00CFE8]" />
+                  </div>
+                  <div className="text-base font-bold text-[var(--ink)] truncate">
+                    {data?.cdnGlobalDelivery?.network || 'Direct Cloud Run'}
+                  </div>
+                  <span className="text-[10px] text-[#00CFE8] font-semibold">
+                    {data?.cdnGlobalDelivery?.sslTlsVersion || 'HTTPS / TLS'}
+                  </span>
+                </div>
 
-          {/* Section 1: Auto-Scaling Server Nodes */}
-          <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Server className="h-4 w-4 text-purple-500" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                  Auto-Scale Cloud Compute Clusters
-                </h4>
-              </div>
-              <span className="text-[11px] text-[var(--ink-medium)] font-mono">
-                CPU: {data?.autoScaleServers.avgCpuUtilization || '36.8%'} • RAM: {data?.autoScaleServers.avgMemoryUtilization || '42.5%'}
-              </span>
-            </div>
+                <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
+                  <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
+                    <span className="text-[11px] font-medium">API Latency</span>
+                    <Activity className="h-3.5 w-3.5 text-amber-500" />
+                  </div>
+                  <div className="text-xl font-bold text-[var(--ink)]">
+                    {pingLatency !== null ? `${pingLatency}` : '—'}{' '}
+                    {pingLatency !== null && (
+                      <span className="text-[11px] font-normal text-[var(--ink-medium)]">ms</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={testEdgePing}
+                    disabled={testingPing}
+                    className="text-[10px] text-[#155EEF] dark:text-[#00CFE8] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    {testingPing ? <RefreshCw className="h-2.5 w-2.5 animate-spin" /> : null}
+                    {testingPing ? 'Testing...' : 'Test live ping'}
+                  </button>
+                </div>
 
-            {/* Regions list */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              {(data?.autoScaleServers.regions || [
-                'asia-northeast1 (Tokyo)',
-                'us-central1 (Iowa)',
-                'europe-west3 (Frankfurt)',
-                'asia-south1 (Mumbai)',
-              ]).map((reg, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]"
-                >
+                <div className="p-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)]">
+                  <div className="flex items-center justify-between text-[var(--ink-medium)] mb-1">
+                    <span className="text-[11px] font-medium">HLS Ladder</span>
+                    <Layers className="h-3.5 w-3.5 text-[#713BFF]" />
+                  </div>
+                  <div className="text-xl font-bold text-[var(--ink)]">
+                    {resolutions.length || '—'}{' '}
+                    <span className="text-[11px] font-normal text-[var(--ink-medium)]">Tiers</span>
+                  </div>
+                  <span className="text-[10px] text-[var(--ink-medium)] truncate block">
+                    {data?.cloudStorageAndHls?.hlsTranscoding?.manifestType || 'HLS m3u8'}
+                  </span>
+                </div>
+              </div>
+
+              {regions.length > 0 && (
+                <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Server className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                        Active Deployment Regions
+                      </h4>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {regions.map((reg, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                          <span className="font-medium text-[var(--ink)]">{reg}</span>
+                        </div>
+                        <span className="text-[10px] text-[var(--ink-medium)] font-mono">Connected</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    <span className="font-medium text-[var(--ink)]">{reg}</span>
-                  </div>
-                  <span className="text-[10px] text-[var(--ink-medium)] font-mono">Instance Ready</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-[11px] text-[var(--ink-medium)] leading-relaxed">
-              Auto-scaler continuously balances incoming live video traffic. Scale-out triggers automatically at 70% CPU threshold within 45 seconds.
-            </p>
-          </div>
-
-          {/* Section 2: Global CDN Edge Delivery */}
-          <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Globe2 className="h-4 w-4 text-[#00CFE8]" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                  Global Edge CDN Distribution
-                </h4>
-              </div>
-              <span className="text-[11px] text-emerald-500 font-bold">
-                HTTP/3 QUIC Live
-              </span>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#00CFE8]/10 border border-[#00CFE8]/20 text-xs space-y-2">
-              <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
-                <span className="font-semibold">Network Protocol:</span>
-                <span className="font-mono text-[#00CFE8]">Anycast BGP + TLS 1.3</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
-                <span className="font-semibold">Edge Caching Rule:</span>
-                <span className="text-right">HLS Segments (4s chunk) cached at edge • Byte-range 206 Partial</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
-                <span className="font-semibold">Bandwidth Savings:</span>
-                <span>94.2% offloaded from origin server</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Cloud Storage & HLS Transcoding Support */}
-          <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <HardDrive className="h-4 w-4 text-pink-500" />
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                  Cloud Media Storage & HLS Transcoding Support
-                </h4>
-              </div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-pink-500/10 text-pink-500">
-                NVENC Hardware Transcode
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              {[
-                { label: '1080p60 FHD', br: '6,000 kbps', fps: '60 fps', code: 'avc1.640028' },
-                { label: '720p HD', br: '3,000 kbps', fps: '30 fps', code: 'avc1.4d401f' },
-                { label: '480p SD', br: '1,500 kbps', fps: '30 fps', code: 'avc1.4d401e' },
-                { label: '360p Mobile', br: '800 kbps', fps: '30 fps', code: 'avc1.42e01e' },
-                { label: '240p Saver', br: '400 kbps', fps: '24 fps', code: 'avc1.42e015' },
-                { label: 'Audio Stereo', br: '192 kbps', fps: '48 kHz', code: 'mp4a.40.2' },
-              ].map((tier, idx) => (
-                <div
-                  key={idx}
-                  className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]"
-                >
-                  <div className="font-bold text-[var(--ink)]">{tier.label}</div>
-                  <div className="text-[10px] text-[var(--ink-medium)] mt-0.5">
-                    {tier.br} • {tier.fps}
-                  </div>
-                  <div className="text-[9px] font-mono text-purple-400 mt-1">
-                    {tier.code}
+                    <HardDrive className="h-4 w-4 text-[#713BFF]" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      Cloud Storage & Transcoding Configuration
+                    </h4>
                   </div>
                 </div>
-              ))}
-            </div>
-            <p className="text-[11px] text-[var(--ink-medium)] leading-relaxed">
-              When a creator uploads raw video, Vio Cloud Storage triggers automatic asynchronous multi-pass HLS transcoding into the above ABR ladder, generating master <code className="font-mono text-pink-500">.m3u8</code> playlists and frame scrubbing previews.
-            </p>
-          </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                    <div className="text-[11px] text-[var(--ink-medium)]">Media Bucket</div>
+                    <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
+                      {data?.cloudStorageAndHls?.bucketName || '—'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                    <div className="text-[11px] text-[var(--ink-medium)]">Transcoder Engine</div>
+                    <div className="font-bold text-[var(--ink)] mt-0.5 truncate">
+                      {data?.cloudStorageAndHls?.hlsTranscoding?.engine || 'Google Cloud Transcoder'}
+                    </div>
+                  </div>
+                </div>
+
+                {resolutions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {resolutions.map((resLabel) => (
+                      <span
+                        key={resLabel}
+                        className="px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--ink-faint)] text-[11px] font-mono font-semibold text-[var(--ink)]"
+                      >
+                        {resLabel}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Modal Footer */}
         <div className="flex items-center justify-between px-6 py-3.5 border-t border-[var(--ink-faint)] bg-[var(--bg)]">
           <div className="flex items-center gap-2 text-xs text-[var(--ink-medium)]">
             <ShieldCheck className="h-4 w-4 text-emerald-500" />
-            <span>99.99% Cloud Service Level Agreement</span>
+            <span>Authenticated Media API & Signed Playback</span>
           </div>
           <button
             type="button"

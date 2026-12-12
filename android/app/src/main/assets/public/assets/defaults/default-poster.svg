@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" fill="none">
+  <defs>
+    <linearGradient id="vioPosterBg" x1="0" y1="0" x2="1280" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#080D1C"/>
+      <stop offset="55%" stop-color="#10225A"/>
+      <stop offset="100%" stop-color="#28165C"/>
+    </linearGradient>
+    <linearGradient id="vioPrism" x1="560" y1="270" x2="740" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#155EEF"/>
+      <stop offset="50%" stop-color="#713BFF"/>
+      <stop offset="100%" stop-color="#00CFE8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#vioPosterBg)"/>
+  <circle cx="640" cy="360" r="170" fill="#155EEF" fill-opacity="0.14"/>
+  <circle cx="640" cy="360" r="110" fill="#080D1C" fill-opacity="0.72" stroke="url(#vioPrism)" stroke-width="4"/>
+  <path d="M616 318L688 360L616 402V318Z" fill="url(#vioPrism)"/>
+</svg>
