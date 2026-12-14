@@ -1,0 +1,59 @@
+name: Scheduled Firestore & Backup Verification
+
+on:
+  schedule:
+    # Weekly Sunday 03:00 UTC export (enable only after configuring GCP WIF secrets in Phase 2)
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: 'Run verification only without creating a new export'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  firestore-backup:
+    name: Export & Verify Firestore Database
+    runs-on: ubuntu-latest
+    # Safe guard: runs only when GCP Workload Identity secrets are configured by owner
+    if: ${{ vars.GCP_BACKUP_ENABLED == 'true' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_BACKUP_SERVICE_ACCOUNT }}
+
+      - name: Set up Google Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run Firestore backup export
+        if: ${{ inputs.verify_only != 'true' }}
+        env:
+          GCP_PROJECT_ID: gen-lang-client-0261415020
+          FIRESTORE_DATABASE_ID: ai-studio-lumentubevideost-c37b5f45-474f-48b4-9ce1-a2efcf683527
+          BACKUP_BUCKET: ${{ vars.GCP_BACKUP_BUCKET }}
+        run: |
+          chmod +x scripts/backup-firestore.sh
+          ./scripts/backup-firestore.sh
+
+      - name: Verify backup metadata and bucket health
+        env:
+          GCP_PROJECT_ID: gen-lang-client-0261415020
+          FIRESTORE_DATABASE_ID: ai-studio-lumentubevideost-c37b5f45-474f-48b4-9ce1-a2efcf683527
+          GCS_BUCKET_NAME: gen-lang-client-0261415020.firebasestorage.app
+          BACKUP_BUCKET: ${{ vars.GCP_BACKUP_BUCKET }}
+        run: |
+          chmod +x scripts/verify-backup-restore.sh
+          ./scripts/verify-backup-restore.sh

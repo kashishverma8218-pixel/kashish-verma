@@ -13,6 +13,7 @@
         "bannerURL": { "type": "string", "description": "Channel header banner image URL" },
         "bio": { "type": "string", "description": "User bio or channel description" },
         "subscribersCount": { "type": "number", "description": "Total subscriber count" },
+        "blockedChannelIds": { "type": "array", "items": { "type": "string" }, "description": "Blocked creator channel IDs" },
         "role": { "type": "string", "description": "User role: user, creator, admin" },
         "createdAt": { "type": "number", "description": "Account creation timestamp" }
       },
@@ -73,6 +74,7 @@
         "likes": { "type": "number", "description": "Like counter" },
         "commentsCount": { "type": "number", "description": "Comments counter" },
         "sharesCount": { "type": "number", "description": "Share counter" },
+        "lastCommentId": { "type": "string", "description": "Last atomic comment ID linked to commentsCount" },
         "status": { "type": "string", "description": "published, draft" },
         "visibility": { "type": "string", "description": "public, unlisted, private" },
         "category": { "type": "string", "description": "Content category e.g. Gaming" },
@@ -112,11 +114,30 @@
         "likes": { "type": "number", "description": "Number of likes" },
         "dislikes": { "type": "number", "description": "Number of dislikes" },
         "repliesCount": { "type": "number", "description": "Number of replies" },
+        "lastReplyId": { "type": "string", "description": "Last atomic reply ID linked to repliesCount" },
         "isPinned": { "type": "boolean", "description": "Whether comment is pinned by creator" },
         "isEdited": { "type": "boolean", "description": "Whether comment has been edited" },
         "createdAt": { "type": "number", "description": "Creation timestamp" }
       },
       "required": ["id", "targetId", "userId", "text"]
+    },
+    "CommentReply": {
+      "title": "CommentReply",
+      "description": "Reply document stored under /comments/{commentId}/replies/{replyId}",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique reply ID" },
+        "commentId": { "type": "string", "description": "Parent comment ID" },
+        "userId": { "type": "string", "description": "Reply author UID" },
+        "authorName": { "type": "string", "description": "Author display name" },
+        "authorHandle": { "type": "string", "description": "Author handle" },
+        "authorAvatar": { "type": "string", "description": "Author avatar URL" },
+        "content": { "type": "string", "description": "Reply text content" },
+        "likes": { "type": "number", "description": "Number of likes" },
+        "timestamp": { "type": "string", "description": "Display timestamp label" },
+        "createdAt": { "type": "number", "description": "Creation timestamp" }
+      },
+      "required": ["id", "commentId", "userId", "content", "createdAt"]
     },
     "Like": {
       "title": "Like",
@@ -142,6 +163,7 @@
         "channelId": { "type": "string", "description": "Creator channel ID" },
         "channelName": { "type": "string", "description": "Channel display name" },
         "channelAvatar": { "type": "string", "description": "Channel avatar image URL" },
+        "notificationBell": { "type": "string", "description": "Notification bell preference: all, personalized, none" },
         "createdAt": { "type": "number", "description": "Subscription timestamp" }
       },
       "required": ["id", "userId", "channelId"]
@@ -196,6 +218,45 @@
         "watchedAt": { "type": "number", "description": "Timestamp of viewing" }
       },
       "required": ["id", "userId", "videoId"]
+    },
+    "WatchLater": {
+      "title": "WatchLater",
+      "description": "User Watch Later video entry synced across devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID composed of userId_videoId" },
+        "userId": { "type": "string", "description": "Owner user UID" },
+        "videoId": { "type": "string", "description": "Saved video ID" },
+        "createdAt": { "type": "number", "description": "Saved timestamp" }
+      },
+      "required": ["id", "userId", "videoId", "createdAt"]
+    },
+    "SavedReel": {
+      "title": "SavedReel",
+      "description": "User saved Reel bookmark synced across devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID composed of userId_reelId" },
+        "userId": { "type": "string", "description": "Owner user UID" },
+        "reelId": { "type": "string", "description": "Saved reel ID" },
+        "createdAt": { "type": "number", "description": "Saved timestamp" }
+      },
+      "required": ["id", "userId", "reelId", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User timestamp marker and note on a video",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique bookmark ID" },
+        "userId": { "type": "string", "description": "Owner user UID" },
+        "videoId": { "type": "string", "description": "Target video ID" },
+        "time": { "type": "number", "description": "Timestamp position in seconds" },
+        "label": { "type": "string", "description": "Bookmark note label" },
+        "thumbnailUrl": { "type": "string", "description": "Optional video thumbnail URL" },
+        "createdAt": { "type": "number", "description": "Creation timestamp" }
+      },
+      "required": ["id", "userId", "videoId", "time", "label", "createdAt"]
     },
     "Playlist": {
       "title": "Playlist",
@@ -348,12 +409,47 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["creatorUid", "method", "account", "updatedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Privileged platform administrator registry (server/console managed only)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "addedAt": { "type": "number" }
+      },
+      "required": ["uid"]
+    },
+    "ViewLog": {
+      "title": "ViewLog",
+      "description": "Server-side 15-minute view deduplication record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "videoId": { "type": "string" },
+        "collectionName": { "type": "string" },
+        "lastViewedAt": { "type": "number" }
+      },
+      "required": ["uid", "videoId", "lastViewedAt"]
+    },
+    "WithdrawalLock": {
+      "title": "WithdrawalLock",
+      "description": "Server-side transactional concurrency lock for creator withdrawals",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "requestId": { "type": "string" },
+        "lockedAt": { "type": "number" }
+      },
+      "required": ["uid", "lockedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "User profile records with public read and owner-restricted write"
+      "description": "User profile records with owner-or-admin read and owner-restricted write"
     },
     "/videos/{videoId}": {
       "schema": "Video",
@@ -367,6 +463,10 @@
       "schema": "Comment",
       "description": "User comments on videos and reels with author-restricted edits"
     },
+    "/comments/{commentId}/replies/{replyId}": {
+      "schema": "CommentReply",
+      "description": "Threaded replies under a comment with atomic parent repliesCount sync"
+    },
     "/likes/{likeId}": {
       "schema": "Like",
       "description": "User like and dislike records keyed by userId_targetId"
@@ -377,15 +477,27 @@
     },
     "/followers/{followerId}": {
       "schema": "Follower",
-      "description": "User follower relations for channels and creators"
+      "description": "User follower relations for channels and creators keyed by followerId_creatorId"
     },
     "/notifications/{notificationId}": {
       "schema": "Notification",
-      "description": "User notifications with read status and actor metadata"
+      "description": "User notifications (cross-user alerts created server-side via Admin SDK)"
     },
     "/watchHistory/{historyId}": {
       "schema": "WatchHistory",
       "description": "User video watch progress and history records"
+    },
+    "/watchLater/{watchLaterId}": {
+      "schema": "WatchLater",
+      "description": "User Watch Later items keyed by userId_videoId"
+    },
+    "/savedReels/{savedReelId}": {
+      "schema": "SavedReel",
+      "description": "User saved Reels keyed by userId_reelId"
+    },
+    "/bookmarks/{bookmarkId}": {
+      "schema": "Bookmark",
+      "description": "User video moment bookmarks and notes"
     },
     "/playlists/{playlistId}": {
       "schema": "Playlist",
@@ -413,15 +525,27 @@
     },
     "/revenueLedger/{entryId}": {
       "schema": "RevenueLedgerEntry",
-      "description": "Server-managed creator revenue ledger entries (Admin SDK access only)"
+      "description": "Server-managed creator revenue ledger entries (creator-read / server-write)"
     },
     "/withdrawalRequests/{requestId}": {
       "schema": "WithdrawalRequest",
-      "description": "Server-managed creator withdrawal requests (Admin SDK transactional access only)"
+      "description": "Server-managed creator withdrawal requests (creator-read / server-write)"
     },
     "/payoutProfiles/{uid}": {
       "schema": "PayoutProfile",
-      "description": "Server-managed creator payout profiles (Admin SDK access only)"
+      "description": "Server-managed creator payout profiles (owner-read / server-write)"
+    },
+    "/admins/{uid}": {
+      "schema": "AdminEntry",
+      "description": "Administrator role registry (server/console write only)"
+    },
+    "/viewLogs/{logId}": {
+      "schema": "ViewLog",
+      "description": "Server-managed view deduplication logs"
+    },
+    "/withdrawalLocks/{uid}": {
+      "schema": "WithdrawalLock",
+      "description": "Server-managed transactional locks for payout requests"
     }
   }
 }

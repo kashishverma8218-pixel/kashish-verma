@@ -630,6 +630,9 @@ export function createManagementRouter(): express.Router {
         const userOwnedCollections: Array<[string, string]> = [
           ['playlists', 'userId'],
           ['watchHistory', 'userId'],
+          ['watchLater', 'userId'],
+          ['savedReels', 'userId'],
+          ['bookmarks', 'userId'],
           ['notifications', 'userId'],
           ['subscriptions', 'userId'],
           ['followers', 'followerId'],

@@ -971,10 +971,11 @@ export async function createNotificationOnServer(notification: {
         mode: data.mode,
       };
     }
+    const isSelfNotification = notification.userId === auth.currentUser?.uid;
     if (res.status >= 500 || data.code === 'FIRESTORE_ADMIN_PERMISSION_DENIED') {
       return {
         success: false,
-        fallbackToClient: true,
+        fallbackToClient: isSelfNotification,
       };
     }
     throw new StreamingServiceError(
@@ -988,7 +989,7 @@ export async function createNotificationOnServer(notification: {
     }
     return {
       success: false,
-      fallbackToClient: true,
+      fallbackToClient: notification.userId === auth.currentUser?.uid,
     };
   }
 }

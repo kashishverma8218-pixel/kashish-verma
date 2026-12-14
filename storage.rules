@@ -63,6 +63,27 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
+    // REELS UPLOADS (MP4, MOV, WebM, M4V up to 500 MB)
+    match /reels/{uid}/{allPaths=**} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create, update: if isOwner(uid)
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 500 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('video/(mp4|quicktime|webm|x-m4v)');
+
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // TRANSCODED HLS SEGMENTS & MANIFESTS (Server/Transcoder-written, owner/admin readable/deletable)
+    match /processed/{uid}/{allPaths=**} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if false;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
     // DEFAULT SECURITY
     match /{allPaths=**} {
       allow read, write: if false;

@@ -1,0 +1,44 @@
+{
+  "lifecycle": {
+    "rule": [
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "isLive": false,
+          "numNewerVersions": 3,
+          "daysSinceNoncurrentTime": 30
+        }
+      },
+      {
+        "action": {
+          "type": "AbortIncompleteMultipartUpload"
+        },
+        "condition": {
+          "age": 1
+        }
+      },
+      {
+        "action": {
+          "type": "SetStorageClass",
+          "storageClass": "COLDLINE"
+        },
+        "condition": {
+          "age": 30,
+          "matchesPrefix": ["backups/"]
+        }
+      },
+      {
+        "action": {
+          "type": "SetStorageClass",
+          "storageClass": "ARCHIVE"
+        },
+        "condition": {
+          "age": 180,
+          "matchesPrefix": ["backups/"]
+        }
+      }
+    ]
+  }
+}

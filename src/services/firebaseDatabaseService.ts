@@ -45,7 +45,7 @@ import {
   UploadTask
 } from 'firebase/storage';
 import { db, auth, storage } from '../firebase';
-import { VideoItem, Channel, Comment, ReelItem, ReelComment, NotificationItem, PlaylistItem } from '../types/video';
+import { VideoItem, Channel, Comment, CommentReply, Bookmark, ReelItem, ReelComment, NotificationItem, PlaylistItem } from '../types/video';
 import { CATEGORIES } from '../utils/formatters';
 import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 import {
@@ -118,6 +118,9 @@ export const COLLECTIONS = {
   FOLLOWERS: 'followers',
   NOTIFICATIONS: 'notifications',
   WATCH_HISTORY: 'watchHistory',
+  WATCH_LATER: 'watchLater',
+  SAVED_REELS: 'savedReels',
+  BOOKMARKS: 'bookmarks',
   PLAYLISTS: 'playlists',
   ANALYTICS: 'analytics',
   REPORTS: 'reports',
@@ -265,8 +268,8 @@ export async function upsertChannelDoc(channel: Channel, ownerUid?: string): Pro
         ? Boolean(channel.verified)
         : false,
       suspended: existingData ? Boolean(existingData.suspended) : false,
-      subscribersCount: Math.max(0, Math.floor(channel.subscribersCount ?? existingData?.subscribersCount ?? 0)),
-      followersCount: Math.max(0, Math.floor(channel.followersCount ?? existingData?.followersCount ?? 0)),
+      subscribersCount: existingData ? Math.max(0, Math.floor(existingData.subscribersCount ?? 0)) : 0,
+      followersCount: existingData ? Math.max(0, Math.floor(existingData.followersCount ?? 0)) : 0,
       bio: (channel.bio || '').slice(0, 1000),
       joinedDate: (channel.joinedDate || existingData?.joinedDate || 'Joined recently').slice(0, 64),
       videoCount: Math.max(0, Math.floor(channel.videoCount ?? existingData?.videoCount ?? 0)),
@@ -351,7 +354,7 @@ export async function updateUserBlockedChannels(uid: string, blockedChannelIds: 
   const cleanIds = Array.from(
     new Set(blockedChannelIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))
   ).slice(0, 500);
-  await setDoc(doc(db, 'users', uid), { blockedChannelIds: cleanIds }, { merge: true });
+  await setDoc(doc(db, 'users', uid), { uid, blockedChannelIds: cleanIds }, { merge: true });
 }
 
 function mapVideoDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): VideoItem | null {
@@ -445,8 +448,19 @@ export function subscribeVideos(
 
   const publicQuery =
     categoryFilter && categoryFilter !== 'All'
-      ? query(colRef, where('visibility', '==', 'public'), where('category', '==', categoryFilter), limit(limitCount))
-      : query(colRef, where('visibility', '==', 'public'), limit(limitCount));
+      ? query(
+          colRef,
+          where('visibility', '==', 'public'),
+          where('category', '==', categoryFilter),
+          orderBy('createdAt', 'desc'),
+          limit(limitCount)
+        )
+      : query(
+          colRef,
+          where('visibility', '==', 'public'),
+          orderBy('createdAt', 'desc'),
+          limit(limitCount)
+        );
 
   const unsubPublic = onSnapshot(
     publicQuery,
@@ -476,7 +490,7 @@ export function subscribeVideos(
       emitMerged();
       return;
     }
-    const ownerQuery = query(colRef, where('ownerId', '==', uid), limit(limitCount));
+    const ownerQuery = query(colRef, where('ownerId', '==', uid), orderBy('createdAt', 'desc'), limit(limitCount));
     unsubOwner = onSnapshot(
       ownerQuery,
       (snapshot) => {
@@ -526,6 +540,7 @@ export async function fetchMoreVideos(
         colRef,
         where('visibility', '==', 'public'),
         where('category', '==', categoryFilter),
+        orderBy('createdAt', 'desc'),
         startAfter(lastVisibleDoc),
         limit(pageSize)
       );
@@ -534,6 +549,7 @@ export async function fetchMoreVideos(
         colRef,
         where('visibility', '==', 'public'),
         where('category', '==', categoryFilter),
+        orderBy('createdAt', 'desc'),
         limit(pageSize)
       );
     }
@@ -542,6 +558,7 @@ export async function fetchMoreVideos(
       q = query(
         colRef,
         where('visibility', '==', 'public'),
+        orderBy('createdAt', 'desc'),
         startAfter(lastVisibleDoc),
         limit(pageSize)
       );
@@ -549,6 +566,7 @@ export async function fetchMoreVideos(
       q = query(
         colRef,
         where('visibility', '==', 'public'),
+        orderBy('createdAt', 'desc'),
         limit(pageSize)
       );
     }
@@ -659,6 +677,9 @@ export async function incrementVideoViews(videoId: string): Promise<void> {
  * Safely updates docs with visibility='public' without deleting or overwriting any existing data.
  */
 export async function backfillLegacyVideosVisibility(): Promise<{ updated: number; total: number }> {
+  if (!(await isCurrentUserAdmin())) {
+    return { updated: 0, total: 0 };
+  }
   try {
     const snap = await getDocs(collection(db, COLLECTIONS.VIDEOS));
     let updated = 0;
@@ -787,7 +808,7 @@ export function subscribeReels(callback: (reels: ReelItem[]) => void): Unsubscri
     callback(reelList.map(({ _createdAtMs, ...rest }) => rest));
   };
 
-  const publicQuery = query(colRef, where('visibility', '==', 'public'), limit(40));
+  const publicQuery = query(colRef, where('visibility', '==', 'public'), orderBy('createdAt', 'desc'), limit(40));
   const unsubPublic = onSnapshot(
     publicQuery,
     (snapshot) => {
@@ -814,7 +835,7 @@ export function subscribeReels(callback: (reels: ReelItem[]) => void): Unsubscri
       emitMerged();
       return;
     }
-    const ownerQuery = query(colRef, where('ownerId', '==', uid), limit(40));
+    const ownerQuery = query(colRef, where('ownerId', '==', uid), orderBy('createdAt', 'desc'), limit(40));
     unsubOwner = onSnapshot(
       ownerQuery,
       (snapshot) => {
@@ -956,7 +977,7 @@ export function subscribeComments(
   callback: (comments: Comment[]) => void
 ): Unsubscribe {
   const colRef = collection(db, COLLECTIONS.COMMENTS);
-  const q = query(colRef, where('targetId', '==', targetId), limit(80));
+  const q = query(colRef, where('targetId', '==', targetId), orderBy('createdAt', 'desc'), limit(80));
 
   return onSnapshot(
     q,
@@ -976,8 +997,10 @@ export function subscribeComments(
           createdAt: getCreatedAtMillis(data.createdAt),
           likes: data.likes || 0,
           userLiked: false,
+          userDisliked: false,
           isPinned: Boolean(data.isPinned),
           isEdited: Boolean(data.isEdited),
+          replies: [],
         });
       });
       comms.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -995,7 +1018,8 @@ export async function addCommentDoc(
   authorName: string,
   authorAvatar: string,
   customId?: string,
-  authorHandle?: string
+  authorHandle?: string,
+  targetType: 'video' | 'reel' = 'video'
 ): Promise<void> {
   if (!auth.currentUser?.uid) return;
   const safeContent = content.trim().slice(0, 2000);
@@ -1010,6 +1034,7 @@ export async function addCommentDoc(
   const docData = {
     id: commentId,
     targetId,
+    targetType,
     userId,
     authorName: authorName.slice(0, 120),
     authorHandle: normalizedHandle.slice(0, 64),
@@ -1017,25 +1042,195 @@ export async function addCommentDoc(
     content: safeContent,
     text: safeContent,
     likes: 0,
+    dislikes: 0,
+    repliesCount: 0,
     timestamp: 'Just now',
     createdAt: Date.now(),
   };
 
   try {
-    await setDoc(doc(db, COLLECTIONS.COMMENTS, commentId), docData);
+    const commentRef = doc(db, COLLECTIONS.COMMENTS, commentId);
+    if (targetType === 'reel') {
+      const reelRef = doc(db, COLLECTIONS.REELS, targetId);
+      const reelSnap = await getDoc(reelRef);
+      if (reelSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.set(commentRef, docData);
+        batch.update(reelRef, {
+          commentsCount: increment(1),
+          lastCommentId: commentId,
+        });
+        await batch.commit();
+        return;
+      }
+    }
+    await setDoc(commentRef, docData);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
-export async function toggleCommentLikeDoc(commentId: string, nextLiked: boolean): Promise<void> {
-  if (!auth.currentUser?.uid) return;
+export async function toggleCommentReactionDoc(
+  userId: string,
+  commentId: string,
+  type: 'like' | 'dislike'
+): Promise<boolean> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId) return false;
+
+  const likeId = `${authUid}_${commentId}`;
+  const likeRef = doc(db, COLLECTIONS.LIKES, likeId);
+  const commentRef = doc(db, COLLECTIONS.COMMENTS, commentId);
+
   try {
-    await updateDoc(doc(db, COLLECTIONS.COMMENTS, commentId), {
-      likes: increment(nextLiked ? 1 : -1),
+    const [existingSnap, commentSnap] = await Promise.all([getDoc(likeRef), getDoc(commentRef)]);
+    if (!commentSnap.exists()) return false;
+
+    if (existingSnap.exists()) {
+      const prevType = existingSnap.data()?.type === 'dislike' ? 'dislike' : 'like';
+      if (prevType === type) {
+        const batch = writeBatch(db);
+        batch.delete(likeRef);
+        const field = type === 'like' ? 'likes' : 'dislikes';
+        const curr = Number(commentSnap.data()?.[field] || 0);
+        if (curr > 0) {
+          batch.update(commentRef, { [field]: increment(-1) });
+        }
+        await batch.commit();
+        return false;
+      }
+
+      const switchedDoc = {
+        id: likeId,
+        userId: authUid,
+        targetId: commentId,
+        targetType: 'comment',
+        type,
+        createdAt: Date.now(),
+      };
+      const batch = writeBatch(db);
+      batch.set(likeRef, switchedDoc);
+      const currLikes = Number(commentSnap.data()?.likes || 0);
+      const currDislikes = Number(commentSnap.data()?.dislikes || 0);
+      const updates: Record<string, any> = {};
+      if (type === 'like') {
+        updates.likes = increment(1);
+        if (currDislikes > 0) updates.dislikes = increment(-1);
+      } else {
+        updates.dislikes = increment(1);
+        if (currLikes > 0) updates.likes = increment(-1);
+      }
+      batch.update(commentRef, updates);
+      await batch.commit();
+      return true;
+    }
+
+    const newDoc = {
+      id: likeId,
+      userId: authUid,
+      targetId: commentId,
+      targetType: 'comment',
+      type,
+      createdAt: Date.now(),
+    };
+    const batch = writeBatch(db);
+    batch.set(likeRef, newDoc);
+    batch.update(commentRef, {
+      [type === 'like' ? 'likes' : 'dislikes']: increment(1),
     });
+    await batch.commit();
+    return true;
   } catch (error) {
-    console.warn(`Could not sync comment like for ${commentId}:`, error);
+    console.warn(`Could not sync comment ${type} for ${commentId}:`, error);
+    return false;
+  }
+}
+
+export async function toggleCommentLikeDoc(commentId: string, nextLiked: boolean): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  await toggleCommentReactionDoc(uid, commentId, nextLiked ? 'like' : 'like');
+}
+
+export async function fetchRepliesForComments(
+  commentIds: string[]
+): Promise<Record<string, CommentReply[]>> {
+  const result: Record<string, CommentReply[]> = {};
+  const uniqueIds = Array.from(new Set(commentIds)).slice(0, 40);
+  await Promise.all(
+    uniqueIds.map(async (commentId) => {
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, COLLECTIONS.COMMENTS, commentId, 'replies'),
+            orderBy('createdAt', 'asc'),
+            limit(50)
+          )
+        );
+        const list: CommentReply[] = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          list.push({
+            id: d.id,
+            commentId,
+            authorName: data.authorName || 'User',
+            authorHandle: data.authorHandle || '@user',
+            authorAvatar: data.authorAvatar || DEFAULT_AVATAR_URL,
+            content: data.content || '',
+            timestamp: data.timestamp || 'Just now',
+            likes: Number(data.likes || 0),
+            userLiked: false,
+          });
+        });
+        result[commentId] = list;
+      } catch {
+        // ignore subcollection read errors for non-cloud comment IDs
+      }
+    })
+  );
+  return result;
+}
+
+export async function addCommentReplyDoc(params: {
+  commentId: string;
+  content: string;
+  authorName: string;
+  authorHandle: string;
+  authorAvatar: string;
+  replyId?: string;
+}): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const safeContent = params.content.trim().slice(0, 2000);
+  if (!safeContent) return;
+
+  const replyId = params.replyId || `rep-${Date.now()}`;
+  const commentRef = doc(db, COLLECTIONS.COMMENTS, params.commentId);
+  const replyRef = doc(db, COLLECTIONS.COMMENTS, params.commentId, 'replies', replyId);
+
+  try {
+    const commentSnap = await getDoc(commentRef);
+    if (!commentSnap.exists()) return;
+    const batch = writeBatch(db);
+    batch.set(replyRef, {
+      id: replyId,
+      commentId: params.commentId,
+      userId: uid,
+      authorName: params.authorName.slice(0, 120),
+      authorHandle: params.authorHandle.slice(0, 64),
+      authorAvatar: params.authorAvatar.slice(0, 4096),
+      content: safeContent,
+      likes: 0,
+      timestamp: 'Just now',
+      createdAt: Date.now(),
+    });
+    batch.update(commentRef, {
+      repliesCount: increment(1),
+      lastReplyId: replyId,
+    });
+    await batch.commit();
+  } catch (error) {
+    console.warn(`Could not persist reply for comment ${params.commentId}:`, error);
   }
 }
 
@@ -1065,15 +1260,8 @@ export async function pinCommentDoc(commentId: string, isPinned: boolean): Promi
   }
 }
 
-export async function incrementCommentRepliesDoc(commentId: string): Promise<void> {
-  if (!auth.currentUser?.uid) return;
-  try {
-    await updateDoc(doc(db, COLLECTIONS.COMMENTS, commentId), {
-      repliesCount: increment(1),
-    });
-  } catch (error) {
-    console.warn(`Could not increment repliesCount for comment ${commentId}:`, error);
-  }
+export async function incrementCommentRepliesDoc(_commentId: string): Promise<void> {
+  // Handled atomically by addCommentReplyDoc alongside /comments/{id}/replies/{replyId}
 }
 
 export async function deleteCommentDoc(commentId: string): Promise<void> {
@@ -1240,25 +1428,59 @@ export async function toggleSubscription(
   userId: string,
   channelId: string,
   channelName: string,
-  channelAvatar: string
+  channelAvatar: string,
+  notificationBell: 'all' | 'personalized' | 'none' = 'personalized'
 ): Promise<boolean> {
-  const subId = `${userId}_${channelId}`;
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId) return false;
+
+  const subId = `${authUid}_${channelId}`;
   const path = `${COLLECTIONS.SUBSCRIPTIONS}/${subId}`;
+  const subRef = doc(db, COLLECTIONS.SUBSCRIPTIONS, subId);
+  const channelRef = doc(db, COLLECTIONS.CHANNELS, channelId);
 
   try {
-    const existingSnap = await getDoc(doc(db, COLLECTIONS.SUBSCRIPTIONS, subId));
+    const [existingSnap, channelSnap] = await Promise.all([getDoc(subRef), getDoc(channelRef)]);
+    const now = Date.now();
+
     if (existingSnap.exists()) {
-      await deleteDoc(doc(db, COLLECTIONS.SUBSCRIPTIONS, subId));
+      if (channelSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.delete(subRef);
+        const currSubs = Number(channelSnap.data()?.subscribersCount || 0);
+        if (currSubs > 0) {
+          batch.update(channelRef, {
+            subscribersCount: increment(-1),
+            updatedAt: now,
+          });
+        }
+        await batch.commit();
+      } else {
+        await deleteDoc(subRef);
+      }
       return false;
     } else {
-      await setDoc(doc(db, COLLECTIONS.SUBSCRIPTIONS, subId), {
+      const subData = {
         id: subId,
-        userId,
+        userId: authUid,
         channelId,
-        channelName,
-        channelAvatar,
-        createdAt: Date.now(),
-      });
+        channelName: (channelName || 'Creator').slice(0, 120),
+        channelAvatar: (channelAvatar || '').slice(0, 4096),
+        notificationBell,
+        createdAt: now,
+        updatedAt: now,
+      };
+      if (channelSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.set(subRef, subData);
+        batch.update(channelRef, {
+          subscribersCount: increment(1),
+          updatedAt: now,
+        });
+        await batch.commit();
+      } else {
+        await setDoc(subRef, subData);
+      }
       return true;
     }
   } catch (error) {
@@ -1266,44 +1488,123 @@ export async function toggleSubscription(
   }
 }
 
-export async function fetchUserSubscriptions(userId: string): Promise<Set<string>> {
+export async function updateSubscriptionNotificationBell(
+  userId: string,
+  channelId: string,
+  bell: 'all' | 'personalized' | 'none'
+): Promise<void> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) return;
+  const subId = `${userId}_${channelId}`;
+  try {
+    await updateDoc(doc(db, COLLECTIONS.SUBSCRIPTIONS, subId), {
+      notificationBell: bell,
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.warn(`Could not update notification bell for ${channelId}:`, error);
+  }
+}
+
+export async function fetchUserSubscriptionPrefs(
+  userId: string
+): Promise<Map<string, 'all' | 'personalized' | 'none'>> {
   const path = `${COLLECTIONS.SUBSCRIPTIONS}?userId=${userId}`;
   try {
     const q = query(collection(db, COLLECTIONS.SUBSCRIPTIONS), where('userId', '==', userId));
     const snap = await getDocs(q);
-    const subscribedChannels = new Set<string>();
+    const subs = new Map<string, 'all' | 'personalized' | 'none'>();
     snap.forEach((d) => {
-      subscribedChannels.add(d.data().channelId);
+      const data = d.data();
+      if (data.channelId) {
+        const bell =
+          data.notificationBell === 'all' || data.notificationBell === 'none'
+            ? data.notificationBell
+            : 'personalized';
+        subs.set(data.channelId, bell);
+      }
     });
-    return subscribedChannels;
+    return subs;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export async function fetchUserSubscriptions(userId: string): Promise<Set<string>> {
+  const prefs = await fetchUserSubscriptionPrefs(userId);
+  return new Set(prefs.keys());
 }
 
 // ----------------------------------------------------
 // 7. FOLLOWERS COLLECTION
 // ----------------------------------------------------
 export async function toggleFollow(followerId: string, creatorId: string): Promise<boolean> {
-  const followId = `${followerId}_${creatorId}`;
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== followerId) return false;
+
+  const followId = `${authUid}_${creatorId}`;
   const path = `${COLLECTIONS.FOLLOWERS}/${followId}`;
+  const followRef = doc(db, COLLECTIONS.FOLLOWERS, followId);
+  const channelRef = doc(db, COLLECTIONS.CHANNELS, creatorId);
 
   try {
-    const existing = await getDoc(doc(db, COLLECTIONS.FOLLOWERS, followId));
+    const [existing, channelSnap] = await Promise.all([getDoc(followRef), getDoc(channelRef)]);
+    const now = Date.now();
     if (existing.exists()) {
-      await deleteDoc(doc(db, COLLECTIONS.FOLLOWERS, followId));
+      if (channelSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.delete(followRef);
+        const currFollowers = Number(channelSnap.data()?.followersCount || 0);
+        if (currFollowers > 0) {
+          batch.update(channelRef, {
+            followersCount: increment(-1),
+            updatedAt: now,
+          });
+        }
+        await batch.commit();
+      } else {
+        await deleteDoc(followRef);
+      }
       return false;
     } else {
-      await setDoc(doc(db, COLLECTIONS.FOLLOWERS, followId), {
+      const followDoc = {
         id: followId,
-        followerId,
+        followerId: authUid,
         creatorId,
-        createdAt: Date.now(),
-      });
+        createdAt: now,
+      };
+      if (channelSnap.exists()) {
+        const batch = writeBatch(db);
+        batch.set(followRef, followDoc);
+        batch.update(channelRef, {
+          followersCount: increment(1),
+          updatedAt: now,
+        });
+        await batch.commit();
+      } else {
+        await setDoc(followRef, followDoc);
+      }
       return true;
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchUserFollowing(userId: string): Promise<Set<string>> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) {
+    return new Set();
+  }
+  try {
+    const q = query(collection(db, COLLECTIONS.FOLLOWERS), where('followerId', '==', userId));
+    const snap = await getDocs(q);
+    const following = new Set<string>();
+    snap.forEach((d) => {
+      const creatorId = d.data()?.creatorId;
+      if (creatorId) following.add(creatorId);
+    });
+    return following;
+  } catch {
+    return new Set();
   }
 }
 
@@ -1394,7 +1695,7 @@ export async function createNotification(notification: {
   }
 
   const serverRes = await createNotificationOnServer(notification);
-  if (serverRes.success || !serverRes.fallbackToClient) {
+  if (serverRes.success || !serverRes.fallbackToClient || notification.userId !== currentUid) {
     return;
   }
 
@@ -1495,6 +1796,191 @@ export async function clearWatchHistoryDocs(userId: string): Promise<void> {
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
   } catch (error) {
     console.warn('Could not clear watch history in Firestore:', error);
+  }
+}
+
+// ----------------------------------------------------
+// 9B. WATCH LATER COLLECTION
+// ----------------------------------------------------
+export async function fetchUserWatchLater(userId: string): Promise<string[]> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) return [];
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.WATCH_LATER),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const ids: string[] = [];
+    snap.forEach((d) => {
+      const videoId = d.data()?.videoId;
+      if (typeof videoId === 'string' && videoId) ids.push(videoId);
+    });
+    return ids;
+  } catch (error) {
+    console.warn('Could not fetch watch later list:', error);
+    return [];
+  }
+}
+
+export async function toggleWatchLaterDoc(userId: string, videoId: string): Promise<boolean> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId || !videoId) return false;
+  const docId = `${authUid}_${videoId}`;
+  const docRef = doc(db, COLLECTIONS.WATCH_LATER, docId);
+  try {
+    const existing = await getDoc(docRef);
+    if (existing.exists()) {
+      await deleteDoc(docRef);
+      return false;
+    }
+    await setDoc(docRef, {
+      id: docId,
+      userId: authUid,
+      videoId,
+      createdAt: Date.now(),
+    });
+    return true;
+  } catch (error) {
+    console.warn(`Could not sync watchLater for ${videoId}:`, error);
+    return false;
+  }
+}
+
+// ----------------------------------------------------
+// 9C. SAVED REELS COLLECTION
+// ----------------------------------------------------
+export async function fetchUserSavedReels(userId: string): Promise<Set<string>> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) return new Set();
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.SAVED_REELS),
+      where('userId', '==', userId),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const ids = new Set<string>();
+    snap.forEach((d) => {
+      const reelId = d.data()?.reelId;
+      if (typeof reelId === 'string' && reelId) ids.add(reelId);
+    });
+    return ids;
+  } catch (error) {
+    console.warn('Could not fetch saved reels:', error);
+    return new Set();
+  }
+}
+
+export async function toggleSavedReelDoc(userId: string, reelId: string): Promise<boolean> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId || !reelId) return false;
+  const docId = `${authUid}_${reelId}`;
+  const docRef = doc(db, COLLECTIONS.SAVED_REELS, docId);
+  try {
+    const existing = await getDoc(docRef);
+    if (existing.exists()) {
+      await deleteDoc(docRef);
+      return false;
+    }
+    await setDoc(docRef, {
+      id: docId,
+      userId: authUid,
+      reelId,
+      createdAt: Date.now(),
+    });
+    return true;
+  } catch (error) {
+    console.warn(`Could not sync savedReel for ${reelId}:`, error);
+    return false;
+  }
+}
+
+// ----------------------------------------------------
+// 9D. BOOKMARKS COLLECTION
+// ----------------------------------------------------
+export async function fetchUserBookmarks(userId: string): Promise<Bookmark[]> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== userId) return [];
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.BOOKMARKS),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const items: Bookmark[] = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      items.push({
+        id: d.id,
+        videoId: String(data.videoId || ''),
+        time: Number(data.timestampSeconds ?? 0),
+        label: String(data.label || data.note || 'Moment'),
+        createdAt: getCreatedAtMillis(data.createdAt) || Date.now(),
+      });
+    });
+    return items.filter((b) => Boolean(b.videoId));
+  } catch (error) {
+    console.warn('Could not fetch bookmarks:', error);
+    return [];
+  }
+}
+
+export async function addBookmarkDoc(userId: string, bookmark: Bookmark): Promise<void> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId || !bookmark.id || !bookmark.videoId) return;
+  try {
+    await setDoc(doc(db, COLLECTIONS.BOOKMARKS, bookmark.id), {
+      id: bookmark.id,
+      userId: authUid,
+      videoId: bookmark.videoId,
+      timestampSeconds: Math.max(0, Math.round(bookmark.time)),
+      label: bookmark.label.slice(0, 120),
+      createdAt: bookmark.createdAt || Date.now(),
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.warn(`Could not save bookmark ${bookmark.id}:`, error);
+  }
+}
+
+export async function updateBookmarkDoc(userId: string, bookmarkId: string, label: string): Promise<void> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId || !bookmarkId) return;
+  try {
+    await updateDoc(doc(db, COLLECTIONS.BOOKMARKS, bookmarkId), {
+      label: label.slice(0, 120),
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.warn(`Could not update bookmark ${bookmarkId}:`, error);
+  }
+}
+
+export async function deleteBookmarkDoc(bookmarkId: string): Promise<void> {
+  if (!auth.currentUser?.uid || !bookmarkId) return;
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.BOOKMARKS, bookmarkId));
+  } catch (error) {
+    console.warn(`Could not delete bookmark ${bookmarkId}:`, error);
+  }
+}
+
+export async function clearVideoBookmarksDocs(userId: string, videoId: string): Promise<void> {
+  const authUid = auth.currentUser?.uid;
+  if (!authUid || authUid !== userId || !videoId) return;
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.BOOKMARKS),
+      where('userId', '==', authUid),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const matching = snap.docs.filter((d) => d.data()?.videoId === videoId);
+    await Promise.all(matching.map((d) => deleteDoc(d.ref)));
+  } catch (error) {
+    console.warn(`Could not clear bookmarks for video ${videoId}:`, error);
   }
 }
 

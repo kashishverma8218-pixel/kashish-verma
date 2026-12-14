@@ -137,6 +137,46 @@ async function startServer() {
     }
   }
 
+  if (serverConfig.nodeEnv === 'production' && serverConfig.appCheckEnforcement !== 'strict') {
+    console.warn(
+      '[Vio Streaming Security Warning] APP_CHECK_ENFORCEMENT is not set to "strict" in production. Ensure Firebase App Check is registered and enforced before launch.'
+    );
+  }
+
+  const runtimeTelemetry = {
+    inFlightStreams: 0,
+    totalStreamsServed: 0,
+    apiLatencySampleCount: 0,
+    apiLatencyTotalMs: 0,
+  };
+
+  app.use('/api', (req, res, next) => {
+    const start = Date.now();
+    const isStreamReq = req.path.startsWith('/stream/') || req.path.startsWith('/media/');
+    let finalized = false;
+    if (isStreamReq) {
+      runtimeTelemetry.inFlightStreams += 1;
+      runtimeTelemetry.totalStreamsServed += 1;
+    }
+    const finalize = () => {
+      if (finalized) return;
+      finalized = true;
+      if (isStreamReq) {
+        runtimeTelemetry.inFlightStreams = Math.max(0, runtimeTelemetry.inFlightStreams - 1);
+      }
+      const elapsed = Math.max(0, Date.now() - start);
+      if (runtimeTelemetry.apiLatencySampleCount >= 10_000) {
+        runtimeTelemetry.apiLatencySampleCount = 0;
+        runtimeTelemetry.apiLatencyTotalMs = 0;
+      }
+      runtimeTelemetry.apiLatencySampleCount += 1;
+      runtimeTelemetry.apiLatencyTotalMs += elapsed;
+    };
+    res.on('finish', finalize);
+    res.on('close', finalize);
+    next();
+  });
+
   // Helmet HTTP security headers (tuned for VIO Streaming HLS workers, Firebase popups, external video/image CDNs, and preview iframe)
   app.use(
     helmet({
@@ -323,6 +363,7 @@ async function startServer() {
     res.json({
       status: bucketHealth.accessible && transcoderHealth.accessible ? 'operational' : 'degraded',
       environment: serverConfig.nodeEnv,
+      region: serverConfig.transcoderLocation,
       cloudProvider: 'Google Cloud Platform (Cloud Run · GCS · Cloud Transcoder API)',
       autoScaleServers: {
         activeInstances: serverConfig.isCloudRun ? 1 : 1,
@@ -334,12 +375,15 @@ async function startServer() {
         regions: [serverConfig.transcoderLocation],
       },
       cdnGlobalDelivery: {
-        network: 'Google Cloud Run + Cloud Storage Streaming',
+        network: 'Google Cloud Run Direct Origin (No Edge CDN)',
         edgeLocations: 1,
-        globalCacheHitRatio: bucketHealth.accessible ? '100%' : '0%',
-        averageLatencyMs: 0,
-        totalBandwidthDeliveredGbps: 0,
-        activeStreamsServed: 0,
+        globalCacheHitRatio: bucketHealth.accessible ? 'Origin Only (CDN not attached)' : 'Unavailable',
+        averageLatencyMs:
+          runtimeTelemetry.apiLatencySampleCount > 0
+            ? Math.round(runtimeTelemetry.apiLatencyTotalMs / runtimeTelemetry.apiLatencySampleCount)
+            : 0,
+        totalStreamsServed: runtimeTelemetry.totalStreamsServed,
+        activeStreamsServed: runtimeTelemetry.inFlightStreams,
         sslTlsVersion: 'TLS 1.3',
       },
       cloudStorageAndHls: {

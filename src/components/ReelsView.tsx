@@ -68,6 +68,7 @@ interface ReelsViewProps {
   onToggleLikeReel: (reelId: string) => void;
   onToggleSaveReel: (reelId: string) => void;
   onReelView?: (reelId: string) => void;
+  onActiveReelChange?: (reelId: string) => void;
   onNavigateHome: () => void;
   onOpenUpload?: () => void;
   initialReelId?: string;
@@ -87,6 +88,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   onToggleLikeReel,
   onToggleSaveReel,
   onReelView,
+  onActiveReelChange,
   onNavigateHome,
   onOpenUpload,
   initialReelId,
@@ -158,17 +160,18 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   );
 
   const activeChannel = resolveReelChannel(activeReel);
-  const isFollowing = activeChannel?.isSubscribed ?? false;
+  const isFollowing = activeChannel?.isFollowing ?? activeChannel?.isSubscribed ?? false;
   const activeComments = activeReel ? commentsMap[activeReel.id] || [] : [];
 
   const [resolvedReelSrc, setResolvedReelSrc] = useState<string>(activeVideoSrc);
   const [isReelHlsActive, setIsReelHlsActive] = useState<boolean>(false);
 
   useEffect(() => {
-    if (activeReel?.id && onReelView) {
-      onReelView(activeReel.id);
+    if (activeReel?.id) {
+      if (onReelView) onReelView(activeReel.id);
+      if (onActiveReelChange) onActiveReelChange(activeReel.id);
     }
-  }, [activeReel?.id, onReelView]);
+  }, [activeReel?.id, onReelView, onActiveReelChange]);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -746,7 +749,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
               const isActive = idx === activeIndex;
               const isNear = Math.abs(idx - activeIndex) <= 1;
               const slideChannel = resolveReelChannel(reel);
-              const slideFollowing = slideChannel?.isSubscribed ?? false;
+              const slideFollowing = slideChannel?.isFollowing ?? slideChannel?.isSubscribed ?? false;
               const slideComments = commentsMap[reel.id] || [];
               const slideVideoSrc = isActive
                 ? isReelHlsActive

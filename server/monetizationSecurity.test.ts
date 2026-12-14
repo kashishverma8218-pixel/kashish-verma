@@ -321,7 +321,78 @@ for (const docFile of [
   assert.ok(fs.existsSync(path.resolve(process.cwd(), docFile)), `${docFile} must exist`);
 }
 
-console.log('PASS: All monetization, security, playback HMAC, CORS, Android/PWA, and hygiene tests passed.');
+// 9. Phase 1 Firestore rules, Storage rules, indexes, sync & backup/restore invariants
+assert.ok(rulesSrc.includes('isValidChannelSubscriptionSync'), 'firestore.rules must enforce atomic subscription counter sync');
+assert.ok(rulesSrc.includes('isValidChannelFollowerSync'), 'firestore.rules must enforce atomic follower counter sync');
+assert.ok(rulesSrc.includes('isValidCommentLikeUpdate'), 'firestore.rules must enforce atomic comment reaction counter sync');
+assert.ok(rulesSrc.includes('isValidCommentReplyUpdate'), 'firestore.rules must enforce atomic comment reply counter sync');
+assert.ok(rulesSrc.includes('isValidReelCommentCountUpdate'), 'firestore.rules must enforce atomic reel comment count sync');
+assert.ok(
+  rulesSrc.includes("request.resource.data.userId == request.auth.uid") &&
+    rulesSrc.includes("request.resource.data.get('senderId', request.auth.uid) == request.auth.uid"),
+  'firestore.rules notifications client creates must be locked to self-notifications only'
+);
+for (const col of [
+  'match /admins/{uid}',
+  'match /userRoles/{uid}',
+  'match /revenueLedger/{entryId}',
+  'match /payoutProfiles/{uid}',
+  'match /withdrawalRequests/{requestId}',
+  'match /withdrawalLocks/{uid}',
+  'match /viewLogs/{logId}',
+  'match /watchLater/{watchLaterId}',
+  'match /savedReels/{savedReelId}',
+  'match /bookmarks/{bookmarkId}',
+  'match /replies/{replyId}',
+]) {
+  assert.ok(rulesSrc.includes(col), `firestore.rules must define explicit rule for ${col}`);
+}
 
+const storageRulesSrc = fs.readFileSync(path.resolve(process.cwd(), 'storage.rules'), 'utf8');
+assert.ok(storageRulesSrc.includes('match /reels/{uid}/{allPaths=**}'), 'storage.rules must protect /reels/{uid}');
+assert.ok(storageRulesSrc.includes('match /processed/{uid}/{allPaths=**}'), 'storage.rules must protect /processed/{uid}');
 
+const firebaseJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'firebase.json'), 'utf8'));
+assert.equal(firebaseJson.firestore?.indexes, 'firestore.indexes.json', 'firebase.json must reference firestore.indexes.json');
 
+const firestoreIndexes = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'firestore.indexes.json'), 'utf8'));
+assert.ok(Array.isArray(firestoreIndexes.indexes) && firestoreIndexes.indexes.length >= 10, 'firestore.indexes.json must define composite query indexes');
+
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
+assert.ok(Boolean(pkgJson.dependencies?.tsx), 'tsx must be in runtime dependencies for production npm start');
+assert.ok(!pkgJson.devDependencies?.tsx, 'tsx must not remain only in devDependencies');
+
+assert.ok(
+  !serverTsSrc.includes("globalCacheHitRatio: bucketHealth.accessible ? '100%' : '0%'"),
+  'server.ts must not report hardcoded 100% cache hit ratio'
+);
+assert.ok(serverTsSrc.includes('runtimeTelemetry'), 'server.ts must track real runtime stream telemetry');
+
+const streamingSvcSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/services/streamingService.ts'), 'utf8');
+assert.ok(
+  streamingSvcSrc.includes('const isSelfNotification = notification.userId === auth.currentUser?.uid'),
+  'streamingService must restrict client notification fallback to self-notifications'
+);
+
+assert.ok(dbServiceSrc.includes('fetchUserWatchLater'), 'firebaseDatabaseService must implement cross-device watchLater');
+assert.ok(dbServiceSrc.includes('fetchUserBookmarks'), 'firebaseDatabaseService must implement cross-device bookmarks');
+assert.ok(dbServiceSrc.includes('fetchUserSavedReels'), 'firebaseDatabaseService must implement cross-device savedReels');
+assert.ok(dbServiceSrc.includes('addCommentReplyDoc'), 'firebaseDatabaseService must implement persisted comment replies');
+assert.ok(dbServiceSrc.includes('isCurrentUserAdmin()'), 'backfillLegacyVideosVisibility must be guarded by isCurrentUserAdmin()');
+
+assert.ok(mgmtRoutesSrc.includes("['watchLater', 'userId']"), 'Account deletion must clean up watchLater');
+assert.ok(mgmtRoutesSrc.includes("['savedReels', 'userId']"), 'Account deletion must clean up savedReels');
+assert.ok(mgmtRoutesSrc.includes("['bookmarks', 'userId']"), 'Account deletion must clean up bookmarks');
+
+for (const backupAsset of [
+  'gcs-lifecycle.json',
+  'scripts/backup-firestore.sh',
+  'scripts/restore-firestore.sh',
+  'scripts/verify-backup-restore.sh',
+  '.github/workflows/firestore-backup.yml',
+  'docs/BACKUP_AND_DISASTER_RECOVERY.md',
+]) {
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), backupAsset)), `${backupAsset} must exist`);
+}
+
+console.log('PASS: All monetization, security, playback HMAC, CORS, Android/PWA, database sync, backup, and hygiene tests passed.');

@@ -41,17 +41,29 @@ import {
   deletePlaylistDoc,
   toggleLike,
   toggleSubscription,
+  updateSubscriptionNotificationBell,
+  toggleFollow,
   addCommentDoc,
-  toggleCommentLikeDoc,
+  toggleCommentReactionDoc,
+  addCommentReplyDoc,
+  fetchRepliesForComments,
   updateCommentContentDoc,
   pinCommentDoc,
-  incrementCommentRepliesDoc,
   deleteCommentDoc,
   incrementVideoViews,
   recordWatchHistory,
   fetchWatchHistory,
   removeWatchHistoryDoc,
   clearWatchHistoryDocs,
+  fetchUserWatchLater,
+  toggleWatchLaterDoc,
+  fetchUserSavedReels,
+  toggleSavedReelDoc,
+  fetchUserBookmarks,
+  addBookmarkDoc,
+  updateBookmarkDoc,
+  deleteBookmarkDoc,
+  clearVideoBookmarksDocs,
   recordSearchQuery,
   recordStreamAnalytics,
   updateVideoDoc,
@@ -59,7 +71,8 @@ import {
   updateReelDoc,
   deleteReelDoc,
   incrementReelViews,
-  fetchUserSubscriptions,
+  fetchUserSubscriptionPrefs,
+  fetchUserFollowing,
   fetchUserReactions,
   fetchUserBlockedChannels,
   updateUserBlockedChannels,
@@ -127,6 +140,7 @@ function MainApp() {
     }
     return {};
   });
+  const [activeReelIdForComments, setActiveReelIdForComments] = useState<string>('');
 
   // Primary Data State (populated strictly from Firestore real-time subscriptions)
   const [channels, setChannels] = useState<Record<string, Channel>>({});
@@ -632,14 +646,35 @@ function MainApp() {
         }
       });
 
-      fetchUserSubscriptions(currentUser.uid)
-        .then((subChannels) => {
-          if (subChannels && subChannels.size > 0) {
+      fetchUserSubscriptionPrefs(currentUser.uid)
+        .then((subPrefs) => {
+          if (subPrefs && subPrefs.size > 0) {
             setChannels((prev) => {
               const next = { ...prev };
               for (const chId in next) {
-                if (subChannels.has(chId)) {
-                  next[chId] = { ...next[chId], isSubscribed: true };
+                const bell = subPrefs.get(chId);
+                if (bell) {
+                  next[chId] = {
+                    ...next[chId],
+                    isSubscribed: true,
+                    notificationBell: bell,
+                  };
+                }
+              }
+              return next;
+            });
+          }
+        })
+        .catch(() => {});
+
+      fetchUserFollowing(currentUser.uid)
+        .then((followingSet) => {
+          if (followingSet && followingSet.size > 0) {
+            setChannels((prev) => {
+              const next = { ...prev };
+              for (const chId in next) {
+                if (followingSet.has(chId)) {
+                  next[chId] = { ...next[chId], isFollowing: true };
                 }
               }
               return next;
@@ -669,6 +704,39 @@ function MainApp() {
               userLiked: likes.has(r.id) || r.userLiked,
             }))
           );
+        })
+        .catch(() => {});
+
+      fetchUserWatchLater(currentUser.uid)
+        .then((cloudWatchLater) => {
+          if (cloudWatchLater.length > 0) {
+            setWatchLaterIds((prev) => Array.from(new Set([...cloudWatchLater, ...prev])));
+          }
+        })
+        .catch(() => {});
+
+      fetchUserSavedReels(currentUser.uid)
+        .then((savedReels) => {
+          if (savedReels.size > 0) {
+            setReels((prev) =>
+              prev.map((r) => (savedReels.has(r.id) ? { ...r, userSaved: true } : r))
+            );
+          }
+        })
+        .catch(() => {});
+
+      fetchUserBookmarks(currentUser.uid)
+        .then((cloudBookmarks) => {
+          if (cloudBookmarks.length > 0) {
+            setBookmarks((prev) => {
+              const byId = new Map<string, Bookmark>();
+              cloudBookmarks.forEach((b) => byId.set(b.id, b));
+              prev.forEach((b) => {
+                if (!byId.has(b.id)) byId.set(b.id, b);
+              });
+              return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
+            });
+          }
         })
         .catch(() => {});
 
@@ -801,25 +869,35 @@ function MainApp() {
     localStorage.setItem('vio_streaming_reel_states', JSON.stringify(stateMap));
   }, [reels]);
 
-  // Live Firestore Comments Subscription when watching a video
+  const likedReactionSetRef = useRef<Set<string>>(new Set());
+  const dislikedReactionSetRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    likedReactionSetRef.current = new Set(likedVideoIds);
+  }, [likedVideoIds]);
+
+  useEffect(() => {
+    dislikedReactionSetRef.current = new Set(dislikedVideoIds);
+  }, [dislikedVideoIds]);
+
+  // Live Firestore Comments & Replies Subscription when watching a video
   useEffect(() => {
     if (currentPage !== 'watch' || !activeVideoId) return;
+    let active = true;
     const unsubComments = subscribeComments(activeVideoId, (fsComments) => {
-      if (!fsComments || fsComments.length === 0) return;
+      if (!active || !fsComments || fsComments.length === 0) return;
       setCommentsMap((prev) => {
         const existing = prev[activeVideoId] || [];
         const existingById = new Map(existing.map((c) => [c.id, c]));
         const fsIds = new Set(fsComments.map((c) => c.id));
         const mergedFs = fsComments.map((c) => {
           const prevMatch = existingById.get(c.id);
-          return prevMatch
-            ? {
-                ...c,
-                replies: prevMatch.replies || [],
-                userLiked: prevMatch.userLiked,
-                userDisliked: prevMatch.userDisliked,
-              }
-            : { ...c, replies: [] };
+          return {
+            ...c,
+            replies: prevMatch?.replies || [],
+            userLiked: prevMatch?.userLiked ?? likedReactionSetRef.current.has(c.id),
+            userDisliked: prevMatch?.userDisliked ?? dislikedReactionSetRef.current.has(c.id),
+          };
         });
         const localOnly = existing.filter((c) => !fsIds.has(c.id));
         return {
@@ -827,9 +905,64 @@ function MainApp() {
           [activeVideoId]: [...mergedFs, ...localOnly],
         };
       });
+
+      fetchRepliesForComments(fsComments.map((c) => c.id))
+        .then((repliesByComment) => {
+          if (!active) return;
+          setCommentsMap((prev) => {
+            const list = prev[activeVideoId] || [];
+            return {
+              ...prev,
+              [activeVideoId]: list.map((c) => {
+                const fetchedReplies = repliesByComment[c.id];
+                if (!fetchedReplies || fetchedReplies.length === 0) return c;
+                const existingIds = new Set(fetchedReplies.map((r) => r.id));
+                const localReplies = (c.replies || []).filter((r) => !existingIds.has(r.id));
+                return {
+                  ...c,
+                  replies: [...fetchedReplies, ...localReplies],
+                };
+              }),
+            };
+          });
+        })
+        .catch(() => {});
     });
-    return () => unsubComments();
+    return () => {
+      active = false;
+      unsubComments();
+    };
   }, [currentPage, activeVideoId]);
+
+  // Live Firestore Comments Subscription when viewing a Reel
+  useEffect(() => {
+    if (currentPage !== 'reels' || !activeReelIdForComments) return;
+    const unsubReelComments = subscribeComments(activeReelIdForComments, (fsComments) => {
+      if (!fsComments || fsComments.length === 0) return;
+      setReelComments((prev) => {
+        const existing = prev[activeReelIdForComments] || [];
+        const existingById = new Map(existing.map((c) => [c.id, c]));
+        const fsIds = new Set(fsComments.map((c) => c.id));
+        const mappedFs: ReelComment[] = fsComments.map((c) => ({
+          id: c.id,
+          reelId: activeReelIdForComments,
+          authorName: c.authorName,
+          authorHandle: c.authorHandle,
+          authorAvatar: c.authorAvatar,
+          content: c.content,
+          timestamp: c.timestamp,
+          likes: c.likes,
+          userLiked: existingById.get(c.id)?.userLiked ?? likedReactionSetRef.current.has(c.id),
+        }));
+        const localOnly = existing.filter((c) => !fsIds.has(c.id));
+        return {
+          ...prev,
+          [activeReelIdForComments]: [...mappedFs, ...localOnly],
+        };
+      });
+    });
+    return () => unsubReelComments();
+  }, [currentPage, activeReelIdForComments]);
 
   const lastProgressSyncRef = useRef<{ videoId: string; seconds: number }>({ videoId: '', seconds: 0 });
 
@@ -1247,7 +1380,31 @@ function MainApp() {
     });
   };
 
+  const handleToggleFollow = (channelId: string) => {
+    if (!tryAcquireActionLock(`follow:${channelId}`, 350)) return;
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleFollow(currentUser.uid, channelId).catch(() => {});
+    }
+    setChannels((prev) => {
+      const current = prev[channelId];
+      if (!current) return prev;
+      const nextFollow = !(current.isFollowing ?? false);
+      const currCount = current.followersCount ?? 0;
+      return {
+        ...prev,
+        [channelId]: {
+          ...current,
+          isFollowing: nextFollow,
+          followersCount: nextFollow ? currCount + 1 : Math.max(0, currCount - 1),
+        },
+      };
+    });
+  };
+
   const handleUpdateNotificationBell = (channelId: string, bell: 'all' | 'personalized' | 'none') => {
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updateSubscriptionNotificationBell(currentUser.uid, channelId, bell).catch(() => {});
+    }
     setChannels((prev) => {
       const current = prev[channelId];
       if (!current) return prev;
@@ -1321,6 +1478,9 @@ function MainApp() {
   };
 
   const handleToggleWatchLater = (videoId: string) => {
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleWatchLaterDoc(currentUser.uid, videoId).catch(() => {});
+    }
     setWatchLaterIds((prev) =>
       prev.includes(videoId) ? prev.filter((id) => id !== videoId) : [videoId, ...prev]
     );
@@ -1363,17 +1523,9 @@ function MainApp() {
   };
 
   const handleLikeComment = (commentId: string) => {
-    let nextLikedForCloud: boolean | null = null;
-    for (const vid in commentsMap) {
-      const match = (commentsMap[vid] || []).find((c) => c.id === commentId);
-      if (match) {
-        nextLikedForCloud = !match.userLiked;
-        break;
-      }
-    }
-
-    if (nextLikedForCloud !== null && currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
-      toggleCommentLikeDoc(commentId, nextLikedForCloud).catch(() => {});
+    if (!tryAcquireActionLock(`like:comment:${commentId}`, 300)) return;
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleCommentReactionDoc(currentUser.uid, commentId, 'like').catch(() => {});
     }
 
     setCommentsMap((prev) => {
@@ -1397,6 +1549,11 @@ function MainApp() {
   };
 
   const handleDislikeComment = (commentId: string) => {
+    if (!tryAcquireActionLock(`dislike:comment:${commentId}`, 300)) return;
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleCommentReactionDoc(currentUser.uid, commentId, 'dislike').catch(() => {});
+    }
+
     setCommentsMap((prev) => {
       const updated = { ...prev };
       for (const vid in updated) {
@@ -1469,9 +1626,17 @@ function MainApp() {
       userProfile?.photoURL ||
       currentUser?.photoURL ||
       DEFAULT_AVATAR_URL;
+    const replyId = `rep-${Date.now()}`;
 
     if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
-      incrementCommentRepliesDoc(commentId).catch(() => {});
+      addCommentReplyDoc({
+        commentId,
+        content,
+        authorName,
+        authorHandle,
+        authorAvatar,
+        replyId,
+      }).catch(() => {});
     }
 
     setCommentsMap((prev) => {
@@ -1480,7 +1645,7 @@ function MainApp() {
         updated[vid] = updated[vid].map((c) => {
           if (c.id === commentId) {
             const newReply = {
-              id: `rep-${Date.now()}`,
+              id: replyId,
               commentId,
               authorName,
               authorHandle,
@@ -1622,20 +1787,32 @@ function MainApp() {
       thumbnailUrl,
     };
     setBookmarks((prev) => [newBookmark, ...prev]);
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      addBookmarkDoc(currentUser.uid, newBookmark).catch(() => {});
+    }
   };
 
   const handleDeleteBookmark = (bookmarkId: string) => {
     setBookmarks((prev) => prev.filter((b) => b.id !== bookmarkId));
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      deleteBookmarkDoc(bookmarkId).catch(() => {});
+    }
   };
 
   const handleUpdateBookmarkLabel = (bookmarkId: string, label: string) => {
     setBookmarks((prev) =>
       prev.map((b) => (b.id === bookmarkId ? { ...b, label } : b))
     );
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      updateBookmarkDoc(currentUser.uid, bookmarkId, label).catch(() => {});
+    }
   };
 
   const handleClearAllBookmarks = () => {
     setBookmarks((prev) => prev.filter((b) => b.videoId !== activeVideoId));
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid && activeVideoId) {
+      clearVideoBookmarksDocs(currentUser.uid, activeVideoId).catch(() => {});
+    }
   };
 
   // Notification Handlers
@@ -1732,6 +1909,9 @@ function MainApp() {
   };
 
   const handleToggleSaveReel = (reelId: string) => {
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleSavedReelDoc(currentUser.uid, reelId).catch(() => {});
+    }
     setReels((prev) =>
       prev.map((r) =>
         r.id === reelId ? { ...r, userSaved: !r.userSaved } : r
@@ -1746,9 +1926,10 @@ function MainApp() {
       userProfile?.photoURL ||
       currentUser?.photoURL ||
       DEFAULT_AVATAR_URL;
+    const commentId = `rc-${Date.now()}`;
 
     const newComment: ReelComment = {
-      id: `rc-${Date.now()}`,
+      id: commentId,
       reelId,
       authorName: author,
       authorHandle: handle,
@@ -1758,6 +1939,10 @@ function MainApp() {
       likes: 0,
       userLiked: false,
     };
+
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      addCommentDoc(reelId, text, author, avatar, commentId, handle, 'reel').catch(() => {});
+    }
 
     setReelComments((prev) => ({
       ...prev,
@@ -1772,6 +1957,9 @@ function MainApp() {
   };
 
   const handleLikeReelComment = (reelId: string, commentId: string) => {
+    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
+      toggleCommentReactionDoc(currentUser.uid, commentId, 'like').catch(() => {});
+    }
     setReelComments((prev) => ({
       ...prev,
       [reelId]: (prev[reelId] || []).map((c) =>
@@ -2346,13 +2534,14 @@ function MainApp() {
               reels={visibleReels}
               channels={channels}
               commentsMap={reelComments}
-              onToggleFollow={handleToggleSubscribe}
+              onToggleFollow={handleToggleFollow}
               onSelectChannel={handleSelectChannel}
               onAddComment={handleAddReelComment}
               onLikeComment={handleLikeReelComment}
               onToggleLikeReel={handleToggleLikeReel}
               onToggleSaveReel={handleToggleSaveReel}
               onReelView={handleReelView}
+              onActiveReelChange={setActiveReelIdForComments}
               onNavigateHome={() => setCurrentPage('home')}
               onOpenUpload={() => {
                 setCreateTarget('reel');
