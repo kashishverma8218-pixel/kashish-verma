@@ -46,16 +46,27 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
     };
     cleanupHls();
 
-    const attachHls = async (manifestUrl: string, fallbackUrl?: string | null) => {
+    const attachHls = async (
+      manifestUrl: string,
+      fallbackUrl?: string | null,
+      originManifestUrl?: string | null,
+      originFallbackUrl?: string | null,
+      isPrivateStream: boolean = video.visibility === 'private'
+    ) => {
       if (!el) return;
       if (Hls.isSupported()) {
-        const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+        const token =
+          isPrivateStream && auth.currentUser
+            ? await auth.currentUser.getIdToken().catch(() => null)
+            : null;
         if (cancelled) return;
         const hls = new Hls({
           enableWorker: true,
           capLevelToPlayerSize: true,
-          xhrSetup: (xhr) => {
-            if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+          xhrSetup: (xhr, url) => {
+            if (isPrivateStream && token && !url.includes('pt=')) {
+              xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            }
           },
         });
         hlsRef.current = hls;
@@ -67,21 +78,32 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!data.fatal) return;
           cleanupHls();
-          if (fallbackUrl) setSrcUrl(fallbackUrl);
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && originManifestUrl && originManifestUrl !== manifestUrl) {
+            void attachHls(
+              originManifestUrl,
+              originFallbackUrl || fallbackUrl,
+              null,
+              originFallbackUrl,
+              isPrivateStream
+            );
+            return;
+          }
+          const resolvedFallback = originFallbackUrl || fallbackUrl;
+          if (resolvedFallback) setSrcUrl(resolvedFallback);
         });
         hls.loadSource(manifestUrl);
         hls.attachMedia(el);
       } else if (el.canPlayType('application/vnd.apple.mpegurl')) {
         setSrcUrl(manifestUrl);
-      } else if (fallbackUrl) {
-        setSrcUrl(fallbackUrl);
+      } else if (fallbackUrl || originFallbackUrl) {
+        setSrcUrl(fallbackUrl || originFallbackUrl || '');
       }
     };
 
     const usesCloudPlayback =
       Boolean(video.sourceObjectPath) ||
-      Boolean(video.hlsManifestUrl && video.hlsManifestUrl.startsWith('/api/stream/hls/')) ||
-      Boolean(video.url && video.url.startsWith('/api/media/object/')) ||
+      Boolean(video.hlsManifestUrl && video.hlsManifestUrl.includes('/api/stream/hls/')) ||
+      Boolean(video.url && video.url.includes('/api/media/object/')) ||
       video.visibility === 'private';
 
     if (usesCloudPlayback) {
@@ -89,9 +111,15 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
         .then((session) => {
           if (cancelled) return;
           if (session.hlsUrl) {
-            attachHls(session.hlsUrl, session.fallbackUrl);
-          } else if (session.fallbackUrl) {
-            setSrcUrl(session.fallbackUrl);
+            attachHls(
+              session.hlsUrl,
+              session.fallbackUrl,
+              session.originHlsUrl,
+              session.originFallbackUrl,
+              session.visibility === 'private'
+            );
+          } else if (session.fallbackUrl || session.originFallbackUrl) {
+            setSrcUrl(session.fallbackUrl || session.originFallbackUrl || '');
           }
         })
         .catch(() => {

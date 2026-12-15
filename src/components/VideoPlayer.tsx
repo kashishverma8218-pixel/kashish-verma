@@ -1237,16 +1237,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const videoEl = videoRef.current;
     if (!videoEl) return cleanupHls;
 
-    const attachHlsStream = async (hlsManifestUrl: string, fallbackMp4Url?: string | null) => {
+    const attachHlsStream = async (
+      hlsManifestUrl: string,
+      fallbackMp4Url?: string | null,
+      originManifestUrl?: string | null,
+      originFallbackMp4Url?: string | null,
+      isPrivateStream: boolean = video.visibility === 'private'
+    ) => {
       if (Hls.isSupported()) {
-        const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+        const idToken =
+          isPrivateStream && auth.currentUser
+            ? await auth.currentUser.getIdToken().catch(() => null)
+            : null;
         if (cancelled) return;
 
+        let networkRetries = 0;
         const hls = new Hls({
           enableWorker: true,
           capLevelToPlayerSize: true,
-          xhrSetup: (xhr) => {
-            if (idToken) {
+          xhrSetup: (xhr, url) => {
+            if (isPrivateStream && idToken && !url.includes('pt=')) {
               xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
             }
           },
@@ -1300,8 +1310,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal) return;
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1) {
+            networkRetries += 1;
             hls.startLoad();
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && originManifestUrl && originManifestUrl !== hlsManifestUrl) {
+            cleanupHls();
+            void attachHlsStream(
+              originManifestUrl,
+              originFallbackMp4Url || fallbackMp4Url,
+              null,
+              originFallbackMp4Url,
+              isPrivateStream
+            );
             return;
           }
           if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
@@ -1310,8 +1332,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           }
           cleanupHls();
           setIsHlsActive(false);
-          if (fallbackMp4Url) {
-            setCurrentSrc(fallbackMp4Url);
+          const resolvedFallback = originFallbackMp4Url || fallbackMp4Url;
+          if (resolvedFallback) {
+            setCurrentSrc(resolvedFallback);
           } else {
             setErrorMessage('Adaptive HLS stream encountered a playback error.');
           }
@@ -1333,15 +1356,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         return;
       }
 
-      if (fallbackMp4Url) {
-        setCurrentSrc(fallbackMp4Url);
+      if (fallbackMp4Url || originFallbackMp4Url) {
+        setCurrentSrc(fallbackMp4Url || originFallbackMp4Url || '');
       }
     };
 
     const usesCloudPlayback =
       Boolean(video.sourceObjectPath) ||
-      Boolean(video.hlsManifestUrl && video.hlsManifestUrl.startsWith('/api/stream/hls/')) ||
-      Boolean(video.url && video.url.startsWith('/api/media/object/')) ||
+      Boolean(video.hlsManifestUrl && video.hlsManifestUrl.includes('/api/stream/hls/')) ||
+      Boolean(video.url && video.url.includes('/api/media/object/')) ||
       video.visibility === 'private';
 
     if (usesCloudPlayback) {
@@ -1349,13 +1372,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         .then((session) => {
           if (cancelled) return;
           if (session.hlsUrl) {
-            return attachHlsStream(session.hlsUrl, session.fallbackUrl);
+            return attachHlsStream(
+              session.hlsUrl,
+              session.fallbackUrl,
+              session.originHlsUrl,
+              session.originFallbackUrl,
+              session.visibility === 'private'
+            );
           }
-          if (session.fallbackUrl) {
+          const directUrl = session.fallbackUrl || session.originFallbackUrl;
+          if (directUrl) {
             setIsHlsActive(false);
-            setCurrentSrc(session.fallbackUrl);
-            if (videoEl.getAttribute('src') !== session.fallbackUrl) {
-              videoEl.src = session.fallbackUrl;
+            setCurrentSrc(directUrl);
+            if (videoEl.getAttribute('src') !== directUrl) {
+              videoEl.src = directUrl;
             }
             videoEl.currentTime = 0;
             videoEl.playbackRate = playbackRate;

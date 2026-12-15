@@ -46,6 +46,40 @@ if (runtimeEnvGcpProjectId && appletConfig.projectId && runtimeEnvGcpProjectId !
 // so tokens remain valid across multiple container instances.
 const runtimeSecret = crypto.randomBytes(32).toString('hex');
 
+function normalizeCdnBaseUrl(raw: string | undefined): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const isLoopback =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host === '10.0.2.2';
+    const isPrivateIp =
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+
+    if (isLoopback || isPrivateIp) {
+      console.warn('[Vio Config Warning] Ignoring CDN_BASE_URL pointing to loopback or private IP.');
+      return '';
+    }
+    if (parsed.protocol !== 'https:') {
+      console.warn('[Vio Config Warning] Ignoring non-HTTPS CDN_BASE_URL.');
+      return '';
+    }
+    return parsed.origin;
+  } catch {
+    console.warn('[Vio Config Warning] Ignoring invalid CDN_BASE_URL.');
+    return '';
+  }
+}
+
 export const serverConfig = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -59,6 +93,10 @@ export const serverConfig = {
   gcsBucketName: process.env.GCS_BUCKET_NAME || appletConfig.storageBucket,
   firestoreDatabaseId: process.env.FIRESTORE_DATABASE_ID || appletConfig.firestoreDatabaseId || '(default)',
   transcoderLocation: process.env.TRANSCODER_LOCATION || process.env.GCP_REGION || 'asia-northeast1',
+
+  // Optional external Edge CDN origin (e.g. https://cdn.viostreaming.app via Cloudflare / Cloud CDN / Bunny)
+  cdnBaseUrl: normalizeCdnBaseUrl(process.env.CDN_BASE_URL),
+  edgeCacheMaxMb: Math.max(8, Math.min(256, parseInt(process.env.EDGE_CACHE_MAX_MB || '64', 10) || 64)),
 
   playbackTokenSecret: process.env.PLAYBACK_TOKEN_SECRET || runtimeSecret,
   hasPersistentPlaybackSecret: Boolean(process.env.PLAYBACK_TOKEN_SECRET),

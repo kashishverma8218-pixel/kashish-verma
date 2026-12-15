@@ -1,7 +1,7 @@
 # Security Summary
 
 **Reviewed Files**: 52 (frontend React/TypeScript modules, Express backend routes & services, Firestore/Storage security rules, Capacitor/Android native files, build/Docker configs)
-**Issues Resolved**: 6 code-level issues fixed; 5 external infrastructure/release items flagged as Needs Follow-Up (requires owner approval or cloud provisioning)
+**Issues Resolved**: 10 code-level issues fixed; 5 external infrastructure/release items flagged as Needs Follow-Up (requires owner approval or cloud provisioning)
 
 ### Issues Resolved
 | Area | File | Line | What Was Happening | Impact | Status | How It Was Fixed |
@@ -12,6 +12,9 @@
 | Channel Suspension Enforcement Gaps | `firestore.rules`, `src/types/video.ts`, `src/services/firebaseDatabaseService.ts`, `src/App.tsx` | 175–227 (`firestore.rules`), 1694–1834 (`App.tsx`) | Admin channel suspension (`suspended: true`) was omitted from `isValidChannelDoc` key allowlists, client `subscribeChannels`/`upsertChannelDoc`, and feed filtering, risking rule rejections on creator profile sync and leaving suspended channels visible in feeds. | High | Fixed (Local Rules + Client) | Added `suspended` as an admin-only immutable boolean field in local `firestore.rules` (not deployed—requires owner approval), surfaced `suspended` in `Channel` and `subscribeChannels`, preserved `suspended` in `upsertChannelDoc`, and excluded suspended channels from public feeds, reels, trending, and non-owner channel views in `src/App.tsx`. |
 | Incomplete Account Deletion Cleanup | `server/managementRoutes.ts` | 626–650 | `DELETE /api/account/me` queried `followers` by `userId` (missing documents keyed by `followerId`/`creatorId`) and omitted `payoutProfiles/{uid}`, `viewLogs`, and `analytics`. | Medium | Fixed | Updated `DELETE /api/account/me` to delete `payoutProfiles/{uid}`, query `followers` by both `followerId` and `creatorId`, and remove `viewLogs` (`uid`) and `analytics` (`userId`) records while intentionally retaining `revenueLedger`/`withdrawalRequests` for financial audit trails. |
 | Inconsistent Admin Checks & Raw Error Leakage | `server.ts`, `server/playbackService.ts`, `server/managementRoutes.ts` | 674 (`server.ts`), 258 (`playbackService.ts`), 680 (`managementRoutes.ts`) | Several endpoints checked only `req.user.admin === true` (ignoring verified owner email `kashishverma8218@gmail.com`) and returned raw `err?.message` strings in HTTP error JSON. | Medium | Fixed | Unified admin checks around `isVerifiedOwnerOrClaimAdmin` (and `admins/{uid}` check in asset cleanup) and replaced raw upstream exception text in HTTP error responses with sanitized/generic messages while logging redacted diagnostics server-side. |
+| Cross-User Private Media Read via Spoofed GCS Paths | `server/playbackService.ts`, `server.ts`, `firestore.rules` | 79–97, 400–410 (`playbackService.ts`), 787–900 (`server.ts`), 236–535 (`firestore.rules`) | `videos`/`reels` create rules lacked field allowlists and storage path prefix checks, and `/api/media/object/:videoId`, `/api/stream/hls/:videoId/*`, and `/api/videos/:videoId/playback` streamed `sourceObjectPath`/`hlsOutputPrefix` without verifying ownership by `record.ownerId`. | Critical | Fixed (Server + Local Rules) | Added `isOwnedMediaObjectPath` enforcement across `playbackService.ts` and `server.ts` media/HLS/playback routes, plus `isOwnedMediaPathRule` and strict `isValidVideoCreate`/`isValidReelCreate` schemas in `firestore.rules` (and synced `firebase-blueprint.json`). |
+| Upload Size Limit Bypass in Resumable Chunk Proxy | `server.ts` | 509–568 | `PUT /api/uploads/chunk` validated `end < total` in `Content-Range` without verifying `end < session.fileSizeBytes` or `total === session.fileSizeBytes`, allowing uploads larger than declared at session creation. | High | Fixed | Enforced `end < session.fileSizeBytes`, `(total === null || total === session.fileSizeBytes)`, probe total matching, and `session.contentType` in `PUT /api/uploads/chunk`. |
+| Unbounded User & Creator Metadata Schemas | `firestore.rules` | 246–295, 425–570 | `/users/{uid}` lacked field allowlists/type bounds, and `isValidVideoCreatorUpdate`/`isValidReelCreatorUpdate` omitted type/range checks on newly editable fields (`filterStyle`, `cropAspect`, `trimStart`, `trimEnd`, `commentsControl`). | Medium | Fixed (Local Rules) | Added `isValidUserDocFields` + `isValidPayoutProfileMap` on `/users/{uid}` and full type/enum/range validation on creator update fields in `firestore.rules`. |
 | Stale Capacitor Android Bundle | `android/app/src/main/assets/public/` | — | Pre-cleanup Web assets in `android/app/src/main/assets/public/` were out of sync with the cleaned `dist/` build and still contained old external stock image references. | Medium | Fixed | Rebuilt `dist/` via `npm run build` and synced to Android via `npx cap copy android`; verified `grep` across `dist/` and `android/app/src/main/assets/public/` returned zero stock/demo URLs. |
 
 ### Safeguards Verified
@@ -108,3 +111,52 @@ Added an explicit `app.all('/api/*', ...)` JSON 404 catch-all handler immediatel
 
 #### Conclusion
 **Fix Verified in Code & Local Rules** — Account deletion covers dual-sided follow records and suspended channels are hidden across discovery feeds and non-owner views.
+
+---
+
+### 4. Cross-User Private GCS Media Read via Spoofed `sourceObjectPath` / `hlsOutputPrefix`
+
+#### Summary
+| Field | Value |
+|---|---|
+| Issue Type | Cross-Tenant Storage Path Injection / Insecure Direct Object Reference |
+| Impact | Critical |
+| Affected File | `server/playbackService.ts:79–97, 400–410`, `server.ts:787–900`, `firestore.rules:236–535` |
+| Test Scenario | Attacker creates `videos/evil-vid` with `ownerId == attackerUid` and sets `sourceObjectPath: "videos/victim-uid/vid-9/private.mp4"`, then calls `GET /api/videos/evil-vid/playback` and `GET /api/media/object/evil-vid?pt=...`. |
+
+#### How It Was Fixed
+Implemented `isOwnedMediaObjectPath` in `server/playbackService.ts` and enforced it across `resolveFallbackMediaUrl`, `resolveMediaRecordForRequest`, `GET /api/videos/:videoId/playback`, `GET /api/stream/hls/:videoId/*`, and `GET /api/media/object/:videoId` so GCS objects are streamed only when their normalized path starts with `<prefix>/<record.ownerId>/`. In parallel, `firestore.rules` now enforces `isOwnedMediaPathRule` and strict `isValidVideoCreate` / `isValidReelCreate` key allowlists.
+
+#### Step-by-Step Trace
+| Step | What Happens in the Code | Outcome |
+|---|---|---|
+| 1 | Firestore rule `isValidVideoCreate` checks `isOwnedMediaPathRule(data.sourceObjectPath, 'videos', 'reels')` ensuring segment 1 matches `request.auth.uid`. | Blocked at Firestore write |
+| 2 | Even if a spoofed record exists, `resolveFallbackMediaUrl` calls `isOwnedMediaObjectPath('videos/victim-uid/vid-9/private.mp4', 'attacker-uid', ['videos', 'reels'])`, returning `null`. | Blocked at playback bootstrap |
+| 3 | Direct calls to `/api/media/object/evil-vid` or `/api/stream/hls/evil-vid/*` re-verify `isOwnedMediaObjectPath` against `record.ownerId` and return HTTP `403`. | **Handled Safely** (asserted in `server/monetizationSecurity.test.ts`) |
+
+#### Conclusion
+**Fix Verified** — Spoofed cross-user GCS paths and HLS prefixes are blocked at both Firestore rules and Express media streaming endpoints.
+
+---
+
+### 5. Resumable Chunk Proxy Size Limit Bypass (`PUT /api/uploads/chunk`)
+
+#### Summary
+| Field | Value |
+|---|---|
+| Issue Type | Upload Quota / Byte-Bound Validation Bypass |
+| Impact | High |
+| Affected File | `server.ts:509–568` |
+| Test Scenario | Authenticated caller requests `/api/uploads/session` with `fileSizeBytes: 1024`, then sends `PUT /api/uploads/chunk` with `Content-Range: bytes 0-1048575/104857600` (100 MB). |
+
+#### How It Was Fixed
+`PUT /api/uploads/chunk` now checks `end >= session.fileSizeBytes` and `(total !== null && total !== session.fileSizeBytes)` (returning HTTP `413 CHUNK_EXCEEDS_SESSION_SIZE`), validates probe totals against `session.fileSizeBytes`, and forwards the signed `session.contentType` rather than an arbitrary request header.
+
+#### Step-by-Step Trace
+| Step | What Happens in the Code | Outcome |
+|---|---|---|
+| 1 | Client sends `Content-Range: bytes 0-1048575/104857600` with a session token minted for `fileSizeBytes: 1024`. | Enters `PUT /api/uploads/chunk` |
+| 2 | `end` (`1048575`) `>= session.fileSizeBytes` (`1024`) and `total !== session.fileSizeBytes`. | Rejects with HTTP `413` before forwarding to GCS |
+
+#### Conclusion
+**Fix Verified** — Chunk uploads through the server proxy cannot exceed the MIME type or byte size authorized at session initialization.

@@ -32,12 +32,22 @@ import {
 import {
   createPlaybackToken,
   isAuthorizedForMedia,
+  isOwnedMediaObjectPath,
   lookupMediaRecord,
   resolveFallbackMediaUrl,
   resolveMediaRecordForRequest,
   rewriteHlsPlaylist,
   streamGcsObjectWithRange,
 } from './server/playbackService';
+import {
+  applyCacheHeaders,
+  computeWeakEtag,
+  getMediaCachePolicy,
+  isNotModifiedMatch,
+  originEdgeCache,
+  recordUpstreamCdnObservation,
+  resolveCdnOrOriginUrl,
+} from './server/cdnService';
 import { createManagementRouter } from './server/managementRoutes';
 import { isVerifiedOwnerOrClaimAdmin } from './server/monetizationHelpers';
 import {
@@ -157,6 +167,7 @@ async function startServer() {
     if (isStreamReq) {
       runtimeTelemetry.inFlightStreams += 1;
       runtimeTelemetry.totalStreamsServed += 1;
+      recordUpstreamCdnObservation(req);
     }
     const finalize = () => {
       if (finalized) return;
@@ -238,7 +249,7 @@ async function startServer() {
     );
     res.setHeader(
       'Access-Control-Expose-Headers',
-      'Content-Range, Content-Length, Accept-Ranges, Range'
+      'Content-Range, Content-Length, Accept-Ranges, Range, ETag, Cache-Control, X-Vio-Cache, X-Vio-Edge-Mode'
     );
 
     if (requestOrigin && !originAllowed && (req.path.startsWith('/api/') || req.method === 'OPTIONS')) {
@@ -360,6 +371,18 @@ async function startServer() {
     const cpuCount = os.cpus().length || 1;
     const cpuPct = Math.min(100, Math.round((load1m / cpuCount) * 1000) / 10).toFixed(1);
 
+    const cacheStats = originEdgeCache.getStats();
+    const hasCustomCdn = Boolean(serverConfig.cdnBaseUrl);
+    const detectedProvider = cacheStats.lastDetectedUpstreamCdn;
+    const hitRatioLabel =
+      cacheStats.hitRatioPct !== null
+        ? `${cacheStats.hitRatioPct}% (${cacheStats.hits}/${cacheStats.hits + cacheStats.misses} edge hits)`
+        : hasCustomCdn || detectedProvider
+        ? 'Edge CDN Ready (Warming)'
+        : bucketHealth.accessible
+        ? 'Origin Edge Cache Ready (Warming)'
+        : 'Unavailable';
+
     res.json({
       status: bucketHealth.accessible && transcoderHealth.accessible ? 'operational' : 'degraded',
       environment: serverConfig.nodeEnv,
@@ -375,9 +398,31 @@ async function startServer() {
         regions: [serverConfig.transcoderLocation],
       },
       cdnGlobalDelivery: {
-        network: 'Google Cloud Run Direct Origin (No Edge CDN)',
-        edgeLocations: 1,
-        globalCacheHitRatio: bucketHealth.accessible ? 'Origin Only (CDN not attached)' : 'Unavailable',
+        network: hasCustomCdn
+          ? `Edge CDN (${new URL(serverConfig.cdnBaseUrl).hostname}) + Origin Shield`
+          : detectedProvider
+          ? `${detectedProvider} + Origin Edge Cache`
+          : 'Vio Origin Edge Cache (CDN-Ready)',
+        mode: hasCustomCdn ? 'cdn-origin-shield' : 'origin-edge-cache',
+        cdnBaseUrl: serverConfig.cdnBaseUrl || null,
+        edgeCacheEnabled: true,
+        edgeLocations: hasCustomCdn || detectedProvider ? 'Global Edge PoPs' : 1,
+        globalCacheHitRatio: hitRatioLabel,
+        edgeCacheHits: cacheStats.hits,
+        edgeCacheMisses: cacheStats.misses,
+        edgeCacheBypasses: cacheStats.bypasses,
+        edgeCacheEntries: cacheStats.entries,
+        edgeCacheSizeMb: cacheStats.sizeMb,
+        edgeCacheMaxMb: cacheStats.maxMb,
+        bytesServedFromCache: cacheStats.bytesServedFromCache,
+        upstreamCdnHits: cacheStats.upstreamCdnHits,
+        detectedUpstreamCdn: detectedProvider,
+        cachePolicies: {
+          hlsSegments: 'public, max-age=31536000, immutable',
+          hlsManifests: 'public, max-age=60, s-maxage=300',
+          publicAssets: 'public, max-age=86400, s-maxage=604800',
+          privateMedia: 'private, no-store (CDN bypassed)',
+        },
         averageLatencyMs:
           runtimeTelemetry.apiLatencySampleCount > 0
             ? Math.round(runtimeTelemetry.apiLatencyTotalMs / runtimeTelemetry.apiLatencySampleCount)
@@ -507,7 +552,8 @@ async function startServer() {
     }
 
     const contentRange = rawContentRange.trim();
-    const isStatusProbe = /^bytes \*\/(\d+|\*)$/i.test(contentRange);
+    const probeMatch = /^bytes \*\/(\d+|\*)$/i.exec(contentRange);
+    const isStatusProbe = Boolean(probeMatch);
     const chunkRangeMatch = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange);
 
     if (!isStatusProbe && !chunkRangeMatch) {
@@ -539,17 +585,29 @@ async function startServer() {
           code: 'CHUNK_RANGE_MISMATCH',
         });
       }
-    } else if (isStatusProbe && bodyBuffer.length > 0) {
-      return res.status(400).json({
-        error: 'Status probe requests must have an empty body.',
-        code: 'INVALID_STATUS_PROBE',
-      });
+
+      if (end >= session.fileSizeBytes || (total !== null && total !== session.fileSizeBytes)) {
+        return res.status(413).json({
+          error: 'Upload chunk exceeds authorized upload session size.',
+          code: 'CHUNK_EXCEEDS_SESSION_SIZE',
+        });
+      }
+    } else if (isStatusProbe) {
+      if (bodyBuffer.length > 0) {
+        return res.status(400).json({
+          error: 'Status probe requests must have an empty body.',
+          code: 'INVALID_STATUS_PROBE',
+        });
+      }
+      if (probeMatch && probeMatch[1] !== '*' && Number(probeMatch[1]) !== session.fileSizeBytes) {
+        return res.status(400).json({
+          error: 'Probe total size does not match authorized upload session size.',
+          code: 'CHUNK_EXCEEDS_SESSION_SIZE',
+        });
+      }
     }
 
-    const contentType =
-      typeof req.headers['content-type'] === 'string' && req.headers['content-type']
-        ? req.headers['content-type']
-        : session.contentType;
+    const contentType = session.contentType;
 
     try {
       const headers: Record<string, string> = {
@@ -785,16 +843,24 @@ async function startServer() {
 
       const viewerUid = req.user?.uid || (record.visibility === 'private' ? record.ownerId : 'anonymous');
       const playbackToken = createPlaybackToken(videoId, viewerUid, 3600, record);
-      const fallbackUrl = await resolveFallbackMediaUrl(record, playbackToken);
+      const cdnBaseForRecord = record.visibility === 'private' ? '' : serverConfig.cdnBaseUrl;
+      const originFallbackUrl = await resolveFallbackMediaUrl(record, playbackToken, '');
+      const fallbackUrl = await resolveFallbackMediaUrl(record, playbackToken, cdnBaseForRecord);
 
+      const safeHlsPrefix = record.hlsOutputPrefix
+        ? isOwnedMediaObjectPath(record.hlsOutputPrefix, record.ownerId, ['processed'])
+        : null;
       const hasRealHls =
-        Boolean(record.hlsOutputPrefix) ||
-        Boolean(record.hlsManifestUrl && record.hlsManifestUrl.startsWith('/api/stream/hls/'));
+        Boolean(safeHlsPrefix) ||
+        Boolean(!record.hlsOutputPrefix && record.hlsManifestUrl && record.hlsManifestUrl.startsWith('/api/stream/hls/'));
 
-      const hlsUrl =
+      const originHlsUrl =
         hasRealHls && record.transcodingStatus === 'ready'
           ? `/api/stream/hls/${encodeURIComponent(videoId)}/master.m3u8?pt=${encodeURIComponent(playbackToken)}`
           : null;
+      const hlsUrl = originHlsUrl
+        ? resolveCdnOrOriginUrl(originHlsUrl, record.visibility, cdnBaseForRecord)
+        : null;
 
       return res.json({
         videoId,
@@ -802,6 +868,15 @@ async function startServer() {
         transcodingStatus: record.transcodingStatus || 'ready',
         hlsUrl,
         fallbackUrl,
+        originHlsUrl,
+        originFallbackUrl,
+        deliveryMode:
+          record.visibility === 'private'
+            ? 'private-origin'
+            : cdnBaseForRecord
+            ? 'cdn'
+            : 'origin-cache',
+        cdnBaseUrl: cdnBaseForRecord || null,
         expiresInSeconds: 3600,
       });
     } catch (err: any) {
@@ -833,10 +908,42 @@ async function startServer() {
         return res.status(403).json({ error: 'Forbidden: Private HLS stream.' });
       }
 
-      const hlsPrefix = (record.hlsOutputPrefix || `processed/${record.ownerId}/${videoId}/hls/`).replace(/\/?$/, '/');
+      const rawHlsPrefix = record.hlsOutputPrefix || `processed/${record.ownerId}/${videoId}/hls/`;
+      const ownedHlsPrefix = isOwnedMediaObjectPath(rawHlsPrefix, record.ownerId, ['processed']);
+      if (!ownedHlsPrefix) {
+        return res.status(403).json({ error: 'Forbidden: Invalid HLS storage prefix.' });
+      }
+      const hlsPrefix = ownedHlsPrefix.replace(/\/?$/, '/');
       const gcsObjectPath = `${hlsPrefix}${cleanRelPath}`;
 
+      const isPrivateStream = record.visibility === 'private';
+
       if (cleanRelPath.endsWith('.m3u8')) {
+        const viewerUid = req.user?.uid || (isPrivateStream ? record.ownerId : 'anonymous');
+        const pt =
+          typeof req.query.pt === 'string' && req.query.pt
+            ? req.query.pt
+            : createPlaybackToken(videoId, viewerUid, 3600, record);
+        const cdnBaseForManifest = isPrivateStream ? '' : serverConfig.cdnBaseUrl;
+        const manifestPolicy = getMediaCachePolicy('hls-manifest', isPrivateStream);
+        const manifestCacheKey = `m3u8:${gcsObjectPath}:${pt}:${cdnBaseForManifest}`;
+
+        if (manifestPolicy.allowEdgeCache) {
+          const cachedManifest = originEdgeCache.get(manifestCacheKey);
+          if (cachedManifest) {
+            originEdgeCache.hits += 1;
+            originEdgeCache.bytesServedFromCache += cachedManifest.byteLength;
+            applyCacheHeaders(res, manifestPolicy, 'HIT', cachedManifest.etag);
+            res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+            if (isNotModifiedMatch(req, cachedManifest.etag)) {
+              return res.status(304).end();
+            }
+            return res.send(cachedManifest.body);
+          }
+        } else {
+          originEdgeCache.bypasses += 1;
+        }
+
         const bucket = getMediaBucket();
         const file = bucket.file(gcsObjectPath);
         const [exists] = await file.exists();
@@ -845,19 +952,36 @@ async function startServer() {
         }
 
         const [contents] = await file.download();
-        const viewerUid = req.user?.uid || (record.visibility === 'private' ? record.ownerId : 'anonymous');
-        const pt =
-          typeof req.query.pt === 'string' && req.query.pt
-            ? req.query.pt
-            : createPlaybackToken(videoId, viewerUid, 3600, record);
-
         const subDir = path.posix.dirname(cleanRelPath);
         const currentSubDir = subDir === '.' ? '' : subDir;
-        const rewritten = rewriteHlsPlaylist(contents.toString('utf-8'), videoId, currentSubDir, pt);
+        const rewritten = rewriteHlsPlaylist(
+          contents.toString('utf-8'),
+          videoId,
+          currentSubDir,
+          pt,
+          cdnBaseForManifest
+        );
+        const rewrittenBuf = Buffer.from(rewritten, 'utf-8');
+        const etag = computeWeakEtag(rewrittenBuf);
 
+        if (manifestPolicy.allowEdgeCache) {
+          originEdgeCache.misses += 1;
+          originEdgeCache.set(manifestCacheKey, {
+            body: rewrittenBuf,
+            contentType: 'application/vnd.apple.mpegurl',
+            etag,
+            cacheControl: manifestPolicy.cacheControl,
+            cdnCacheControl: manifestPolicy.cdnCacheControl,
+            ttlMs: manifestPolicy.ttlMs,
+          });
+        }
+
+        applyCacheHeaders(res, manifestPolicy, manifestPolicy.allowEdgeCache ? 'MISS' : 'BYPASS', etag);
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
-        res.setHeader('Cache-Control', 'private, max-age=30');
-        return res.send(rewritten);
+        if (manifestPolicy.allowEdgeCache && isNotModifiedMatch(req, etag)) {
+          return res.status(304).end();
+        }
+        return res.send(rewrittenBuf);
       }
 
       const mimeType = cleanRelPath.endsWith('.ts')
@@ -868,7 +992,14 @@ async function startServer() {
         ? 'text/vtt'
         : undefined;
 
-      await streamGcsObjectWithRange(req, res, gcsObjectPath, mimeType, record.visibility === 'private');
+      await streamGcsObjectWithRange(
+        req,
+        res,
+        gcsObjectPath,
+        mimeType,
+        isPrivateStream,
+        'hls-segment'
+      );
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
       console.error('[Vio HLS] Streaming error:', sanitizeLogError(err));
@@ -892,7 +1023,18 @@ async function startServer() {
       if (!isAuthorizedForMedia(req, record)) {
         return res.status(403).json({ error: 'Forbidden: Private video access denied.' });
       }
-      await streamGcsObjectWithRange(req, res, record.sourceObjectPath, undefined, record.visibility === 'private');
+      const ownedSourcePath = isOwnedMediaObjectPath(record.sourceObjectPath, record.ownerId, ['videos', 'reels']);
+      if (!ownedSourcePath) {
+        return res.status(403).json({ error: 'Forbidden: Invalid media storage path.' });
+      }
+      await streamGcsObjectWithRange(
+        req,
+        res,
+        ownedSourcePath,
+        undefined,
+        record.visibility === 'private',
+        'media-object'
+      );
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
       console.error('[Vio Media] Range stream error:', sanitizeLogError(err));
@@ -902,7 +1044,7 @@ async function startServer() {
     }
   });
 
-  // 8. Public Image Asset Streaming (thumbnails & profileImages stored in GCS)
+  // 8. Public Image Asset Streaming (thumbnails & profileImages stored in GCS, edge-cached)
   app.get('/api/media/asset', async (req: Request, res: Response) => {
     const rawPath = typeof req.query.path === 'string' ? req.query.path : '';
     const cleanPath = path.posix.normalize(rawPath).replace(/^\/+/, '');
@@ -914,7 +1056,7 @@ async function startServer() {
       return res.status(400).json({ error: 'Invalid public image asset path.' });
     }
     try {
-      await streamGcsObjectWithRange(req, res, cleanPath);
+      await streamGcsObjectWithRange(req, res, cleanPath, undefined, false, 'public-asset');
     } catch (err: any) {
       console.error('[Vio Media Asset] Load error:', sanitizeLogError(err));
       if (!res.headersSent) {

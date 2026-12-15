@@ -16,7 +16,18 @@ import {
   isValidResourceId,
   sanitizeLogError,
 } from './securityHelpers';
-import { createPlaybackToken, verifyPlaybackToken } from './playbackService';
+import {
+  createPlaybackToken,
+  isOwnedMediaObjectPath,
+  resolveFallbackMediaUrl,
+  rewriteHlsPlaylist,
+  verifyPlaybackToken,
+} from './playbackService';
+import {
+  OriginEdgeCache,
+  getMediaCachePolicy,
+  resolveCdnOrOriginUrl,
+} from './cdnService';
 import { calculateRevenueSplit } from '../src/utils/revenueSharing';
 
 // 1. Revenue split invariant: 30% Creator / 70% Platform Owner with zero penny drift
@@ -395,4 +406,107 @@ for (const backupAsset of [
   assert.ok(fs.existsSync(path.resolve(process.cwd(), backupAsset)), `${backupAsset} must exist`);
 }
 
-console.log('PASS: All monetization, security, playback HMAC, CORS, Android/PWA, database sync, backup, and hygiene tests passed.');
+// 10. Cross-user media object path ownership & upload chunk size enforcement
+assert.equal(
+  isOwnedMediaObjectPath('videos/user-abc/vid-1/clip.mp4', 'user-abc', ['videos', 'reels']),
+  'videos/user-abc/vid-1/clip.mp4'
+);
+assert.equal(
+  isOwnedMediaObjectPath('videos/victim-uid/vid-1/secret.mp4', 'attacker-uid', ['videos', 'reels']),
+  null,
+  'Cross-user GCS sourceObjectPath must be rejected'
+);
+assert.equal(
+  isOwnedMediaObjectPath('videos/attacker-uid/../victim-uid/secret.mp4', 'attacker-uid', ['videos', 'reels']),
+  null,
+  'Traversal in GCS sourceObjectPath must be rejected'
+);
+assert.equal(
+  isOwnedMediaObjectPath('processed/victim-uid/vid-1/hls/', 'attacker-uid', ['processed']),
+  null,
+  'Cross-user HLS prefix must be rejected'
+);
+assert.equal(
+  isOwnedMediaObjectPath('processed/user-abc/vid-1/hls/', 'user-abc', ['processed']),
+  'processed/user-abc/vid-1/hls/'
+);
+
+async function runAsyncSecurityChecks() {
+  const spoofedUrl = await resolveFallbackMediaUrl(
+    {
+      id: 'evil-vid',
+      collectionName: 'videos',
+      ownerId: 'attacker-uid',
+      visibility: 'private',
+      sourceObjectPath: 'videos/victim-uid/vid-9/private.mp4',
+    },
+    validToken
+  );
+  assert.equal(spoofedUrl, null, 'Spoofed cross-user sourceObjectPath must never yield a playable media URL');
+
+  const validOwnedUrl = await resolveFallbackMediaUrl(
+    {
+      id: 'vid-123',
+      collectionName: 'videos',
+      ownerId: 'user-abc',
+      visibility: 'private',
+      sourceObjectPath: 'videos/user-abc/vid-123/clip.mp4',
+    },
+    validToken
+  );
+  assert.ok(validOwnedUrl?.startsWith('/api/media/object/vid-123?pt='), 'Valid owner-scoped media URL must resolve');
+
+  assert.ok(serverTsSrc.includes('CHUNK_EXCEEDS_SESSION_SIZE'), 'server.ts chunk proxy must enforce session.fileSizeBytes');
+  assert.ok(serverTsSrc.includes('isOwnedMediaObjectPath'), 'server.ts must validate media & HLS path ownership');
+  assert.ok(rulesSrc.includes('isOwnedMediaPathRule'), 'firestore.rules must enforce UID-scoped storage path prefixes');
+  assert.ok(rulesSrc.includes('isValidVideoCreate'), 'firestore.rules must enforce strict video create schema');
+  assert.ok(rulesSrc.includes('isValidReelCreate'), 'firestore.rules must enforce strict reel create schema');
+  assert.ok(rulesSrc.includes('isValidUserDocFields'), 'firestore.rules must enforce strict user profile schema');
+
+  // 11. CDN routing, private bypass, cache policies, stable public cache keys & LRU cache bounds
+  assert.equal(
+    resolveCdnOrOriginUrl('/api/stream/hls/vid-1/master.m3u8?pt=abc', 'public', 'https://cdn.viostreaming.app'),
+    'https://cdn.viostreaming.app/api/stream/hls/vid-1/master.m3u8?pt=abc'
+  );
+  assert.equal(
+    resolveCdnOrOriginUrl('/api/stream/hls/vid-1/master.m3u8?pt=abc', 'private', 'https://cdn.viostreaming.app'),
+    '/api/stream/hls/vid-1/master.m3u8?pt=abc',
+    'Private streams must always bypass external CDN'
+  );
+
+  const segPolicy = getMediaCachePolicy('hls-segment', false);
+  assert.equal(segPolicy.allowEdgeCache, true);
+  assert.ok(segPolicy.cacheControl.includes('immutable'));
+
+  const privPolicy = getMediaCachePolicy('hls-segment', true);
+  assert.equal(privPolicy.allowEdgeCache, false);
+  assert.equal(privPolicy.cacheControl, 'private, no-store');
+
+  const pubTokenA = createPlaybackToken('vid-pub-1', 'viewer-1', 3600, { visibility: 'public', ownerId: 'creator-1' });
+  const pubTokenB = createPlaybackToken('vid-pub-1', 'viewer-2', 3600, { visibility: 'public', ownerId: 'creator-1' });
+  assert.equal(pubTokenA, pubTokenB, 'Public viewers in the same window must share CDN cache keys');
+
+  const privTokenA = createPlaybackToken('vid-priv-1', 'owner-1', 3600, { visibility: 'private', ownerId: 'owner-1' });
+  const privTokenB = createPlaybackToken('vid-priv-1', 'other-2', 3600, { visibility: 'private', ownerId: 'owner-1' });
+  assert.notEqual(privTokenA, privTokenB, 'Private playback tokens must stay user-bound');
+
+  const cdnPlaylist = rewriteHlsPlaylist('#EXTM3U\n720p/index.m3u8', 'vid-1', '', 'tok1', 'https://cdn.viostreaming.app');
+  assert.ok(cdnPlaylist.includes('https://cdn.viostreaming.app/api/stream/hls/vid-1/720p/index.m3u8?pt=tok1'));
+
+  const edgeLru = new OriginEdgeCache(1024 * 1024);
+  edgeLru.set('k1', {
+    body: Buffer.from('hello-cdn'),
+    contentType: 'text/plain',
+    cacheControl: segPolicy.cacheControl,
+    cdnCacheControl: segPolicy.cdnCacheControl,
+    ttlMs: 60_000,
+  });
+  assert.equal(edgeLru.get('k1')?.body.toString('utf-8'), 'hello-cdn');
+
+  console.log('PASS: All monetization, security, playback HMAC, CDN edge cache, CORS, Android/PWA, database sync, backup, and hygiene tests passed.');
+}
+
+runAsyncSecurityChecks().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

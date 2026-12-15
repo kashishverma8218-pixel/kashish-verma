@@ -233,6 +233,52 @@ service cloud.firestore {
         || isValidCommentReplyUpdate(commentId);
     }
 
+    function isOwnedMediaPathRule(val, prefixA, prefixB) {
+      return val is string
+        && val.size() > 0
+        && val.size() <= 1024
+        && !val.matches('.*\\.\\..*')
+        && val.split('/').size() >= 3
+        && val.split('/')[0] in [prefixA, prefixB]
+        && val.split('/')[1] == request.auth.uid;
+    }
+
+    function isValidPayoutProfileMap(p) {
+      return p is map
+        && p.keys().hasAll(['creatorUid', 'method', 'account', 'updatedAt'])
+        && p.keys().hasOnly(['creatorUid', 'method', 'account', 'holderName', 'updatedAt'])
+        && p.creatorUid == request.auth.uid
+        && p.method in ['upi', 'bank', 'paypal']
+        && p.account is string && p.account.size() >= 4 && p.account.size() <= 160
+        && (!('holderName' in p) || (p.holderName is string && p.holderName.size() <= 120))
+        && p.updatedAt is int;
+    }
+
+    function isValidUserDocFields(data, uid) {
+      return data.keys().hasAll(['uid'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'handle', 'photoURL', 'bannerURL',
+          'bio', 'subscribersCount', 'blockedChannelIds', 'role', 'payoutProfile',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && (!('email' in data) || (data.email is string && data.email.size() <= 320))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!('handle' in data) || (data.handle is string && data.handle.size() <= 60))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && (!('bannerURL' in data) || (data.bannerURL is string && data.bannerURL.size() <= 2048))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && (!('subscribersCount' in data) || (data.subscribersCount is int && data.subscribersCount >= 0))
+        && (!('blockedChannelIds' in data) || (
+          data.blockedChannelIds is list
+          && data.blockedChannelIds.size() <= 500
+          && (data.blockedChannelIds.size() == 0 || (data.blockedChannelIds[0] is string && data.blockedChannelIds[0].size() <= 128))
+        ))
+        && (!('payoutProfile' in data) || isValidPayoutProfileMap(data.payoutProfile))
+        && (!('createdAt' in data) || data.createdAt is int)
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
     // =========================================================================
     // 1. USER PROFILES (PII protected: owner or admin read)
     // =========================================================================
@@ -240,13 +286,15 @@ service cloud.firestore {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(uid)
+                    && isValidUserDocFields(request.resource.data, uid)
                     && request.resource.data.uid == request.auth.uid
                     && (!('role' in request.resource.data) || request.resource.data.role in ['user', 'creator'])
-                    && (!('blockedChannelIds' in request.resource.data) || (request.resource.data.blockedChannelIds is list && request.resource.data.blockedChannelIds.size() <= 500));
+                    && (!('subscribersCount' in request.resource.data) || request.resource.data.subscribersCount == 0);
       allow update: if (isOwner(uid)
+                      && isValidUserDocFields(request.resource.data, uid)
                       && request.resource.data.uid == resource.data.uid
                       && (!('role' in request.resource.data) || ('role' in resource.data && request.resource.data.role == resource.data.role))
-                      && (!('blockedChannelIds' in request.resource.data) || (request.resource.data.blockedChannelIds is list && request.resource.data.blockedChannelIds.size() <= 500)))
+                      && (!('subscribersCount' in request.resource.data) || request.resource.data.subscribersCount == resource.data.get('subscribersCount', 0)))
                     || isAdmin();
       allow delete: if isOwner(uid) || isAdmin();
     }
@@ -363,8 +411,69 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 2. VIDEOS (Protected counters, isTrending admin-only, visibility enforced)
+    // 2. VIDEOS (Protected counters, isTrending admin-only, visibility & path prefix enforced)
     // =========================================================================
+    function isValidVideoCreate(data, videoId) {
+      return isValidId(videoId)
+        && data.keys().hasAll(['id', 'ownerId', 'title', 'url', 'channelId', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'uploaderId', 'userId', 'title', 'description',
+          'url', 'poster', 'channelId', 'views', 'likes', 'dislikes',
+          'publishedAt', 'duration', 'category', 'tags', 'hashtags', 'isTrending',
+          'visibility', 'hideLikes', 'commentsControl', 'ageRestricted', 'status',
+          'createdAt', 'updatedAt', 'streamQualities', 'hlsManifestUrl', 'backupStreams',
+          'transcodingStatus', 'sourceObjectPath', 'storagePath', 'thumbnailStoragePath',
+          'hlsOutputPrefix', 'transcodingError', 'sourceWidth', 'sourceHeight',
+          'language', 'monetizationEnabled', 'filterStyle', 'filterPreset',
+          'trimStart', 'trimEnd', 'cropAspect', 'cropFit', 'isMutedAudio'
+        ])
+        && data.id == videoId
+        && data.ownerId == request.auth.uid
+        && (!('userId' in data) || data.userId == request.auth.uid)
+        && (!('uploaderId' in data) || data.uploaderId == request.auth.uid)
+        && isValidId(data.channelId)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.url is string && data.url.size() > 0 && data.url.size() <= 4096
+        && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
+        && (!('poster' in data) || (data.poster is string && data.poster.size() <= 4096))
+        && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 64))
+        && (!('duration' in data) || ((data.duration is int || data.duration is float) && data.duration >= 0 && data.duration <= 86400))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 100))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 64))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 30))
+        && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 30))
+        && (!('streamQualities' in data) || (data.streamQualities is list && data.streamQualities.size() <= 10))
+        && (!('backupStreams' in data) || (data.backupStreams is list && data.backupStreams.size() <= 10))
+        && (!('hlsManifestUrl' in data) || (data.hlsManifestUrl is string && data.hlsManifestUrl.size() <= 4096))
+        && (!('transcodingStatus' in data) || data.transcodingStatus in ['pending', 'processing', 'ready', 'failed'])
+        && (!('sourceObjectPath' in data) || isOwnedMediaPathRule(data.sourceObjectPath, 'videos', 'reels'))
+        && (!('storagePath' in data) || isOwnedMediaPathRule(data.storagePath, 'videos', 'reels'))
+        && (!('thumbnailStoragePath' in data) || isOwnedMediaPathRule(data.thumbnailStoragePath, 'thumbnails', 'thumbnails'))
+        && (!('hlsOutputPrefix' in data) || isOwnedMediaPathRule(data.hlsOutputPrefix, 'processed', 'processed'))
+        && (!('transcodingError' in data) || data.transcodingError == null || (data.transcodingError is string && data.transcodingError.size() <= 500))
+        && (!('sourceWidth' in data) || (data.sourceWidth is int && data.sourceWidth >= 0 && data.sourceWidth <= 16384))
+        && (!('sourceHeight' in data) || (data.sourceHeight is int && data.sourceHeight >= 0 && data.sourceHeight <= 16384))
+        && (!('visibility' in data) || data.visibility in ['public', 'unlisted', 'private'])
+        && (!('status' in data) || data.status in ['published', 'draft', 'unlisted', 'archived'])
+        && (!('commentsControl' in data) || data.commentsControl in ['allow_all', 'hold_inappropriate', 'hold_all', 'disabled'])
+        && (!('hideLikes' in data) || data.hideLikes is bool)
+        && (!('ageRestricted' in data) || data.ageRestricted is bool)
+        && (!('monetizationEnabled' in data) || data.monetizationEnabled is bool)
+        && (!('isMutedAudio' in data) || data.isMutedAudio is bool)
+        && (!('filterStyle' in data) || (data.filterStyle is string && data.filterStyle.size() <= 300))
+        && (!('filterPreset' in data) || (data.filterPreset is string && data.filterPreset.size() <= 64))
+        && (!('cropAspect' in data) || data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
+        && (!('cropFit' in data) || data.cropFit in ['contain', 'cover'])
+        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 86400))
+        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 86400))
+        && (!('views' in data) || data.views == 0)
+        && (!('likes' in data) || data.likes == 0)
+        && (!('dislikes' in data) || data.dislikes == 0)
+        && (!('isTrending' in data) || data.isTrending == false)
+        && data.createdAt is int
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
     function isValidVideoCreatorUpdate() {
       return resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
@@ -395,7 +504,29 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hashtags'])
             || (request.resource.data.hashtags is list && request.resource.data.hashtags.size() <= 30))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['monetizationEnabled'])
-            || request.resource.data.monetizationEnabled is bool);
+            || request.resource.data.monetizationEnabled is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hideLikes'])
+            || request.resource.data.hideLikes is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ageRestricted'])
+            || request.resource.data.ageRestricted is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isMutedAudio'])
+            || request.resource.data.isMutedAudio is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['commentsControl'])
+            || request.resource.data.commentsControl in ['allow_all', 'hold_inappropriate', 'hold_all', 'disabled'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['filterStyle'])
+            || (request.resource.data.filterStyle is string && request.resource.data.filterStyle.size() <= 300))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['filterPreset'])
+            || (request.resource.data.filterPreset is string && request.resource.data.filterPreset.size() <= 64))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropAspect'])
+            || request.resource.data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropFit'])
+            || request.resource.data.cropFit in ['contain', 'cover'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimStart'])
+            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 86400))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimEnd'])
+            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 86400))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+            || request.resource.data.updatedAt is int);
     }
 
     match /videos/{videoId} {
@@ -409,18 +540,7 @@ service cloud.firestore {
                   || (signedIn() && resource.data.ownerId == request.auth.uid)
                   || isAdmin();
 
-      allow create: if (signedIn()
-                    && isValidId(videoId)
-                    && request.resource.data.ownerId == request.auth.uid
-                    && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid)
-                    && (!('uploaderId' in request.resource.data) || request.resource.data.uploaderId == request.auth.uid)
-                    && (!('visibility' in request.resource.data) || request.resource.data.visibility in ['public', 'unlisted', 'private'])
-                    && (!('views' in request.resource.data) || request.resource.data.views == 0)
-                    && (!('likes' in request.resource.data) || request.resource.data.likes == 0)
-                    && (!('dislikes' in request.resource.data) || request.resource.data.dislikes == 0)
-                    && (!('isTrending' in request.resource.data) || request.resource.data.isTrending == false)
-                    && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 200))
-                    && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 5000)))
+      allow create: if (signedIn() && isValidVideoCreate(request.resource.data, videoId))
                     || (isAdmin() && isValidId(videoId));
 
       allow update: if isValidId(videoId) && ((signedIn() && (
@@ -432,8 +552,64 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 3. REELS (Protected counters, isTrending admin-only, visibility enforced)
+    // 3. REELS (Protected counters, isTrending admin-only, visibility & path prefix enforced)
     // =========================================================================
+    function isValidReelCreate(data, reelId) {
+      return isValidId(reelId)
+        && data.keys().hasAll(['id', 'ownerId', 'title', 'videoUrl', 'channelId', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'uploaderId', 'userId', 'title', 'description',
+          'videoUrl', 'poster', 'channelId', 'views', 'likes', 'dislikes',
+          'commentsCount', 'sharesCount', 'audioTrack', 'audioArtist', 'tags',
+          'hashtags', 'visibility', 'status', 'createdAt', 'updatedAt', 'duration',
+          'sourceObjectPath', 'storagePath', 'thumbnailStoragePath', 'hlsOutputPrefix',
+          'hlsManifestUrl', 'transcodingStatus', 'streamQualities', 'category',
+          'language', 'monetizationEnabled', 'filterStyle', 'filterPreset',
+          'trimStart', 'trimEnd', 'cropAspect', 'cropFit', 'isMutedAudio', 'isTrending'
+        ])
+        && data.id == reelId
+        && data.ownerId == request.auth.uid
+        && (!('userId' in data) || data.userId == request.auth.uid)
+        && (!('uploaderId' in data) || data.uploaderId == request.auth.uid)
+        && isValidId(data.channelId)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.videoUrl is string && data.videoUrl.size() > 0 && data.videoUrl.size() <= 4096
+        && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
+        && (!('poster' in data) || (data.poster is string && data.poster.size() <= 4096))
+        && (!('audioTrack' in data) || (data.audioTrack is string && data.audioTrack.size() <= 200))
+        && (!('audioArtist' in data) || (data.audioArtist is string && data.audioArtist.size() <= 120))
+        && (!('duration' in data) || ((data.duration is int || data.duration is float) && data.duration >= 0 && data.duration <= 86400))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 100))
+        && (!('language' in data) || (data.language is string && data.language.size() <= 64))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 30))
+        && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 30))
+        && (!('streamQualities' in data) || (data.streamQualities is list && data.streamQualities.size() <= 10))
+        && (!('hlsManifestUrl' in data) || (data.hlsManifestUrl is string && data.hlsManifestUrl.size() <= 4096))
+        && (!('transcodingStatus' in data) || data.transcodingStatus in ['pending', 'processing', 'ready', 'failed'])
+        && (!('sourceObjectPath' in data) || isOwnedMediaPathRule(data.sourceObjectPath, 'videos', 'reels'))
+        && (!('storagePath' in data) || isOwnedMediaPathRule(data.storagePath, 'videos', 'reels'))
+        && (!('thumbnailStoragePath' in data) || isOwnedMediaPathRule(data.thumbnailStoragePath, 'thumbnails', 'thumbnails'))
+        && (!('hlsOutputPrefix' in data) || isOwnedMediaPathRule(data.hlsOutputPrefix, 'processed', 'processed'))
+        && (!('visibility' in data) || data.visibility in ['public', 'unlisted', 'private'])
+        && (!('status' in data) || data.status in ['published', 'draft', 'unlisted', 'archived'])
+        && (!('monetizationEnabled' in data) || data.monetizationEnabled is bool)
+        && (!('isMutedAudio' in data) || data.isMutedAudio is bool)
+        && (!('filterStyle' in data) || (data.filterStyle is string && data.filterStyle.size() <= 300))
+        && (!('filterPreset' in data) || (data.filterPreset is string && data.filterPreset.size() <= 64))
+        && (!('cropAspect' in data) || data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
+        && (!('cropFit' in data) || data.cropFit in ['contain', 'cover'])
+        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 86400))
+        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 86400))
+        && (!('views' in data) || data.views == 0)
+        && (!('likes' in data) || data.likes == 0)
+        && (!('dislikes' in data) || data.dislikes == 0)
+        && (!('commentsCount' in data) || data.commentsCount == 0)
+        && (!('sharesCount' in data) || data.sharesCount == 0)
+        && (!('isTrending' in data) || data.isTrending == false)
+        && data.createdAt is int
+        && (!('updatedAt' in data) || data.updatedAt is int);
+    }
+
     function isValidReelCreatorUpdate() {
       return resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
@@ -457,12 +633,36 @@ service cloud.firestore {
             || request.resource.data.visibility in ['public', 'unlisted', 'private'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['poster'])
             || (request.resource.data.poster is string && request.resource.data.poster.size() <= 4096))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['audioTrack'])
+            || (request.resource.data.audioTrack is string && request.resource.data.audioTrack.size() <= 200))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['audioArtist'])
+            || (request.resource.data.audioArtist is string && request.resource.data.audioArtist.size() <= 120))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['category'])
+            || (request.resource.data.category is string && request.resource.data.category.size() <= 100))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['language'])
+            || (request.resource.data.language is string && request.resource.data.language.size() <= 64))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['tags'])
             || (request.resource.data.tags is list && request.resource.data.tags.size() <= 30))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hashtags'])
             || (request.resource.data.hashtags is list && request.resource.data.hashtags.size() <= 30))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['monetizationEnabled'])
-            || request.resource.data.monetizationEnabled is bool);
+            || request.resource.data.monetizationEnabled is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['isMutedAudio'])
+            || request.resource.data.isMutedAudio is bool)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['filterStyle'])
+            || (request.resource.data.filterStyle is string && request.resource.data.filterStyle.size() <= 300))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['filterPreset'])
+            || (request.resource.data.filterPreset is string && request.resource.data.filterPreset.size() <= 64))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropAspect'])
+            || request.resource.data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropFit'])
+            || request.resource.data.cropFit in ['contain', 'cover'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimStart'])
+            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 86400))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimEnd'])
+            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 86400))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+            || request.resource.data.updatedAt is int);
     }
 
     match /reels/{reelId} {
@@ -478,20 +678,7 @@ service cloud.firestore {
                   || (signedIn() && resource.data.ownerId == request.auth.uid)
                   || isAdmin();
 
-      allow create: if (signedIn()
-                    && isValidId(reelId)
-                    && request.resource.data.ownerId == request.auth.uid
-                    && (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid)
-                    && (!('uploaderId' in request.resource.data) || request.resource.data.uploaderId == request.auth.uid)
-                    && (!('visibility' in request.resource.data) || request.resource.data.visibility in ['public', 'unlisted', 'private'])
-                    && (!('views' in request.resource.data) || request.resource.data.views == 0)
-                    && (!('likes' in request.resource.data) || request.resource.data.likes == 0)
-                    && (!('dislikes' in request.resource.data) || request.resource.data.dislikes == 0)
-                    && (!('commentsCount' in request.resource.data) || request.resource.data.commentsCount == 0)
-                    && (!('sharesCount' in request.resource.data) || request.resource.data.sharesCount == 0)
-                    && (!('isTrending' in request.resource.data) || request.resource.data.isTrending == false)
-                    && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 200))
-                    && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 5000)))
+      allow create: if (signedIn() && isValidReelCreate(request.resource.data, reelId))
                     || (isAdmin() && isValidId(reelId));
 
       allow update: if isValidId(reelId) && ((signedIn() && (

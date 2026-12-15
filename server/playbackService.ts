@@ -1,9 +1,21 @@
 import crypto from 'crypto';
+import path from 'path';
 import { Request, Response } from 'express';
 import { serverConfig } from './config';
 import { adminDb, AuthenticatedRequest, extractBearerToken } from './firebaseAdmin';
 import { isVerifiedOwnerOrClaimAdmin } from './monetizationHelpers';
+import { isValidResourceId } from './securityHelpers';
 import { getMediaBucket } from './storageService';
+import {
+  applyCacheHeaders,
+  computeWeakEtag,
+  getMediaCachePolicy,
+  isNotModifiedMatch,
+  MediaCacheAssetKind,
+  originEdgeCache,
+  resolveCdnOrOriginUrl,
+  sendBufferWithRange,
+} from './cdnService';
 
 interface PlaybackTokenPayload {
   vid: string;
@@ -22,10 +34,19 @@ export function createPlaybackToken(
   ttlSeconds: number = 3600,
   record?: Partial<MediaRecord>
 ): string {
+  const isPrivate = record?.visibility === 'private';
+  // Quantize positive public/unlisted token timestamps into 30-min UTC windows so all viewers
+  // share identical CDN cache keys (?pt=...) while still enforcing HMAC + expiry.
+  const bucketMs = 30 * 60 * 1000;
+  const exp =
+    ttlSeconds <= 0 || isPrivate
+      ? Date.now() + ttlSeconds * 1000
+      : Math.ceil(Date.now() / bucketMs) * bucketMs + Math.max(ttlSeconds, 1800) * 1000;
+
   const payload: PlaybackTokenPayload = {
     vid: videoId,
-    uid: uid || 'anonymous',
-    exp: Date.now() + ttlSeconds * 1000,
+    uid: isPrivate ? uid || 'anonymous' : 'edge-public',
+    exp,
     ...(record?.collectionName ? { col: record.collectionName } : {}),
     ...(record?.ownerId ? { oid: record.ownerId } : {}),
     ...(record?.visibility ? { vis: record.visibility } : {}),
@@ -76,6 +97,26 @@ export interface MediaRecord {
   transcodingStatus?: 'processing' | 'ready' | 'failed';
   url?: string;
   poster?: string;
+}
+
+export function isOwnedMediaObjectPath(
+  rawPath: string | undefined | null,
+  ownerId: string | undefined | null,
+  allowedPrefixes: readonly ('videos' | 'reels' | 'processed' | 'thumbnails' | 'profileImages')[]
+): string | null {
+  if (typeof rawPath !== 'string' || typeof ownerId !== 'string') return null;
+  const trimmed = rawPath.trim();
+  const cleanOwner = ownerId.trim();
+  if (!trimmed || !cleanOwner || !isValidResourceId(cleanOwner)) return null;
+  if (/[\r\n\0\\]/.test(trimmed)) return null;
+
+  const normalized = path.posix.normalize(trimmed).replace(/^\/+/, '');
+  if (!normalized || normalized.includes('..') || normalized.startsWith('..')) {
+    return null;
+  }
+
+  const matched = allowedPrefixes.some((prefix) => normalized.startsWith(`${prefix}/${cleanOwner}/`));
+  return matched ? normalized : null;
 }
 
 function decodeFirestoreRestFields(fields: Record<string, any> | undefined): Record<string, any> {
@@ -225,17 +266,20 @@ export async function resolveMediaRecordForRequest(
         decoded.vis === 'private' &&
         decoded.uid &&
         decoded.uid !== 'anonymous' &&
-        decoded.uid === decoded.oid &&
-        (decoded.obj || decoded.hls)
+        decoded.uid === decoded.oid
       ) {
-        return {
-          id: videoId,
-          collectionName: decoded.col || 'videos',
-          ownerId: decoded.oid || '',
-          visibility: 'private',
-          sourceObjectPath: decoded.obj,
-          hlsOutputPrefix: decoded.hls,
-        };
+        const safeObj = isOwnedMediaObjectPath(decoded.obj, decoded.oid, ['videos', 'reels']);
+        const safeHls = isOwnedMediaObjectPath(decoded.hls, decoded.oid, ['processed']);
+        if (safeObj || safeHls) {
+          return {
+            id: videoId,
+            collectionName: decoded.col || 'videos',
+            ownerId: decoded.oid || '',
+            visibility: 'private',
+            ...(safeObj ? { sourceObjectPath: safeObj } : {}),
+            ...(safeHls ? { hlsOutputPrefix: safeHls.replace(/\/?$/, '/') } : {}),
+          };
+        }
       }
       throw err;
     }
@@ -288,15 +332,23 @@ export function isAuthorizedForMedia(
 
 /**
  * Rewrites relative URIs inside an HLS .m3u8 playlist so variant playlists
- * and .ts/.m4s segments carry the signed playback token (?pt=...) or V4 signed URL.
+ * and .ts/.m4s segments carry the signed playback token (?pt=...) and, for
+ * non-private streams, route through CDN_BASE_URL when configured.
  */
 export function rewriteHlsPlaylist(
   content: string,
   videoId: string,
   currentSubDir: string,
-  playbackToken: string
+  playbackToken: string,
+  cdnBaseUrl: string = ''
 ): string {
   const lines = content.split(/\r?\n/);
+  const buildTargetUrl = (relPath: string): string => {
+    const cleanPath = relPath.replace(/^\/+/, '');
+    const apiPath = `/api/stream/hls/${encodeURIComponent(videoId)}/${cleanPath}?pt=${encodeURIComponent(playbackToken)}`;
+    return resolveCdnOrOriginUrl(apiPath, 'public', cdnBaseUrl);
+  };
+
   const rewritten = lines.map((line) => {
     const trimmed = line.trim();
     if (!trimmed) return line;
@@ -308,8 +360,7 @@ export function rewriteHlsPlaylist(
           return `URI="${uriValue}"`;
         }
         const joined = currentSubDir ? `${currentSubDir}/${uriValue}` : uriValue;
-        const cleanPath = joined.replace(/^\/+/, '');
-        return `URI="/api/stream/hls/${encodeURIComponent(videoId)}/${cleanPath}?pt=${encodeURIComponent(playbackToken)}"`;
+        return `URI="${buildTargetUrl(joined)}"`;
       });
     }
 
@@ -318,24 +369,48 @@ export function rewriteHlsPlaylist(
     }
 
     const joined = currentSubDir ? `${currentSubDir}/${trimmed}` : trimmed;
-    const cleanPath = joined.replace(/^\/+/, '');
-    return `/api/stream/hls/${encodeURIComponent(videoId)}/${cleanPath}?pt=${encodeURIComponent(playbackToken)}`;
+    return buildTargetUrl(joined);
   });
 
   return rewritten.join('\n');
 }
 
 /**
- * Streams a Google Cloud Storage object to the HTTP response with full
- * HTTP 206 Partial Content byte-range support for smooth scrubbing and playback.
+ * Streams a Google Cloud Storage object to the HTTP response with:
+ * - Built-in Origin Edge LRU caching + ETag/304 for hot public assets & HLS segments
+ * - CDN-friendly Cache-Control / CDN-Cache-Control headers for public/unlisted media
+ * - Strict private/no-store bypass for private media
+ * - Full HTTP 206 Partial Content byte-range support
  */
 export async function streamGcsObjectWithRange(
   req: Request,
   res: Response,
   objectPath: string,
   contentTypeOverride?: string,
-  isPrivate: boolean = false
+  isPrivate: boolean = false,
+  assetKind: MediaCacheAssetKind = 'media-object'
 ): Promise<void> {
+  const policy = getMediaCachePolicy(assetKind, isPrivate);
+  const cacheKey = `gcs:${objectPath}:${contentTypeOverride || ''}`;
+
+  if (policy.allowEdgeCache) {
+    const cached = originEdgeCache.get(cacheKey);
+    if (cached) {
+      originEdgeCache.hits += 1;
+      originEdgeCache.bytesServedFromCache += cached.byteLength;
+      sendBufferWithRange(req, res, {
+        body: cached.body,
+        contentType: cached.contentType,
+        etag: cached.etag,
+        policy,
+        cacheStatus: 'HIT',
+      });
+      return;
+    }
+  } else {
+    originEdgeCache.bypasses += 1;
+  }
+
   const bucket = getMediaBucket();
   const file = bucket.file(objectPath);
 
@@ -348,10 +423,44 @@ export async function streamGcsObjectWithRange(
   const [metadata] = await file.getMetadata();
   const fileSize = parseInt(String(metadata.size || '0'), 10);
   const contentType = contentTypeOverride || metadata.contentType || 'application/octet-stream';
+  const gcsEtag = metadata.etag ? `"${String(metadata.etag).replace(/"/g, '')}"` : undefined;
 
+  if (policy.allowEdgeCache && !req.headers.range && isNotModifiedMatch(req, gcsEtag)) {
+    originEdgeCache.hits += 1;
+    applyCacheHeaders(res, policy, 'HIT', gcsEtag);
+    res.status(304).end();
+    return;
+  }
+
+  // Cache small/medium public segments, thumbnails, and avatars (<= 4 MiB) in the Origin Edge LRU cache
+  if (policy.allowEdgeCache && fileSize > 0 && fileSize <= 4 * 1024 * 1024) {
+    const [downloaded] = await file.download();
+    const etag = gcsEtag || computeWeakEtag(downloaded);
+    originEdgeCache.misses += 1;
+    originEdgeCache.set(cacheKey, {
+      body: downloaded,
+      contentType,
+      etag,
+      cacheControl: policy.cacheControl,
+      cdnCacheControl: policy.cdnCacheControl,
+      ttlMs: policy.ttlMs,
+    });
+    sendBufferWithRange(req, res, {
+      body: downloaded,
+      contentType,
+      etag,
+      policy,
+      cacheStatus: 'MISS',
+    });
+    return;
+  }
+
+  if (policy.allowEdgeCache) {
+    originEdgeCache.misses += 1;
+  }
+  applyCacheHeaders(res, policy, policy.allowEdgeCache ? 'MISS' : 'BYPASS', gcsEtag);
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Content-Type', contentType);
-  res.setHeader('Cache-Control', isPrivate ? 'private, no-store' : 'private, max-age=300');
 
   const rangeHeader = req.headers.range;
   if (rangeHeader && fileSize > 0) {
@@ -401,9 +510,18 @@ export async function streamGcsObjectWithRange(
   stream.pipe(res);
 }
 
-export async function resolveFallbackMediaUrl(record: MediaRecord, playbackToken: string): Promise<string | null> {
+export async function resolveFallbackMediaUrl(
+  record: MediaRecord,
+  playbackToken: string,
+  cdnBaseUrl: string = ''
+): Promise<string | null> {
   if (record.sourceObjectPath) {
-    return `/api/media/object/${encodeURIComponent(record.id)}?pt=${encodeURIComponent(playbackToken)}`;
+    const ownedPath = isOwnedMediaObjectPath(record.sourceObjectPath, record.ownerId, ['videos', 'reels']);
+    if (!ownedPath) {
+      return null;
+    }
+    const relPath = `/api/media/object/${encodeURIComponent(record.id)}?pt=${encodeURIComponent(playbackToken)}`;
+    return resolveCdnOrOriginUrl(relPath, record.visibility, cdnBaseUrl);
   }
   return record.url || null;
 }

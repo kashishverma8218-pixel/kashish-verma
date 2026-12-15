@@ -288,15 +288,27 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
     videoEl.playbackRate = playbackSpeed;
     setProgress(0);
 
-    const attachReelHls = async (hlsManifestUrl: string, fallbackUrl?: string | null) => {
+    const attachReelHls = async (
+      hlsManifestUrl: string,
+      fallbackUrl?: string | null,
+      originManifestUrl?: string | null,
+      originFallbackUrl?: string | null,
+      isPrivateReel: boolean = activeReel.visibility === 'private'
+    ) => {
       if (Hls.isSupported()) {
-        const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+        const idToken =
+          isPrivateReel && auth.currentUser
+            ? await auth.currentUser.getIdToken().catch(() => null)
+            : null;
         if (cancelled) return;
+        let networkRetries = 0;
         const hls = new Hls({
           enableWorker: true,
           capLevelToPlayerSize: true,
-          xhrSetup: (xhr) => {
-            if (idToken) xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
+          xhrSetup: (xhr, url) => {
+            if (isPrivateReel && idToken && !url.includes('pt=')) {
+              xhr.setRequestHeader('Authorization', `Bearer ${idToken}`);
+            }
           },
         });
         hlsRef.current = hls;
@@ -307,14 +319,28 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         });
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!data.fatal) return;
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1) {
+            networkRetries += 1;
             hls.startLoad();
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && originManifestUrl && originManifestUrl !== hlsManifestUrl) {
+            hls.destroy();
+            hlsRef.current = null;
+            void attachReelHls(
+              originManifestUrl,
+              originFallbackUrl || fallbackUrl,
+              null,
+              originFallbackUrl,
+              isPrivateReel
+            );
             return;
           }
           hls.destroy();
           hlsRef.current = null;
           setIsReelHlsActive(false);
-          if (fallbackUrl) setResolvedReelSrc(fallbackUrl);
+          const resolvedFallback = originFallbackUrl || fallbackUrl;
+          if (resolvedFallback) setResolvedReelSrc(resolvedFallback);
         });
         hls.loadSource(hlsManifestUrl);
         hls.attachMedia(videoEl);
@@ -327,15 +353,15 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         return;
       }
 
-      if (fallbackUrl) {
-        setResolvedReelSrc(fallbackUrl);
+      if (fallbackUrl || originFallbackUrl) {
+        setResolvedReelSrc(fallbackUrl || originFallbackUrl || '');
       }
     };
 
     const usesCloudPlayback =
       Boolean(activeReel.sourceObjectPath) ||
-      Boolean(activeReel.hlsManifestUrl && activeReel.hlsManifestUrl.startsWith('/api/stream/hls/')) ||
-      Boolean(activeReel.videoUrl && activeReel.videoUrl.startsWith('/api/media/object/')) ||
+      Boolean(activeReel.hlsManifestUrl && activeReel.hlsManifestUrl.includes('/api/stream/hls/')) ||
+      Boolean(activeReel.videoUrl && activeReel.videoUrl.includes('/api/media/object/')) ||
       activeReel.visibility === 'private';
 
     if (usesCloudPlayback) {
@@ -343,12 +369,19 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
         .then((session) => {
           if (cancelled) return;
           if (session.hlsUrl) {
-            return attachReelHls(session.hlsUrl, session.fallbackUrl);
+            return attachReelHls(
+              session.hlsUrl,
+              session.fallbackUrl,
+              session.originHlsUrl,
+              session.originFallbackUrl,
+              session.visibility === 'private'
+            );
           }
-          if (session.fallbackUrl) {
-            setResolvedReelSrc(session.fallbackUrl);
-            if (videoEl.getAttribute('src') !== session.fallbackUrl) {
-              videoEl.src = session.fallbackUrl;
+          const directUrl = session.fallbackUrl || session.originFallbackUrl;
+          if (directUrl) {
+            setResolvedReelSrc(directUrl);
+            if (videoEl.getAttribute('src') !== directUrl) {
+              videoEl.src = directUrl;
               videoEl.load();
             }
             tryAutoplayActiveReel(videoEl, forceMuted);

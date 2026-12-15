@@ -32,8 +32,23 @@ interface InfraStatus {
   };
   cdnGlobalDelivery?: {
     network?: string;
-    edgeLocations?: number;
+    mode?: string;
+    cdnBaseUrl?: string | null;
+    edgeCacheEnabled?: boolean;
+    edgeLocations?: number | string;
     globalCacheHitRatio?: string;
+    edgeCacheHits?: number;
+    edgeCacheMisses?: number;
+    edgeCacheEntries?: number;
+    edgeCacheSizeMb?: number;
+    edgeCacheMaxMb?: number;
+    detectedUpstreamCdn?: string | null;
+    cachePolicies?: {
+      hlsSegments?: string;
+      hlsManifests?: string;
+      publicAssets?: string;
+      privateMedia?: string;
+    };
     averageLatencyMs?: number;
     sslTlsVersion?: string;
   };
@@ -310,6 +325,62 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
                     ))}
                   </div>
                 )}
+              </div>
+
+              <div className="rounded-2xl border border-[var(--ink-faint)] p-4 bg-[var(--bg)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe2 className="h-4 w-4 text-[#00CFE8]" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                      CDN & Origin Edge Cache
+                    </h4>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#00CFE8]/10 text-[#00CFE8] border border-[#00CFE8]/25">
+                    {data?.cdnGlobalDelivery?.cdnBaseUrl
+                      ? 'External CDN + Origin Shield'
+                      : 'Origin Edge Cache Active'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                    <div className="text-[11px] text-[var(--ink-medium)]">Cache Hit Ratio</div>
+                    <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
+                      {data?.cdnGlobalDelivery?.globalCacheHitRatio || 'Warming'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                    <div className="text-[11px] text-[var(--ink-medium)]">Edge RAM Cache</div>
+                    <div className="font-mono font-bold text-[var(--ink)] mt-0.5">
+                      {data?.cdnGlobalDelivery?.edgeCacheEntries ?? 0} objects ·{' '}
+                      {data?.cdnGlobalDelivery?.edgeCacheSizeMb ?? 0}/
+                      {data?.cdnGlobalDelivery?.edgeCacheMaxMb ?? 64} MB
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                    <div className="text-[11px] text-[var(--ink-medium)]">CDN Edge Endpoint</div>
+                    <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
+                      {data?.cdnGlobalDelivery?.cdnBaseUrl ||
+                        data?.cdnGlobalDelivery?.detectedUpstreamCdn ||
+                        'Origin Ready (Attach CDN_BASE_URL)'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)] flex items-center justify-between gap-2">
+                    <span className="text-[var(--ink-medium)]">HLS Segments</span>
+                    <code className="font-mono text-[var(--ink)] truncate">
+                      {data?.cdnGlobalDelivery?.cachePolicies?.hlsSegments || 'public, max-age=31536000, immutable'}
+                    </code>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)] flex items-center justify-between gap-2">
+                    <span className="text-[var(--ink-medium)]">Private Media</span>
+                    <code className="font-mono text-[var(--ink)] truncate">
+                      {data?.cdnGlobalDelivery?.cachePolicies?.privateMedia || 'private, no-store'}
+                    </code>
+                  </div>
+                </div>
               </div>
             </>
           )}

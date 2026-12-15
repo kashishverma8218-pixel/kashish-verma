@@ -105,6 +105,51 @@ export function getApiConfigStatus(): ApiConfigStatus {
   };
 }
 
+export interface CdnConfigStatus {
+  baseUrl: string;
+  isConfigured: boolean;
+  error?: string;
+}
+
+export function getCdnConfigStatus(): CdnConfigStatus {
+  const configuredRaw = normalizeBaseUrl(import.meta.env.VITE_CDN_BASE_URL || '');
+  if (!configuredRaw) {
+    return { baseUrl: '', isConfigured: false };
+  }
+
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(configuredRaw);
+  } catch {
+    return {
+      baseUrl: '',
+      isConfigured: false,
+      error: 'VITE_CDN_BASE_URL is not a valid URL.',
+    };
+  }
+
+  if (isLocalhostOrigin(configuredRaw)) {
+    return {
+      baseUrl: '',
+      isConfigured: false,
+      error: 'localhost cannot be used as VITE_CDN_BASE_URL.',
+    };
+  }
+
+  if (import.meta.env.PROD && parsed.protocol !== 'https:') {
+    return {
+      baseUrl: '',
+      isConfigured: false,
+      error: 'Production builds require an HTTPS VITE_CDN_BASE_URL.',
+    };
+  }
+
+  return {
+    baseUrl: parsed.origin,
+    isConfigured: true,
+  };
+}
+
 export function resolveApiUrl(pathOrUrl: string): string {
   if (!pathOrUrl) return pathOrUrl;
   if (!pathOrUrl.startsWith('/api/') && pathOrUrl !== '/api') {
@@ -117,4 +162,30 @@ export function resolveApiUrl(pathOrUrl: string): string {
   }
 
   return status.baseUrl ? `${status.baseUrl}${pathOrUrl}` : pathOrUrl;
+}
+
+/**
+ * Resolves public/unlisted /api/media/* and /api/stream/* URLs through VITE_CDN_BASE_URL
+ * when configured, falling back to resolveApiUrl(pathOrUrl) for origin delivery.
+ * Private media ALWAYS bypasses CDN and routes directly via origin.
+ */
+export function resolveMediaCdnUrl(pathOrUrl: string, isPrivate: boolean = false): string {
+  if (!pathOrUrl) return pathOrUrl;
+  if (isPrivate) {
+    return resolveApiUrl(pathOrUrl);
+  }
+
+  const isCacheableMediaRoute =
+    pathOrUrl.startsWith('/api/media/asset') ||
+    pathOrUrl.startsWith('/api/media/object/') ||
+    pathOrUrl.startsWith('/api/stream/hls/');
+
+  if (isCacheableMediaRoute) {
+    const cdn = getCdnConfigStatus();
+    if (cdn.isConfigured && cdn.baseUrl) {
+      return `${cdn.baseUrl}${pathOrUrl}`;
+    }
+  }
+
+  return resolveApiUrl(pathOrUrl);
 }

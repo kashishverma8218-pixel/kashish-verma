@@ -56,6 +56,11 @@ export function isOriginAllowedByPolicy(
     return true;
   }
 
+  const cdnOrigin = serverConfig.cdnBaseUrl ? parseOriginSafely(serverConfig.cdnBaseUrl) : null;
+  if (cdnOrigin && origin === cdnOrigin) {
+    return true;
+  }
+
   const allowedList = configOverride?.corsAllowedOrigins ?? serverConfig.corsAllowedOrigins;
   if (allowedList.length > 0) {
     return allowedList.includes(origin);

@@ -5,7 +5,7 @@
  */
 
 import { auth, getOptionalAppCheckToken } from '../firebase';
-import { getApiConfigStatus, resolveApiUrl } from '../config/apiConfig';
+import { getApiConfigStatus, resolveApiUrl, resolveMediaCdnUrl } from '../config/apiConfig';
 import { NotificationItem, VideoStreamQuality } from '../types/video';
 
 export const DEFAULT_PLAYABLE_VIDEO_URL = '';
@@ -13,6 +13,23 @@ export const DEFAULT_PLAYABLE_VIDEO_URL = '';
 export const DEFAULT_PLAYABLE_REEL_URL = '';
 
 export const CDN_STREAM_MIRRORS: Record<string, string[]> = {};
+
+/**
+ * Resolves public image/poster/avatar /api/media/asset URLs through the configured CDN
+ * when available, or through the backend origin URL otherwise.
+ */
+export function resolveCdnAssetUrl(url?: string | null, isPrivate: boolean = false): string {
+  const trimmed = typeof url === 'string' ? url.trim() : '';
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/api/')) {
+    try {
+      return resolveMediaCdnUrl(trimmed, isPrivate);
+    } catch {
+      return trimmed;
+    }
+  }
+  return trimmed;
+}
 
 /**
  * Normalizes playable video URLs loaded from Firestore or API routes.
@@ -36,7 +53,7 @@ export function sanitizePlayableVideoUrl(
 
   if (trimmed.startsWith('/api/')) {
     try {
-      return resolveApiUrl(trimmed);
+      return resolveMediaCdnUrl(trimmed, false);
     } catch {
       return trimmed;
     }
@@ -855,6 +872,10 @@ export async function fetchPlaybackSession(videoId: string): Promise<{
   transcodingStatus: 'pending' | 'processing' | 'ready' | 'failed';
   hlsUrl: string | null;
   fallbackUrl: string | null;
+  originHlsUrl?: string | null;
+  originFallbackUrl?: string | null;
+  deliveryMode?: 'cdn' | 'origin-cache' | 'private-origin';
+  cdnBaseUrl?: string | null;
 }> {
   const baseHeaders: Record<string, string> = {};
   if (auth.currentUser) {
@@ -874,10 +895,19 @@ export async function fetchPlaybackSession(videoId: string): Promise<{
       res.status
     );
   }
+  const isPrivate = data.visibility === 'private';
+  const resolveSessionMedia = (u: string | null | undefined, preferOrigin: boolean): string | null => {
+    if (!u || typeof u !== 'string') return null;
+    if (/^https?:\/\//i.test(u)) return u;
+    return preferOrigin ? resolveApiUrl(u) : resolveMediaCdnUrl(u, isPrivate);
+  };
+
   return {
     ...data,
-    hlsUrl: data.hlsUrl ? resolveApiUrl(data.hlsUrl) : null,
-    fallbackUrl: data.fallbackUrl ? resolveApiUrl(data.fallbackUrl) : null,
+    hlsUrl: resolveSessionMedia(data.hlsUrl, false),
+    fallbackUrl: resolveSessionMedia(data.fallbackUrl, false),
+    originHlsUrl: resolveSessionMedia(data.originHlsUrl || data.hlsUrl, true),
+    originFallbackUrl: resolveSessionMedia(data.originFallbackUrl || data.fallbackUrl, true),
   };
 }
 

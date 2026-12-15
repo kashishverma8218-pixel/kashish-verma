@@ -49,6 +49,7 @@ import { VideoItem, Channel, Comment, CommentReply, Bookmark, ReelItem, ReelComm
 import { CATEGORIES } from '../utils/formatters';
 import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 import {
+  resolveCdnAssetUrl,
   sanitizePlayableVideoUrl,
   recordVideoViewOnServer,
   createNotificationOnServer,
@@ -206,8 +207,8 @@ export function subscribeChannels(
           ownerId: typeof data.ownerId === 'string' ? data.ownerId : undefined,
           name: String(data.name),
           handle: typeof data.handle === 'string' ? data.handle : `@${String(data.name).toLowerCase().replace(/\s+/g, '')}`,
-          avatar: typeof data.avatar === 'string' ? data.avatar : '',
-          banner: typeof data.banner === 'string' ? data.banner : '',
+          avatar: typeof data.avatar === 'string' ? resolveCdnAssetUrl(data.avatar) : '',
+          banner: typeof data.banner === 'string' ? resolveCdnAssetUrl(data.banner) : '',
           verified: Boolean(data.verified),
           suspended: Boolean(data.suspended),
           subscribersCount: typeof data.subscribersCount === 'number' ? data.subscribersCount : 0,
@@ -372,7 +373,7 @@ function mapVideoDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): Video
     title: data.title || 'Untitled',
     description: data.description || '',
     url: videoUrl,
-    poster: data.poster || DEFAULT_POSTER_URL,
+    poster: data.poster ? resolveCdnAssetUrl(data.poster, data.visibility === 'private') : DEFAULT_POSTER_URL,
     channelId: data.channelId || (data.ownerId ? `channel-${data.ownerId}` : ''),
     views: data.views || 0,
     likes: data.likes || 0,
@@ -749,7 +750,7 @@ function mapReelDocSnapshot(d: QueryDocumentSnapshot | DocumentSnapshot): (ReelI
     title: data.title || '',
     description: data.description || '',
     videoUrl: sanitizePlayableVideoUrl(rawUrl, d.id, 'reel', true),
-    poster: data.poster || DEFAULT_POSTER_URL,
+    poster: data.poster ? resolveCdnAssetUrl(data.poster, data.visibility === 'private') : DEFAULT_POSTER_URL,
     channelId: data.channelId || (data.ownerId ? `channel-${data.ownerId}` : ''),
     views: data.views || 0,
     likes: data.likes || 0,

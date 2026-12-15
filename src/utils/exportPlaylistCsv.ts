@@ -37,7 +37,7 @@ export function exportPlaylistToCsv(playlistTitle: string, videos: VideoItem[]):
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   } catch {
     return false;

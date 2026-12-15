@@ -28,7 +28,11 @@ interface LiveInfraSnapshot {
   };
   cdnGlobalDelivery?: {
     network?: string;
+    cdnBaseUrl?: string | null;
     globalCacheHitRatio?: string;
+    edgeCacheHits?: number;
+    edgeCacheMisses?: number;
+    edgeCacheEntries?: number;
     averageLatencyMs?: number;
   };
   cloudStorageAndHls?: {
@@ -310,7 +314,11 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
         <div className="px-6 py-3 bg-[var(--bg)] border-t border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--ink-medium)] gap-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Closed-GOP HLS segmentation & signed Cloud Storage range streaming</span>
+            <span>
+              {infra?.cdnGlobalDelivery?.network
+                ? `${infra.cdnGlobalDelivery.network} · ${infra.cdnGlobalDelivery.globalCacheHitRatio || 'Warming'}`
+                : 'Closed-GOP HLS segmentation & Edge-cached Cloud Storage range streaming'}
+            </span>
           </div>
           <span>
             {lastRefreshed
