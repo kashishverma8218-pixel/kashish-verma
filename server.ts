@@ -3,29 +3,25 @@ import crypto from 'crypto';
 import express, { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { createServer as createViteServer } from 'vite';
 import { FieldValue } from 'firebase-admin/firestore';
 import path from 'path';
-import os from 'os';
 import { serverConfig } from './server/config';
 import {
   adminDb,
   AuthenticatedRequest,
-  checkFirestoreAdminHealth,
   extractBearerToken,
   optionalFirebaseAuth,
   requireFirebaseAuth,
+  resolveVerifiedAdminEligibility,
   verifyFirebaseAppCheck,
 } from './server/firebaseAdmin';
 import {
-  checkBucketHealth,
   createAuthorizedResumableUpload,
   getMediaBucket,
   verifyUploadedObject,
   verifyUploadSessionToken,
 } from './server/storageService';
 import {
-  checkTranscoderApiHealth,
   startCloudTranscodeJob,
   syncTranscodeJobStatus,
 } from './server/transcoderService';
@@ -50,7 +46,6 @@ import {
   resolveCdnOrOriginUrl,
 } from './server/cdnService';
 import { createManagementRouter } from './server/managementRoutes';
-import { isVerifiedOwnerOrClaimAdmin } from './server/monetizationHelpers';
 import {
   isOriginAllowedByPolicy,
   isPermissionDeniedErr,
@@ -58,6 +53,11 @@ import {
   isValidResourceId,
   sanitizeLogError,
 } from './server/securityHelpers';
+import {
+  createApiGeneralLimiter,
+  createHealthHandler,
+  createInfrastructureStatusHandler,
+} from './server/telemetryHandlers';
 
 // Bounded in-memory LRU caches (15 min view dedup + per-UID rate & notification anti-spam)
 const VIEW_DEDUP_TTL_MS = 15 * 60 * 1000;
@@ -263,21 +263,7 @@ async function startServer() {
   });
 
   // API Rate Limiting Tiers
-  const apiGeneralLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 120,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req) =>
-      req.path === '/health' ||
-      req.path === '/infrastructure/status' ||
-      req.path.startsWith('/media/') ||
-      req.path.startsWith('/stream/'),
-    message: {
-      error: 'Too many API requests. Please slow down and try again shortly.',
-      code: 'RATE_LIMITED',
-    },
-  });
+  const apiGeneralLimiter = createApiGeneralLimiter();
 
   const uploadInitLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -314,164 +300,16 @@ async function startServer() {
 
   app.use('/api', apiGeneralLimiter);
 
-  // 1. Live Healthcheck & Real GCP Service Readiness
-  app.get('/api/health', async (_req: Request, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
-        checkBucketHealth(),
-        checkTranscoderApiHealth(),
-        checkFirestoreAdminHealth(),
-      ]);
+  // 1. Safe Unauthenticated Liveness & Readiness Endpoint
+  app.get('/api/health', createHealthHandler());
 
-      const ready =
-        bucketHealth.accessible &&
-        transcoderHealth.accessible &&
-        (serverConfig.nodeEnv !== 'production' || serverConfig.hasPersistentPlaybackSecret);
-      return res.status(200).json({
-        status: ready ? 'online' : 'degraded',
-        service: 'VIO Streaming Cloud Run Media Server',
-        runtime: serverConfig.isCloudRun ? 'google-cloud-run' : 'node-server',
-        cloudRunService: serverConfig.cloudRunService,
-        firebaseProjectId: serverConfig.firebaseProjectId,
-        gcpProjectId: serverConfig.gcpProjectId,
-        firestoreDatabaseId: serverConfig.firestoreDatabaseId,
-        edgePoP: `${serverConfig.transcoderLocation} (Google Cloud)`,
-        adaptiveBitrateSupported: true,
-        hlsProtocolVersion: 7,
-        security: {
-          helmetEnabled: true,
-          rateLimitingEnabled: true,
-          corsMode: serverConfig.corsAllowedOrigins.length > 0 ? 'strict-allowlist' : 'origin-policy',
-          appCheckEnforcement: serverConfig.appCheckEnforcement,
-          appCheckClientConfigured: Boolean(serverConfig.recaptchaSiteKey),
-          persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
-        },
-        gcpServices: {
-          cloudStorage: bucketHealth,
-          cloudTranscoder: transcoderHealth,
-          firestoreAdmin: firestoreAdminHealth,
-          persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
-        },
-        serverTime: new Date().toISOString(),
-        uptimeSeconds: Math.floor(process.uptime()),
-      });
-    } catch (err) {
-      console.error('[health] Health check failed:', sanitizeLogError(err));
-      return res.status(503).json({
-        status: 'offline',
-        error: 'Backend health check failed.',
-        code: 'HEALTH_CHECK_ERROR',
-      });
-    }
-  });
-
-  // 1b. Real Runtime Infrastructure & GCP Diagnostics (preserves UI contract)
-  app.get('/api/infrastructure/status', async (_req: Request, res: Response) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
-        checkBucketHealth(),
-        checkTranscoderApiHealth(),
-        checkFirestoreAdminHealth(),
-      ]);
-
-      const memUsage = process.memoryUsage();
-      const totalMem = os.totalmem() || 1;
-      const memPct = ((memUsage.rss / totalMem) * 100).toFixed(1);
-      const load1m = os.loadavg()[0] || 0;
-      const cpuCount = os.cpus().length || 1;
-      const cpuPct = Math.min(100, Math.round((load1m / cpuCount) * 1000) / 10).toFixed(1);
-
-      const cacheStats = originEdgeCache.getStats();
-      const hasCustomCdn = Boolean(serverConfig.cdnBaseUrl);
-      const detectedProvider = cacheStats.lastDetectedUpstreamCdn;
-      const hitRatioLabel =
-        cacheStats.hitRatioPct !== null
-          ? `${cacheStats.hitRatioPct}% (${cacheStats.hits}/${cacheStats.hits + cacheStats.misses} edge hits)`
-          : hasCustomCdn || detectedProvider
-          ? 'Edge CDN Ready (Warming)'
-          : bucketHealth.accessible
-          ? 'Origin Edge Cache Ready (Warming)'
-          : 'Unavailable';
-
-      return res.json({
-        status: bucketHealth.accessible && transcoderHealth.accessible ? 'operational' : 'degraded',
-        environment: serverConfig.nodeEnv,
-        region: serverConfig.transcoderLocation,
-        cloudProvider: 'Google Cloud Platform (Cloud Run · GCS · Cloud Transcoder API)',
-        autoScaleServers: {
-          activeInstances: serverConfig.isCloudRun ? 1 : 1,
-          minInstances: 0,
-          maxInstances: 100,
-          avgCpuUtilization: `${cpuPct}%`,
-          avgMemoryUtilization: `${memPct}%`,
-          autoScalingPolicy: 'Google Cloud Run request-based autoscaling',
-          regions: [serverConfig.transcoderLocation],
-        },
-        cdnGlobalDelivery: {
-          network: hasCustomCdn
-            ? `Edge CDN (${new URL(serverConfig.cdnBaseUrl).hostname}) + Origin Shield`
-            : detectedProvider
-            ? `${detectedProvider} + Origin Edge Cache`
-            : 'Vio Origin Edge Cache (CDN-Ready)',
-          mode: hasCustomCdn ? 'cdn-origin-shield' : 'origin-edge-cache',
-          cdnBaseUrl: serverConfig.cdnBaseUrl || null,
-          edgeCacheEnabled: true,
-          edgeLocations: hasCustomCdn || detectedProvider ? 'Global Edge PoPs' : 1,
-          globalCacheHitRatio: hitRatioLabel,
-          edgeCacheHits: cacheStats.hits,
-          edgeCacheMisses: cacheStats.misses,
-          edgeCacheBypasses: cacheStats.bypasses,
-          edgeCacheEntries: cacheStats.entries,
-          edgeCacheSizeMb: cacheStats.sizeMb,
-          edgeCacheMaxMb: cacheStats.maxMb,
-          bytesServedFromCache: cacheStats.bytesServedFromCache,
-          upstreamCdnHits: cacheStats.upstreamCdnHits,
-          detectedUpstreamCdn: detectedProvider,
-          cachePolicies: {
-            hlsSegments: 'public, max-age=31536000, immutable',
-            hlsManifests: 'public, max-age=60, s-maxage=300',
-            publicAssets: 'public, max-age=86400, s-maxage=604800',
-            privateMedia: 'private, no-store (CDN bypassed)',
-          },
-          averageLatencyMs:
-            runtimeTelemetry.apiLatencySampleCount > 0
-              ? Math.round(runtimeTelemetry.apiLatencyTotalMs / runtimeTelemetry.apiLatencySampleCount)
-              : 0,
-          totalStreamsServed: runtimeTelemetry.totalStreamsServed,
-          activeStreamsServed: runtimeTelemetry.inFlightStreams,
-          sslTlsVersion: 'TLS 1.3',
-        },
-        cloudStorageAndHls: {
-          storageType: 'Google Cloud Storage (Firebase Storage Bucket)',
-          bucketName: bucketHealth.bucketName || 'unconfigured',
-          bucketAccessible: bucketHealth.accessible,
-          bucketError: bucketHealth.error || null,
-          redundancy: bucketHealth.location || 'Regional / Multi-Region',
-          firestoreAdminAccessible: firestoreAdminHealth.accessible,
-          firestoreAdminMode: firestoreAdminHealth.mode,
-          firestoreAdminError: firestoreAdminHealth.error || null,
-          hlsTranscoding: {
-            engine: 'Google Cloud Transcoder API (v1)',
-            apiAccessible: transcoderHealth.accessible,
-            apiError: transcoderHealth.error || null,
-            supportedResolutions: ['1080p HD', '720p HD', '480p', '360p'],
-            segmentDurationSeconds: 4.0,
-            manifestType: 'HLS (master.m3u8)',
-            audioCodec: 'AAC-LC 128kbps Stereo',
-          },
-        },
-      });
-    } catch (err) {
-      console.error('[infrastructure/status] Telemetry probe failed:', sanitizeLogError(err));
-      return res.status(503).json({
-        status: 'offline',
-        error: 'Infrastructure telemetry probe failed.',
-        code: 'INFRASTRUCTURE_STATUS_ERROR',
-      });
-    }
-  });
+  // 1b. Authenticated Infrastructure Telemetry (Full diagnostics for verified owner/admin only)
+  app.get(
+    '/api/infrastructure/status',
+    verifyFirebaseAppCheck,
+    requireFirebaseAuth,
+    createInfrastructureStatusHandler({ runtimeTelemetry })
+  );
 
   // 2. Authorized Upload Session Creation (Google Cloud Storage Resumable Upload)
   app.post(
@@ -811,18 +649,13 @@ async function startServer() {
       if (!record) {
         return res.status(404).json({ error: 'Video record not found.', code: 'NOT_FOUND' });
       }
-      if (!isAuthorizedForMedia(req, record)) {
+      const isVerifiedAdmin = req.user
+        ? (await resolveVerifiedAdminEligibility(req.user, extractBearerToken(req))).isAdmin
+        : false;
+      if (!isAuthorizedForMedia(req, record, isVerifiedAdmin)) {
         return res.status(403).json({ error: 'Forbidden: You do not have access to this private video.' });
       }
 
-      const isVerifiedAdmin = req.user
-        ? isVerifiedOwnerOrClaimAdmin({
-            uid: req.user.uid,
-            email: req.user.email,
-            emailVerified: req.user.email_verified,
-            customClaimAdmin: req.user.admin,
-          }).isAdmin
-        : false;
       const isOwnerOrAdmin = Boolean(req.user && (req.user.uid === record.ownerId || isVerifiedAdmin));
       if (!isOwnerOrAdmin) {
         const transcodingStatus = record.transcodingStatus || 'ready';
@@ -869,7 +702,12 @@ async function startServer() {
         return res.status(404).json({ error: 'Video record not found in Firestore.', code: 'NOT_FOUND' });
       }
 
-      if (!isAuthorizedForMedia(req, record)) {
+      const isPrivateNonOwnerWithUser =
+        record.visibility === 'private' && Boolean(req.user && req.user.uid !== record.ownerId);
+      const isAdminsMember = isPrivateNonOwnerWithUser
+        ? (await resolveVerifiedAdminEligibility(req.user, extractBearerToken(req))).isAdmin
+        : false;
+      if (!isAuthorizedForMedia(req, record, isAdminsMember)) {
         return res.status(401).json({
           error: 'Authentication required to play this private video.',
           code: 'PRIVATE_MEDIA_UNAUTHORIZED',
@@ -944,7 +782,12 @@ async function startServer() {
       if (!record) {
         return res.status(404).json({ error: 'Video not found.' });
       }
-      if (!isAuthorizedForMedia(req, record)) {
+      const isPrivateNonOwnerWithUser =
+        record.visibility === 'private' && Boolean(req.user && req.user.uid !== record.ownerId);
+      const isAdminsMember = isPrivateNonOwnerWithUser
+        ? (await resolveVerifiedAdminEligibility(req.user, extractBearerToken(req))).isAdmin
+        : false;
+      if (!isAuthorizedForMedia(req, record, isAdminsMember)) {
         return res.status(403).json({ error: 'Forbidden: Private HLS stream.' });
       }
 
@@ -1059,7 +902,12 @@ async function startServer() {
       if (!record || !record.sourceObjectPath) {
         return res.status(404).json({ error: 'Media source object not found.' });
       }
-      if (!isAuthorizedForMedia(req, record)) {
+      const isPrivateNonOwnerWithUser =
+        record.visibility === 'private' && Boolean(req.user && req.user.uid !== record.ownerId);
+      const isAdminsMember = isPrivateNonOwnerWithUser
+        ? (await resolveVerifiedAdminEligibility(req.user, extractBearerToken(req))).isAdmin
+        : false;
+      if (!isAuthorizedForMedia(req, record, isAdminsMember)) {
         return res.status(403).json({ error: 'Forbidden: Private video access denied.' });
       }
       const ownedSourcePath = isOwnedMediaObjectPath(record.sourceObjectPath, record.ownerId, ['videos', 'reels']);
@@ -1584,6 +1432,7 @@ async function startServer() {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

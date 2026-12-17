@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Server,
   Globe2,
@@ -10,8 +11,10 @@ import {
   Activity,
   ShieldCheck,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
-import { fetchJsonWithTimeout } from '../config/apiConfig';
+import { auth, getOptionalAppCheckToken } from '../firebase';
+import { ApiRequestError, fetchJsonWithTimeout } from '../config/apiConfig';
 
 interface CloudInfrastructureModalProps {
   isOpen: boolean;
@@ -20,6 +23,8 @@ interface CloudInfrastructureModalProps {
 
 interface InfraStatus {
   status: string;
+  accessLevel?: 'admin' | 'authenticated';
+  redacted?: boolean;
   region?: string;
   autoScaleServers?: {
     activeInstances?: number;
@@ -55,9 +60,13 @@ interface InfraStatus {
   cloudStorageAndHls?: {
     storageType?: string;
     bucketName?: string;
+    bucketAccessible?: boolean;
+    bucketError?: string | null;
     redundancy?: string;
     hlsTranscoding?: {
       engine?: string;
+      apiAccessible?: boolean;
+      apiError?: string | null;
       supportedResolutions?: string[];
       segmentDurationSeconds?: number;
       manifestType?: string;
@@ -73,40 +82,88 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
   const [data, setData] = useState<InfraStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState<boolean>(false);
   const [pingLatency, setPingLatency] = useState<number | null>(null);
   const [testingPing, setTestingPing] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(() => auth.currentUser);
+  const [authResolved, setAuthResolved] = useState<boolean>(Boolean(auth.currentUser));
   const activeControllerRef = useRef<AbortController | null>(null);
+  const pingControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthResolved(true);
+    });
+    return () => unsub();
+  }, []);
 
   const fetchStatus = useCallback(async () => {
+    const activeUser = auth.currentUser || currentUser;
+    if (!activeUser) {
+      activeControllerRef.current?.abort();
+      setData(null);
+      setPingLatency(null);
+      setErrorMsg(null);
+      setAuthRequired(authResolved);
+      setLoading(!authResolved);
+      return;
+    }
+
     activeControllerRef.current?.abort();
     const controller = new AbortController();
     activeControllerRef.current = controller;
+    const seq = ++requestSeqRef.current;
 
     setLoading(true);
     setErrorMsg(null);
+    setAuthRequired(false);
     try {
+      const [idToken, appCheckToken] = await Promise.all([
+        activeUser.getIdToken(),
+        getOptionalAppCheckToken(),
+      ]);
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+
+      const authHeaders: Record<string, string> = {
+        Authorization: `Bearer ${idToken}`,
+      };
+      if (appCheckToken) {
+        authHeaders['X-Firebase-AppCheck'] = appCheckToken;
+      }
+
       const { data: json, latencyMs } = await fetchJsonWithTimeout<InfraStatus>(
         '/api/infrastructure/status',
         {
           signal: controller.signal,
+          headers: authHeaders,
           timeoutMs: 10_000,
           fallbackLabel: 'Infrastructure Status (/api/infrastructure/status)',
         }
       );
+      if (seq !== requestSeqRef.current) return;
       if (!json || typeof json.status !== 'string') {
         throw new Error('Infrastructure status returned an invalid JSON payload.');
       }
       setData(json);
       setPingLatency(latencyMs);
+      setAuthRequired(false);
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
+      if (seq !== requestSeqRef.current) return;
       setData(null);
       setPingLatency(null);
+      if (err instanceof ApiRequestError && (err.statusCode === 401 || err.statusCode === 403)) {
+        setAuthRequired(true);
+      }
       setErrorMsg(err?.message || 'Unable to reach Cloud Infrastructure status service.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [currentUser, authResolved]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -118,29 +175,38 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       activeControllerRef.current?.abort();
+      pingControllerRef.current?.abort();
     };
   }, [isOpen, onClose, fetchStatus]);
 
   const testEdgePing = async () => {
+    pingControllerRef.current?.abort();
+    const controller = new AbortController();
+    pingControllerRef.current = controller;
     setTestingPing(true);
     try {
       const { data: healthJson, latencyMs } = await fetchJsonWithTimeout<{ status?: string }>(
         '/api/health',
         {
+          signal: controller.signal,
           timeoutMs: 10_000,
           fallbackLabel: 'Backend Health Check (/api/health)',
         }
       );
+      if (controller.signal.aborted) return;
       if (!healthJson || typeof healthJson.status !== 'string') {
         throw new Error('Health endpoint returned an invalid payload.');
       }
       setPingLatency(latencyMs);
       setErrorMsg(null);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setPingLatency(null);
       setErrorMsg(err?.message || 'Backend health ping failed.');
     } finally {
-      setTestingPing(false);
+      if (!controller.signal.aborted) {
+        setTestingPing(false);
+      }
     }
   };
 
@@ -148,9 +214,12 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
   const regions = data?.autoScaleServers?.regions || (data?.region ? [data.region] : []);
   const resolutions = data?.cloudStorageAndHls?.hlsTranscoding?.supportedResolutions || [];
+  const normalizedModalStatus = (data?.status || '').toLowerCase();
   const isHealthyOperational =
     Boolean(data && !errorMsg) &&
-    ['operational', 'online'].includes((data?.status || '').toLowerCase());
+    (normalizedModalStatus === 'operational' || normalizedModalStatus === 'online');
+  const bucketAccessible = Boolean(data?.cloudStorageAndHls?.bucketAccessible);
+  const transcoderAccessible = Boolean(data?.cloudStorageAndHls?.hlsTranscoding?.apiAccessible);
 
   return (
     <div
@@ -175,6 +244,11 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
                 {loading && !data ? (
                   <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/25">
                     Checking...
+                  </span>
+                ) : authRequired && !data ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25">
+                    <Lock className="h-3 w-3" />
+                    Sign In Required
                   </span>
                 ) : errorMsg || !data ? (
                   <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
@@ -209,7 +283,35 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {errorMsg ? (
+          {authRequired && !data ? (
+            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-6 text-center space-y-3">
+              <Lock className="h-8 w-8 text-amber-500 mx-auto" />
+              <h4 className="text-sm font-bold text-[var(--ink)]">
+                Sign In Required for Infrastructure Telemetry
+              </h4>
+              <p className="text-xs text-[var(--ink-medium)] max-w-md mx-auto">
+                {errorMsg ||
+                  'Detailed backend infrastructure telemetry requires Firebase Authentication. Sign in to view authenticated status, or test basic backend reachability below.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={testEdgePing}
+                  disabled={testingPing}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-60 cursor-pointer"
+                >
+                  <Activity className="h-3.5 w-3.5" />
+                  <span>
+                    {testingPing
+                      ? 'Testing...'
+                      : pingLatency !== null
+                      ? `Backend Reachable (${pingLatency}ms)`
+                      : 'Test Health Ping'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : errorMsg ? (
             <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-6 text-center space-y-3">
               <AlertTriangle className="h-8 w-8 text-rose-500 mx-auto" />
               <h4 className="text-sm font-bold text-[var(--ink)]">
@@ -334,13 +436,32 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
-                    <div className="text-[11px] text-[var(--ink-medium)]">Media Bucket</div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-medium)]">
+                      <span>Media Bucket</span>
+                      <span
+                        className={`font-semibold ${
+                          bucketAccessible ? 'text-emerald-500' : 'text-amber-500'
+                        }`}
+                      >
+                        {bucketAccessible ? 'Accessible' : 'Unavailable'}
+                      </span>
+                    </div>
                     <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
-                      {data?.cloudStorageAndHls?.bucketName || '—'}
+                      {data?.cloudStorageAndHls?.bucketName ||
+                        (data?.redacted ? 'Protected (Admin only)' : '—')}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
-                    <div className="text-[11px] text-[var(--ink-medium)]">Transcoder Engine</div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-medium)]">
+                      <span>Transcoder Engine</span>
+                      <span
+                        className={`font-semibold ${
+                          transcoderAccessible ? 'text-emerald-500' : 'text-amber-500'
+                        }`}
+                      >
+                        {transcoderAccessible ? 'Ready' : 'API Disabled'}
+                      </span>
+                    </div>
                     <div className="font-bold text-[var(--ink)] mt-0.5 truncate">
                       {data?.cloudStorageAndHls?.hlsTranscoding?.engine || 'Google Cloud Transcoder'}
                     </div>
@@ -380,23 +501,29 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
                   <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
                     <div className="text-[11px] text-[var(--ink-medium)]">Cache Hit Ratio</div>
                     <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
-                      {data?.cdnGlobalDelivery?.globalCacheHitRatio || 'Warming'}
+                      {data?.redacted
+                        ? 'Admin Diagnostics Only'
+                        : data?.cdnGlobalDelivery?.globalCacheHitRatio || 'Warming'}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
                     <div className="text-[11px] text-[var(--ink-medium)]">Edge RAM Cache</div>
                     <div className="font-mono font-bold text-[var(--ink)] mt-0.5">
-                      {data?.cdnGlobalDelivery?.edgeCacheEntries ?? 0} objects ·{' '}
-                      {data?.cdnGlobalDelivery?.edgeCacheSizeMb ?? 0}/
-                      {data?.cdnGlobalDelivery?.edgeCacheMaxMb ?? 64} MB
+                      {data?.redacted
+                        ? 'Redacted (Admin only)'
+                        : `${data?.cdnGlobalDelivery?.edgeCacheEntries ?? 0} objects · ${
+                            data?.cdnGlobalDelivery?.edgeCacheSizeMb ?? 0
+                          }/${data?.cdnGlobalDelivery?.edgeCacheMaxMb ?? 64} MB`}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
                     <div className="text-[11px] text-[var(--ink-medium)]">CDN Edge Endpoint</div>
                     <div className="font-mono font-bold text-[var(--ink)] mt-0.5 truncate">
-                      {data?.cdnGlobalDelivery?.cdnBaseUrl ||
-                        data?.cdnGlobalDelivery?.detectedUpstreamCdn ||
-                        'Origin Ready (Attach CDN_BASE_URL)'}
+                      {data?.redacted
+                        ? 'Managed Edge Delivery'
+                        : data?.cdnGlobalDelivery?.cdnBaseUrl ||
+                          data?.cdnGlobalDelivery?.detectedUpstreamCdn ||
+                          'Origin Ready (Attach CDN_BASE_URL)'}
                     </div>
                   </div>
                 </div>

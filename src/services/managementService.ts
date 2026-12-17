@@ -75,6 +75,11 @@ export async function submitWithdrawalRequest(
 export async function deleteOwnAccountFromServer(): Promise<{
   success: boolean;
   deletedFirestore: boolean;
+  partialFirestoreDeletion?: boolean;
+  deletedFirestoreTargets?: string[];
+  failedFirestoreTargets?: Array<{ target: string; code: string; permissionDenied: boolean }>;
+  deletedDocsCount?: number;
+  deletedStorage?: boolean;
   deletedAuth: boolean;
   requiresClientAuthDelete: boolean;
 }> {

@@ -323,19 +323,22 @@ export async function resolveMediaRecordForRequest(
  */
 export function isAuthorizedForMedia(
   req: AuthenticatedRequest,
-  record: MediaRecord
+  record: MediaRecord,
+  isAdminsCollectionMember?: boolean
 ): boolean {
   if (record.visibility !== 'private') {
     return true;
   }
 
-  // Check Firebase ID Token user (creator owner, custom claim admin, or verified owner email)
+  // Check Firebase ID Token user (creator owner, custom claim admin, active admins doc, or verified owner email)
   if (req.user) {
     const isAdmin = isVerifiedOwnerOrClaimAdmin({
       uid: req.user.uid,
       email: req.user.email,
       emailVerified: req.user.email_verified,
+      signInProvider: req.user.firebase?.sign_in_provider ?? null,
       customClaimAdmin: req.user.admin,
+      isAdminsCollectionMember,
     }).isAdmin;
     if (req.user.uid === record.ownerId || isAdmin) {
       return true;

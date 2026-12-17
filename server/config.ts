@@ -359,6 +359,9 @@ export function resolveServerEnvironmentConfig(
     appCheckEnforcementValid: appCheckResolution.valid,
     recaptchaSiteKey: (env.VITE_FIREBASE_APP_CHECK_SITE_KEY || applet.recaptchaSiteKey || '').trim(),
 
+    // Firebase ID token revocation checks (requires roles/firebaseauth.viewer IAM on runtime SA)
+    checkRevokedTokens: (env.FIREBASE_CHECK_REVOKED_TOKENS || '').trim().toLowerCase() === 'true',
+
     // Allowed CORS origins (comma-separated in CORS_ALLOWED_ORIGINS; wildcard '*' is rejected)
     corsAllowedOrigins,
     configWarnings: warnings,

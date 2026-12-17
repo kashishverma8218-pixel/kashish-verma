@@ -1,0 +1,232 @@
+name: Verify Production Docker Image (Buildx Smoke Test)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build-verify:
+    name: Build & Smoke Test Production Docker Image
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production Docker image (local load only, no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          tags: vio-streaming-api:ci-verify
+          load: true
+          push: false
+
+      - name: Inspect image metadata, size, non-root USER node, and layer hygiene
+        id: inspect_image
+        run: |
+          set -euo pipefail
+
+          IMAGE_USER="$(docker image inspect vio-streaming-api:ci-verify --format '{{.Config.User}}')"
+          IMAGE_SIZE_BYTES="$(docker image inspect vio-streaming-api:ci-verify --format '{{.Size}}')"
+          IMAGE_EXPOSED="$(docker image inspect vio-streaming-api:ci-verify --format '{{json .Config.ExposedPorts}}')"
+          IMAGE_SIZE_MB="$(node -e "console.log((Number(process.argv[1]) / (1024 * 1024)).toFixed(2))" "$IMAGE_SIZE_BYTES")"
+
+          echo "Configured image user: ${IMAGE_USER}"
+          echo "Image exposed ports: ${IMAGE_EXPOSED}"
+          echo "Image size: ${IMAGE_SIZE_MB} MB (${IMAGE_SIZE_BYTES} bytes)"
+
+          if [ "$IMAGE_USER" != "node" ]; then
+            echo "ERROR: Expected Dockerfile USER to be 'node', got '${IMAGE_USER}'."
+            exit 1
+          fi
+
+          docker image inspect vio-streaming-api:ci-verify --format '{{json .Config.Env}}' | node -e '
+            const fs = require("fs");
+            const envList = JSON.parse(fs.readFileSync(0, "utf8"));
+            if (!envList.includes("NODE_ENV=production")) {
+              throw new Error("Missing NODE_ENV=production in image Config.Env");
+            }
+            if (!envList.includes("PORT=8080")) {
+              throw new Error("Missing PORT=8080 in image Config.Env");
+            }
+          '
+
+          # Verify excluded files/directories and test files are absent from the final image
+          docker run --rm --entrypoint sh vio-streaming-api:ci-verify -c '
+            set -eu
+            if [ "$(id -un)" != "node" ] || [ "$(id -u)" = "0" ]; then
+              echo "ERROR: Ephemeral image shell did not execute as non-root node."
+              exit 1
+            fi
+            for forbidden in \
+              /app/.env \
+              /app/.env.local \
+              /app/.env.production \
+              /app/android \
+              /app/keystore.properties \
+              /app/google-services.json \
+              /app/server/monetizationSecurity.test.ts; do
+              if [ -e "$forbidden" ]; then
+                echo "ERROR: Forbidden file or directory present in final image: $forbidden"
+                exit 1
+              fi
+            done
+          '
+
+          {
+            echo "image_size_mb=${IMAGE_SIZE_MB}"
+            echo "image_size_bytes=${IMAGE_SIZE_BYTES}"
+            echo "image_user=${IMAGE_USER}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Start container on port 8080 and run smoke tests
+        id: smoke_test
+        run: |
+          set -euo pipefail
+
+          docker run -d \
+            --name vio-smoke-verify \
+            -p 127.0.0.1:8080:8080 \
+            -e NODE_ENV=production \
+            -e PORT=8080 \
+            -e APP_CHECK_ENFORCEMENT=audit \
+            vio-streaming-api:ci-verify
+
+          # Confirm live container process runs as non-root user 'node'
+          LIVE_USER="$(docker exec vio-smoke-verify id -un)"
+          LIVE_UID="$(docker exec vio-smoke-verify id -u)"
+          NODE_VER="$(docker exec vio-smoke-verify node -v)"
+          echo "Live container user: ${LIVE_USER} (uid=${LIVE_UID}), Node: ${NODE_VER}"
+          if [ "$LIVE_USER" != "node" ] || [ "$LIVE_UID" = "0" ]; then
+            echo "ERROR: Container must run as non-root user node."
+            exit 1
+          fi
+
+          # Wait for /api/health to respond
+          READY=0
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/api/health; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "ERROR: Container failed to become healthy within 30s."
+            docker logs vio-smoke-verify || true
+            exit 1
+          fi
+
+          # Verify /api/health JSON safety, homepage HTML + asset, auth guards, and API 404 JSON
+          node << 'EOF'
+          const assert = require('node:assert/strict');
+
+          (async () => {
+            // 1. /api/health
+            const healthRes = await fetch('http://127.0.0.1:8080/api/health');
+            assert.equal(healthRes.status, 200, '/api/health must return 200');
+            const healthCt = (healthRes.headers.get('content-type') || '').toLowerCase();
+            assert.ok(healthCt.includes('application/json'), '/api/health must return application/json');
+            const healthBody = await healthRes.text();
+            const healthJson = JSON.parse(healthBody);
+            assert.ok(
+              healthJson.status === 'degraded' || healthJson.status === 'online',
+              `Unexpected /api/health status: ${healthJson.status}`
+            );
+            assert.equal(healthJson.service, 'VIO Streaming Cloud Run Media Server');
+            assert.equal(typeof healthJson.readiness?.firestoreReady, 'boolean');
+            assert.equal(healthJson.readiness?.playbackReady, false);
+            assert.ok(!('firebaseProjectId' in healthJson), '/api/health must not expose firebaseProjectId');
+            assert.ok(!('gcpServices' in healthJson), '/api/health must not expose gcpServices');
+
+            // 2. Homepage & static bundle asset
+            const homeRes = await fetch('http://127.0.0.1:8080/');
+            assert.equal(homeRes.status, 200, 'Homepage / must return 200');
+            const homeHtml = await homeRes.text();
+            assert.ok(homeHtml.toLowerCase().includes('<!doctype html'), 'Homepage must serve index.html');
+            const assetMatch = homeHtml.match(/\/assets\/[^"'\s]+\.js/);
+            assert.ok(assetMatch, 'Homepage HTML must reference built /assets/*.js bundle');
+            const assetRes = await fetch(`http://127.0.0.1:8080${assetMatch[0]}`);
+            assert.equal(assetRes.status, 200, `Static bundle ${assetMatch[0]} must return 200`);
+
+            // 3. Unauthenticated protected API checks
+            for (const [method, endpoint] of [
+              ['GET', '/api/infrastructure/status'],
+              ['GET', '/api/admin/overview'],
+              ['DELETE', '/api/account/me'],
+            ]) {
+              const res = await fetch(`http://127.0.0.1:8080${endpoint}`, { method });
+              assert.equal(res.status, 401, `${method} ${endpoint} must return 401 without auth`);
+              const data = await res.json();
+              assert.equal(data.code, 'AUTH_MISSING_TOKEN', `${method} ${endpoint} must return AUTH_MISSING_TOKEN`);
+            }
+
+            // 4. Unknown /api/* route must return structured 404 JSON
+            const notFoundRes = await fetch('http://127.0.0.1:8080/api/nonexistent-verify-route');
+            assert.equal(notFoundRes.status, 404, 'Unknown /api route must return 404');
+            const notFoundCt = (notFoundRes.headers.get('content-type') || '').toLowerCase();
+            assert.ok(notFoundCt.includes('application/json'), '404 /api response must be JSON');
+            const notFoundJson = await notFoundRes.json();
+            assert.equal(notFoundJson.code, 'API_NOT_FOUND');
+
+            console.log(JSON.stringify({
+              healthStatus: healthJson.status,
+              homeStatus: homeRes.status,
+              assetPath: assetMatch[0],
+              assetStatus: assetRes.status,
+              protectedRoutesReturned401: true,
+              api404ReturnedJson: true
+            }));
+          })().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+          # Verify graceful container stop
+          docker stop -t 10 vio-smoke-verify
+          RUNNING_AFTER_STOP="$(docker inspect -f '{{.State.Running}}' vio-smoke-verify)"
+          EXIT_CODE="$(docker inspect -f '{{.State.ExitCode}}' vio-smoke-verify)"
+          echo "Container running after stop: ${RUNNING_AFTER_STOP}, exitCode=${EXIT_CODE}"
+          if [ "$RUNNING_AFTER_STOP" != "false" ]; then
+            echo "ERROR: Container did not stop cleanly."
+            exit 1
+          fi
+
+          {
+            echo "live_user=${LIVE_USER}"
+            echo "live_uid=${LIVE_UID}"
+            echo "node_version=${NODE_VER}"
+            echo "exit_code=${EXIT_CODE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write verification summary
+        if: ${{ steps.smoke_test.outcome == 'success' }}
+        run: |
+          {
+            echo "## VIO Streaming Production Docker Verification"
+            echo ""
+            echo "- **Image Tag:** \`vio-streaming-api:ci-verify\` (local load only, \`push: false\`)"
+            echo "- **Image Size:** ${{ steps.inspect_image.outputs.image_size_mb }} MB (${{ steps.inspect_image.outputs.image_size_bytes }} bytes)"
+            echo "- **Configured Image User:** \`${{ steps.inspect_image.outputs.image_user }}\`"
+            echo "- **Live Container User / UID:** \`${{ steps.smoke_test.outputs.live_user }}\` (uid=${{ steps.smoke_test.outputs.live_uid }})"
+            echo "- **Container Node Version:** \`${{ steps.smoke_test.outputs.node_version }}\`"
+            echo "- **Health Endpoint (\`/api/health\`):** Passed (HTTP 200 JSON, zero leaked internals)"
+            echo "- **Homepage & Static Assets (\`/\`):** Passed (HTTP 200 HTML + JS bundle)"
+            echo "- **Unauthenticated API Protection:** Passed (HTTP 401 \`AUTH_MISSING_TOKEN\`)"
+            echo "- **API 404 Handling:** Passed (HTTP 404 JSON \`API_NOT_FOUND\`)"
+            echo "- **Stop Verification:** Container stopped cleanly (exitCode=${{ steps.smoke_test.outputs.exit_code }})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up test container and local image
+        if: always()
+        run: |
+          docker rm -f vio-smoke-verify >/dev/null 2>&1 || true
+          docker image rm -f vio-streaming-api:ci-verify >/dev/null 2>&1 || true

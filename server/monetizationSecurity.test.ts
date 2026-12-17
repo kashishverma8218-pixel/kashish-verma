@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import express from 'express';
 import {
   OWNER_ADMIN_EMAIL,
   MIN_WITHDRAWAL_USD,
@@ -12,6 +13,7 @@ import {
   validatePaymentReference,
   validateWithdrawalRequestInput,
   isValidWithdrawalStatusTransition,
+  isActiveAdminDocData,
   isVerifiedOwnerOrClaimAdmin,
 } from './monetizationHelpers';
 import {
@@ -20,7 +22,14 @@ import {
   FirestoreDbLike,
   updateWithdrawalStatusTransaction,
 } from './monetizationService';
-import { requireAdminAuth } from './managementRoutes';
+import {
+  AccountDeletionDbLike,
+  USER_OWNED_DELETION_COLLECTIONS,
+  createRequireAdminAuth,
+  deleteCollectionForUser,
+  executeUserAccountDeletion,
+  requireAdminAuth,
+} from './managementRoutes';
 import {
   VERIFIED_FIRESTORE_DATABASE_ID,
   VERIFIED_GCP_PROJECT_ID,
@@ -32,7 +41,20 @@ import {
   resolveAppCheckEnforcement,
   resolvePlaybackTokenSecret,
   resolveServerEnvironmentConfig,
+  serverConfig,
 } from './config';
+import {
+  checkActiveAdminsDoc,
+  createRequireFirebaseAuthMiddleware,
+  requireFirebaseAuth,
+  verifyFirebaseAppCheck,
+  verifyFirebaseToken,
+} from './firebaseAdmin';
+import {
+  createApiGeneralLimiter,
+  createHealthHandler,
+  createInfrastructureStatusHandler,
+} from './telemetryHandlers';
 import {
   isFirestoreAdminFallbackError,
   isSafeAssetOrHttpsUrl,
@@ -57,8 +79,11 @@ import {
 import { calculateRevenueSplit } from '../src/utils/revenueSharing';
 import {
   ApiRequestError,
+  getApiConfigStatus,
+  isNativeCapacitorRuntime,
   normalizeBaseUrl,
   parseSafeJsonResponse,
+  resolveApiUrl,
 } from '../src/config/apiConfig';
 
 // 1. Revenue split invariant: 30% Creator / 70% Platform Owner with zero penny drift
@@ -1258,8 +1283,854 @@ async function runAsyncSecurityChecks() {
     telemetryPanelSrc.includes('setInfra(null)') && telemetryPanelSrc.includes('setProbeLatencyMs(null)'),
     'HlsStreamingMetricsPanel must clear stale telemetry & latency on backend failure'
   );
+  assert.ok(
+    telemetryPanelSrc.includes("'ONLINE'") &&
+      telemetryPanelSrc.includes("'DEGRADED'") &&
+      telemetryPanelSrc.includes("'OFFLINE'"),
+    'HlsStreamingMetricsPanel must support explicit ONLINE, DEGRADED, and OFFLINE states'
+  );
+  assert.ok(
+    telemetryPanelSrc.includes('AbortController') && telemetryPanelSrc.includes('requestSeqRef'),
+    'HlsStreamingMetricsPanel must cancel overlapping Refresh/Retry/poll requests'
+  );
 
-  console.log('PASS: All monetization, security, playback HMAC, CDN edge cache, CORS, Android/PWA, database sync, backup, and hygiene tests passed.');
+  const cloudInfraModalSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src', 'components', 'CloudInfrastructureModal.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    cloudInfraModalSrc.includes('fetchJsonWithTimeout') &&
+      cloudInfraModalSrc.includes('AbortController') &&
+      cloudInfraModalSrc.includes('requestSeqRef'),
+    'CloudInfrastructureModal must use fetchJsonWithTimeout, AbortController, and sequence guards'
+  );
+  assert.ok(
+    cloudInfraModalSrc.includes('setData(null)') && cloudInfraModalSrc.includes('setPingLatency(null)'),
+    'CloudInfrastructureModal must clear stale telemetry & ping latency on failure'
+  );
+  assert.ok(
+    cloudInfraModalSrc.includes('bucketAccessible') && cloudInfraModalSrc.includes('transcoderAccessible'),
+    'CloudInfrastructureModal must report real storage and transcoder readiness'
+  );
+
+  const apiConfigSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src', 'config', 'apiConfig.ts'),
+    'utf8'
+  );
+  assert.ok(
+    apiConfigSrc.includes('API_BASE_URL_MISSING') &&
+      apiConfigSrc.includes('Production backend API URL is not configured for Android'),
+    'apiConfig must throw structured error when VITE_API_BASE_URL is missing on Android'
+  );
+
+  const capConfig = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), 'capacitor.config.json'), 'utf8')
+  );
+  assert.equal(capConfig.appId, 'com.viostreaming.app', 'capacitor.config.json appId must be com.viostreaming.app');
+  assert.equal(capConfig.server?.androidScheme, 'https', 'capacitor.config.json must enforce https androidScheme');
+  assert.equal(capConfig.android?.allowMixedContent, false, 'capacitor.config.json must forbid mixed HTTP content');
+
+  // Test 8: Static SPA /api fallback guards, Android runtime detection, cookie-check HTML & standalone URL validation
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8'));
+  assert.ok(
+    Array.isArray(vercelJson.rewrites) &&
+      vercelJson.rewrites.some(
+        (r: any) => typeof r.source === 'string' && r.source.includes('?!api') && r.destination === '/index.html'
+      ),
+    'vercel.json SPA rewrite must exclude /api/* paths so API requests never fall back to index.html'
+  );
+  assert.ok(
+    !vercelJson.rewrites.some((r: any) => r.source === '/(.*)' && r.destination === '/index.html'),
+    'vercel.json must not rewrite /(.*) directly to /index.html'
+  );
+  assert.ok(
+    fs.existsSync(path.join(process.cwd(), 'api', '[...path].ts')),
+    'api/[...path].ts Vercel JSON error handler must exist'
+  );
+  const vercelApiHandlerSrc = fs.readFileSync(
+    path.join(process.cwd(), 'api', '[...path].ts'),
+    'utf8'
+  );
+  assert.ok(
+    vercelApiHandlerSrc.includes('404') && vercelApiHandlerSrc.includes('API_UNAVAILABLE_ON_STATIC_HOST'),
+    'Vercel /api fallback must return HTTP 404 structured JSON'
+  );
+  const redirectsTxt = fs.readFileSync(path.join(process.cwd(), 'public', '_redirects'), 'utf8');
+  assert.ok(
+    redirectsTxt.includes('/api/*') && redirectsTxt.includes('404'),
+    'public/_redirects must return 404 for /api/* before SPA catch-all'
+  );
+  const apiUnavailableJson = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), 'public', 'api-unavailable.json'), 'utf8')
+  );
+  assert.equal(apiUnavailableJson.code, 'API_UNAVAILABLE_ON_STATIC_HOST');
+
+  // Android Capacitor runtime detection (native bridge + https://localhost without dev port)
+  assert.equal(isNativeCapacitorRuntime({ isNativeBridge: true }), true);
+  assert.equal(isNativeCapacitorRuntime({ hasAndroidBridge: true }), true);
+  assert.equal(isNativeCapacitorRuntime({ protocol: 'capacitor:', hostname: 'localhost' }), true);
+  assert.equal(isNativeCapacitorRuntime({ protocol: 'https:', hostname: 'localhost', port: '', isProd: true }), true);
+  assert.equal(isNativeCapacitorRuntime({ protocol: 'http:', hostname: 'localhost', port: '3000', isProd: false }), false);
+
+  // Missing Android API URL fails clearly with API_BASE_URL_MISSING
+  const missingAndroidStatus = getApiConfigStatus({
+    configuredBaseUrl: '',
+    isNativePlatform: true,
+    isProd: true,
+  });
+  assert.equal(missingAndroidStatus.isConfigured, false);
+  assert.equal(missingAndroidStatus.code, 'API_BASE_URL_MISSING');
+  assert.throws(
+    () =>
+      resolveApiUrl('/api/infrastructure/status', {
+        configuredBaseUrl: '',
+        isNativePlatform: true,
+        isProd: true,
+      }),
+    (err: any) => err instanceof ApiRequestError && err.code === 'API_BASE_URL_MISSING'
+  );
+
+  // Static frontend & AI Studio preview proxy URLs rejected as production backends
+  assert.equal(
+    getApiConfigStatus({
+      configuredBaseUrl: 'https://vio-streaming.vercel.app',
+      isNativePlatform: true,
+      isProd: true,
+    }).code,
+    'STATIC_FRONTEND_BACKEND_REJECTED'
+  );
+  assert.equal(
+    getApiConfigStatus({
+      configuredBaseUrl: 'https://ais-dev-test.asia-northeast1.run.app',
+      isNativePlatform: true,
+      isProd: true,
+    }).code,
+    'AI_STUDIO_PROXY_URL_REJECTED'
+  );
+  assert.equal(
+    getApiConfigStatus({
+      configuredBaseUrl: 'https://ais-pre-test.asia-northeast1.run.app',
+      isNativePlatform: false,
+      isProd: true,
+    }).code,
+    'AI_STUDIO_PROXY_URL_REJECTED'
+  );
+
+  // Valid standalone Cloud Run backend URL resolves cleanly
+  assert.equal(
+    resolveApiUrl('/api/infrastructure/status', {
+      configuredBaseUrl: 'https://vio-media-server-xyz-an.a.run.app/api/',
+      isNativePlatform: true,
+      isProd: true,
+    }),
+    'https://vio-media-server-xyz-an.a.run.app/api/infrastructure/status'
+  );
+
+  // Cookie-check HTML detected even without res.url or _aistudio-iframe.js
+  const cookieCheckTitleRes = new Response(
+    '<!doctype html><html><head><title>Cookie check</title></head><body></body></html>',
+    {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    }
+  );
+  await assert.rejects(
+    () => parseSafeJsonResponse(cookieCheckTitleRes, '/api/health'),
+    (err: any) =>
+      err instanceof ApiRequestError &&
+      err.isHtmlResponse === true &&
+      err.code === 'PROXY_AUTH_HTML_RESPONSE'
+  );
+
+  const workflowSrc = fs.readFileSync(
+    path.join(process.cwd(), '.github', 'workflows', 'android-release-aab.yml'),
+    'utf8'
+  );
+  assert.ok(
+    workflowSrc.includes('ais-(dev|pre)-') &&
+      workflowSrc.includes('vercel\\.app') &&
+      workflowSrc.includes('Verify standalone backend health JSON') &&
+      workflowSrc.includes('npx cap copy android'),
+    'GitHub Actions workflow must reject preview/static URLs, verify live /api/health JSON, and run cap copy android'
+  );
+
+  // =========================================================================
+  // Test 9: Step 11 Security Hardening (CORS, /api/health, /api/infrastructure/status, App Check, Rate Limiter, Vite, Dockerfile)
+  // =========================================================================
+
+  // 9a. Production CORS fallback rejects AI Studio domains when CORS_ALLOWED_ORIGINS is empty, while preserving Capacitor origins
+  assert.equal(
+    isOriginAllowedByPolicy('https://aistudio.google.com', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: '',
+      nodeEnv: 'production',
+    }),
+    false,
+    'Production must never allow aistudio.google.com via empty CORS fallback'
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('https://makersuite-preview.aistudio.google.com', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: '',
+      nodeEnv: 'production',
+    }),
+    false,
+    'Production must never allow *.aistudio.google.com via empty CORS fallback'
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('https://aistudio.google.com', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: '',
+      nodeEnv: 'development',
+    }),
+    true,
+    'Development preview keeps aistudio.google.com fallback'
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('https://localhost', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: 'https://vio-api.example.run.app',
+      nodeEnv: 'production',
+    }),
+    true,
+    'Production must preserve https://localhost Capacitor Android origin'
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('capacitor://localhost', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: 'https://vio-api.example.run.app',
+      nodeEnv: 'production',
+    }),
+    true,
+    'Production must preserve capacitor://localhost Capacitor origin'
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('*', undefined, {
+      corsAllowedOrigins: ['https://vio-api.example.run.app'],
+      nodeEnv: 'production',
+    }),
+    false,
+    'Wildcard origin must always be rejected'
+  );
+
+  // 9b. Live Express HTTP tests for /api/health, /api/infrastructure/status auth/App Check, and rate limiting
+  const testHealthDeps = {
+    checkBucketHealthFn: async () => ({
+      configured: true,
+      bucketName: 'gen-lang-client-0261415020.firebasestorage.app',
+      accessible: false,
+      error: 'Bucket gen-lang-client-0261415020.firebasestorage.app missing',
+      errorCode: 404,
+    }),
+    checkTranscoderApiHealthFn: async () => ({
+      projectId: 'gen-lang-client-0261415020',
+      location: 'asia-northeast1',
+      accessible: false,
+      code: 'TRANSCODER_API_DISABLED',
+      error: 'Transcoder API disabled in gen-lang-client-0261415020',
+    }),
+    checkFirestoreAdminHealthFn: async () => ({
+      firebaseProjectId: 'gen-lang-client-0261415020',
+      databaseId: VERIFIED_FIRESTORE_DATABASE_ID,
+      accessible: true,
+      mode: 'admin-sdk' as const,
+    }),
+    isAdminsCollectionMemberFn: async () => false,
+    config: {
+      nodeEnv: 'production',
+      isCloudRun: true,
+      transcoderLocation: 'asia-northeast1',
+      cdnBaseUrl: 'https://cdn.viostreaming.app',
+      hasPersistentPlaybackSecret: true,
+    },
+  };
+
+  const testApp = express();
+  testApp.use('/api', createApiGeneralLimiter());
+  testApp.get('/api/health', createHealthHandler(testHealthDeps));
+  testApp.get(
+    '/api/infrastructure/status',
+    verifyFirebaseAppCheck,
+    requireFirebaseAuth,
+    createInfrastructureStatusHandler(testHealthDeps)
+  );
+
+  const server = await new Promise<import('http').Server>((resolve) => {
+    const s = testApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+
+  const prevAppCheckMode = serverConfig.appCheckEnforcement;
+  try {
+    const addr = server.address() as import('net').AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    // Safe /api/health payload must omit project IDs, DB IDs, bucket names, and raw GCP errors
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    const healthSerialized = JSON.stringify(healthJson);
+    assert.equal(healthJson.status, 'degraded');
+    assert.equal(healthJson.service, 'VIO Streaming Cloud Run Media Server');
+    assert.equal(healthJson.readiness?.firestoreReady, true);
+    assert.equal(healthJson.readiness?.storageReady, false);
+    assert.ok(typeof healthJson.serverTime === 'string');
+    assert.ok(!('gcpServices' in healthJson), '/api/health must not expose gcpServices');
+    assert.ok(!('firebaseProjectId' in healthJson), '/api/health must not expose firebaseProjectId');
+    assert.ok(!('firestoreDatabaseId' in healthJson), '/api/health must not expose firestoreDatabaseId');
+    assert.ok(!healthSerialized.includes(VERIFIED_GCP_PROJECT_ID), '/api/health must not leak GCP project ID');
+    assert.ok(!healthSerialized.includes(VERIFIED_STORAGE_BUCKET), '/api/health must not leak bucket name');
+    assert.ok(!healthSerialized.includes('Transcoder API disabled'), '/api/health must not leak raw GCP error text');
+
+    // Unauthenticated /api/infrastructure/status must be rejected with 401 AUTH_MISSING_TOKEN
+    const unauthInfraRes = await fetch(`${baseUrl}/api/infrastructure/status`);
+    assert.equal(unauthInfraRes.status, 401);
+    const unauthInfraJson = await unauthInfraRes.json();
+    assert.equal(unauthInfraJson.code, 'AUTH_MISSING_TOKEN');
+
+    // App Check strict enforcement rejects missing or forged X-Firebase-AppCheck token with 401
+    serverConfig.appCheckEnforcement = 'strict';
+    const missingAppCheckRes = await fetch(`${baseUrl}/api/infrastructure/status`);
+    assert.equal(missingAppCheckRes.status, 401);
+    const missingAppCheckJson = await missingAppCheckRes.json();
+    assert.equal(missingAppCheckJson.code, 'APP_CHECK_MISSING');
+
+    const forgedAppCheckRes = await fetch(`${baseUrl}/api/infrastructure/status`, {
+      headers: { 'X-Firebase-AppCheck': 'forged.appcheck.token' },
+    });
+    assert.equal(forgedAppCheckRes.status, 401);
+    const forgedAppCheckJson = await forgedAppCheckRes.json();
+    assert.equal(forgedAppCheckJson.code, 'APP_CHECK_INVALID');
+
+    // Reset App Check mode for rate-limiting burst check against /api/infrastructure/status
+    serverConfig.appCheckEnforcement = 'off';
+    let hitRateLimit = false;
+    for (let i = 0; i < 125; i += 1) {
+      const r = await fetch(`${baseUrl}/api/infrastructure/status`);
+      if (r.status === 429) {
+        const body = await r.json();
+        assert.equal(body.code, 'RATE_LIMITED');
+        hitRateLimit = true;
+        break;
+      }
+    }
+    assert.equal(hitRateLimit, true, '/api/infrastructure/status must enforce rate limiting (HTTP 429)');
+
+    // /api/health must remain unthrottled for readiness probes even after rate limiter triggers
+    const postRateLimitHealthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(postRateLimitHealthRes.status, 200, '/api/health must stay excluded from rate limit');
+  } finally {
+    serverConfig.appCheckEnforcement = prevAppCheckMode;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+
+  // 9c. Infrastructure handler redacts sensitive fields for non-admin users and reveals full telemetry only for verified admin
+  const infraHandler = createInfrastructureStatusHandler(testHealthDeps);
+  const invokeInfraHandler = async (user?: Record<string, any>) => {
+    let statusCode = 200;
+    let payload: any = null;
+    const req: any = { user };
+    const res: any = {
+      setHeader() {},
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(body: any) {
+        payload = body;
+        return this;
+      },
+    };
+    await infraHandler(req, res);
+    return { statusCode, payload };
+  };
+
+  const creatorTelemetry = await invokeInfraHandler({
+    uid: 'creator-non-admin',
+    email: 'creator@viostreaming.app',
+    email_verified: true,
+    admin: false,
+  });
+  assert.equal(creatorTelemetry.statusCode, 200);
+  assert.equal(creatorTelemetry.payload.accessLevel, 'authenticated');
+  assert.equal(creatorTelemetry.payload.redacted, true);
+  assert.equal(creatorTelemetry.payload.cloudStorageAndHls?.bucketName, undefined);
+  assert.equal(creatorTelemetry.payload.cloudStorageAndHls?.bucketError, undefined);
+  assert.equal(creatorTelemetry.payload.cloudStorageAndHls?.hlsTranscoding?.apiError, undefined);
+  assert.equal(creatorTelemetry.payload.autoScaleServers, undefined);
+  assert.equal(creatorTelemetry.payload.cdnGlobalDelivery?.cdnBaseUrl, undefined);
+
+  const adminTelemetry = await invokeInfraHandler({
+    uid: 'owner-admin-uid',
+    email: OWNER_ADMIN_EMAIL,
+    email_verified: true,
+  });
+  assert.equal(adminTelemetry.statusCode, 200);
+  assert.equal(adminTelemetry.payload.accessLevel, 'admin');
+  assert.equal(adminTelemetry.payload.redacted, false);
+  assert.equal(adminTelemetry.payload.cloudStorageAndHls?.bucketName, VERIFIED_STORAGE_BUCKET);
+  assert.ok(typeof adminTelemetry.payload.autoScaleServers?.avgCpuUtilization === 'string');
+  assert.ok(typeof adminTelemetry.payload.cloudStorageAndHls?.bucketError === 'string');
+
+  // 9d. Frontend telemetry components & server/Dockerfile hardening assertions
+  assert.ok(
+    telemetryPanelSrc.includes('Authorization: `Bearer ${idToken}`') &&
+      telemetryPanelSrc.includes('X-Firebase-AppCheck') &&
+      telemetryPanelSrc.includes('RESTRICTED'),
+    'HlsStreamingMetricsPanel must pass Firebase Auth + App Check headers and show restricted state when unauthenticated'
+  );
+  assert.ok(
+    cloudInfraModalSrc.includes('Authorization: `Bearer ${idToken}`') &&
+      cloudInfraModalSrc.includes('X-Firebase-AppCheck') &&
+      cloudInfraModalSrc.includes('Sign In Required'),
+    'CloudInfrastructureModal must pass Firebase Auth + App Check headers and show sign-in-required state when unauthenticated'
+  );
+
+  const updatedServerSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+  assert.ok(
+    !updatedServerSrc.includes("from 'vite'") && updatedServerSrc.includes("await import('vite')"),
+    'server.ts must dynamically import vite only in non-production branch'
+  );
+
+  const dockerfileSrc = fs.readFileSync(path.join(process.cwd(), 'Dockerfile'), 'utf8');
+  assert.ok(
+    dockerfileSrc.includes('AS builder') &&
+      dockerfileSrc.includes('AS runner') &&
+      dockerfileSrc.includes('npm ci --omit=dev') &&
+      dockerfileSrc.includes('USER node'),
+    'Dockerfile must use multi-stage build, --omit=dev, and non-root node user'
+  );
+
+  // =========================================================================
+  // Test 10: Step 13 Account Deletion, Token Revocation & Admin Authorization
+  // =========================================================================
+
+  function createInMemoryDeletionDb(options?: {
+    seed?: Record<string, Record<string, Record<string, any>>>;
+    failOnCollection?: string;
+    failWithPermissionDenied?: boolean;
+    ignoreDeletesOnCollection?: string;
+  }) {
+    const store = new Map<string, Map<string, Record<string, any>>>();
+    if (options?.seed) {
+      for (const [colName, docs] of Object.entries(options.seed)) {
+        const colMap = new Map<string, Record<string, any>>();
+        for (const [docId, docData] of Object.entries(docs)) {
+          colMap.set(docId, { ...docData });
+        }
+        store.set(colName, colMap);
+      }
+    }
+
+    const getCol = (name: string) => {
+      let col = store.get(name);
+      if (!col) {
+        col = new Map<string, Record<string, any>>();
+        store.set(name, col);
+      }
+      return col;
+    };
+
+    let activeFailCollection = options?.failOnCollection;
+    let activePermDenied = Boolean(options?.failWithPermissionDenied);
+
+    const db: AccountDeletionDbLike = {
+      collection: (colName: string) => ({
+        doc: (id: string) => ({
+          get: async () => {
+            if (activePermDenied) {
+              throw Object.assign(new Error('7 PERMISSION_DENIED'), { code: 7 });
+            }
+            const data = getCol(colName).get(id);
+            return {
+              exists: Boolean(data),
+              data: () => (data ? { ...data } : undefined),
+            };
+          },
+          delete: async () => {
+            if (activePermDenied || activeFailCollection === colName) {
+              throw Object.assign(
+                new Error(activePermDenied ? '7 PERMISSION_DENIED' : 'Transient Firestore delete failure'),
+                activePermDenied ? { code: 7 } : {}
+              );
+            }
+            if (options?.ignoreDeletesOnCollection !== colName) {
+              getCol(colName).delete(id);
+            }
+          },
+        }),
+        where: (field: string, _op: '==', value: string) => ({
+          limit: (n: number) => ({
+            get: async () => {
+              if (activePermDenied || activeFailCollection === colName) {
+                throw Object.assign(
+                  new Error(activePermDenied ? '7 PERMISSION_DENIED' : `Transient query failure on ${colName}`),
+                  activePermDenied ? { code: 7 } : {}
+                );
+              }
+              const col = getCol(colName);
+              const matched: Array<{ id: string; ref: { colName: string; id: string } }> = [];
+              for (const [docId, docData] of col.entries()) {
+                if (docData[field] === value) {
+                  matched.push({ id: docId, ref: { colName, id: docId } });
+                }
+                if (matched.length >= n) break;
+              }
+              return {
+                empty: matched.length === 0,
+                size: matched.length,
+                docs: matched,
+              };
+            },
+          }),
+        }),
+      }),
+      batch: () => {
+        const refs: Array<{ colName: string; id: string }> = [];
+        return {
+          delete(ref: { colName: string; id: string }) {
+            refs.push(ref);
+          },
+          commit: async () => {
+            for (const ref of refs) {
+              if (options?.ignoreDeletesOnCollection !== ref.colName) {
+                getCol(ref.colName).delete(ref.id);
+              }
+            }
+          },
+        };
+      },
+    };
+
+    return {
+      db,
+      store,
+      clearFailures() {
+        activeFailCollection = undefined;
+        activePermDenied = false;
+      },
+    };
+  }
+
+  // 10a. Account deletion full success & cleanup verification
+  const delUid = 'user-del-success';
+  const successMock = createInMemoryDeletionDb({
+    seed: {
+      users: { [delUid]: { uid: delUid, email: 'user@example.com' } },
+      channels: { [`channel-${delUid}`]: { ownerId: delUid, name: 'Test Channel' } },
+      payoutProfiles: { [delUid]: { creatorUid: delUid, method: 'upi' } },
+      videos: { 'v-1': { ownerId: delUid }, 'v-other': { ownerId: 'someone-else' } },
+      reels: { 'r-1': { ownerId: delUid } },
+      comments: { 'c-1': { userId: delUid } },
+      followers: {
+        'f-1': { followerId: delUid, creatorId: 'c-other' },
+        'f-2': { followerId: 'c-other', creatorId: delUid },
+      },
+      watchLater: { 'wl-1': { userId: delUid } },
+    },
+  });
+
+  let deletedAuthUid: string | null = null;
+  const fullDelOutcome = await executeUserAccountDeletion(
+    { uid: delUid },
+    {
+      db: successMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: true, deletedObjects: 4 }),
+      deleteAuthUserFn: async (uid) => {
+        deletedAuthUid = uid;
+      },
+    }
+  );
+  assert.equal(fullDelOutcome.statusCode, 200);
+  assert.equal(fullDelOutcome.body.success, true);
+  assert.equal(fullDelOutcome.body.deletedFirestore, true);
+  assert.equal(fullDelOutcome.body.partialFirestoreDeletion, false);
+  assert.equal(fullDelOutcome.body.failedFirestoreTargets.length, 0);
+  assert.equal(fullDelOutcome.body.deletedFirestoreTargets.length, 3 + USER_OWNED_DELETION_COLLECTIONS.length);
+  assert.equal(fullDelOutcome.body.deletedStorage, true);
+  assert.equal(fullDelOutcome.body.deletedAuth, true);
+  assert.equal(fullDelOutcome.body.requiresClientAuthDelete, false);
+  assert.equal(deletedAuthUid, delUid);
+  assert.equal(successMock.store.get('users')?.has(delUid), false);
+  assert.equal(successMock.store.get('videos')?.has('v-1'), false);
+  assert.equal(successMock.store.get('videos')?.has('v-other'), true, 'Other users videos must remain untouched');
+
+  // 10b. Existing client fallback behavior preserved when Firestore succeeds and Admin Auth deletion is unavailable
+  const fallbackMock = createInMemoryDeletionDb({
+    seed: {
+      users: { [delUid]: { uid: delUid } },
+      channels: { [`channel-${delUid}`]: { ownerId: delUid } },
+    },
+  });
+  const fallbackAuthOutcome = await executeUserAccountDeletion(
+    { uid: delUid },
+    {
+      db: fallbackMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: false }),
+      deleteAuthUserFn: async () => {
+        throw Object.assign(new Error('7 PERMISSION_DENIED: roles/firebaseauth.admin missing'), { code: 7 });
+      },
+    }
+  );
+  assert.equal(fallbackAuthOutcome.statusCode, 200);
+  assert.equal(fallbackAuthOutcome.body.success, true);
+  assert.equal(fallbackAuthOutcome.body.deletedFirestore, true);
+  assert.equal(fallbackAuthOutcome.body.deletedAuth, false);
+  assert.equal(fallbackAuthOutcome.body.requiresClientAuthDelete, true);
+
+  // 10c. Partial Firestore failure must NEVER return deletedFirestore: true, must report failed targets, preserve Auth for retry, and recover idempotently
+  const partialUid = 'user-del-partial';
+  const partialMock = createInMemoryDeletionDb({
+    seed: {
+      users: { [partialUid]: { uid: partialUid } },
+      channels: { [`channel-${partialUid}`]: { ownerId: partialUid } },
+      payoutProfiles: { [partialUid]: { creatorUid: partialUid } },
+      videos: { 'v-p1': { ownerId: partialUid } },
+      bookmarks: { 'b-p1': { userId: partialUid } },
+    },
+    failOnCollection: 'videos',
+  });
+  let authDeleteCalls = 0;
+  const partialOutcome = await executeUserAccountDeletion(
+    { uid: partialUid },
+    {
+      db: partialMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: true }),
+      deleteAuthUserFn: async () => {
+        authDeleteCalls += 1;
+      },
+    }
+  );
+  assert.equal(partialOutcome.statusCode, 500);
+  assert.equal(partialOutcome.body.success, false);
+  assert.equal(partialOutcome.body.code, 'ACCOUNT_DELETE_PARTIAL_FAILURE');
+  assert.equal(partialOutcome.body.deletedFirestore, false, 'Partial failure must NEVER claim deletedFirestore: true');
+  assert.equal(partialOutcome.body.partialFirestoreDeletion, true);
+  assert.ok(partialOutcome.body.failedFirestoreTargets.some((f) => f.target === 'videos:ownerId'));
+  assert.ok(partialOutcome.body.deletedFirestoreTargets.includes('bookmarks:userId'));
+  assert.equal(authDeleteCalls, 0, 'Auth deletion must NOT proceed when Firestore deletion is incomplete');
+  assert.equal(partialOutcome.body.requiresClientAuthDelete, false);
+  assert.equal(partialMock.store.get('videos')?.has('v-p1'), true);
+
+  // Retry after clearing failure succeeds idempotently (even if already-deleted targets have 0 docs and Auth returns user-not-found)
+  partialMock.clearFailures();
+  const retryOutcome = await executeUserAccountDeletion(
+    { uid: partialUid },
+    {
+      db: partialMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: true }),
+      deleteAuthUserFn: async () => {
+        authDeleteCalls += 1;
+      },
+    }
+  );
+  assert.equal(retryOutcome.statusCode, 200);
+  assert.equal(retryOutcome.body.success, true);
+  assert.equal(retryOutcome.body.deletedFirestore, true);
+  assert.equal(retryOutcome.body.partialFirestoreDeletion, false);
+  assert.equal(retryOutcome.body.failedFirestoreTargets.length, 0);
+  assert.equal(retryOutcome.body.deletedAuth, true);
+  assert.equal(authDeleteCalls, 1);
+  assert.equal(partialMock.store.get('videos')?.has('v-p1'), false);
+
+  const secondRetryOutcome = await executeUserAccountDeletion(
+    { uid: partialUid },
+    {
+      db: partialMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: true }),
+      deleteAuthUserFn: async () => {
+        throw Object.assign(new Error('User record not found'), { code: 'auth/user-not-found' });
+      },
+    }
+  );
+  assert.equal(secondRetryOutcome.statusCode, 200);
+  assert.equal(secondRetryOutcome.body.deletedFirestore, true);
+  assert.equal(secondRetryOutcome.body.deletedAuth, true);
+
+  // 10d. Missing Firestore permissions fails cleanly with 503 and deletedFirestore: false
+  const permDeniedMock = createInMemoryDeletionDb({
+    seed: { users: { [delUid]: { uid: delUid } }, videos: { 'v-pd': { ownerId: delUid } } },
+    failWithPermissionDenied: true,
+  });
+  const permOutcome = await executeUserAccountDeletion(
+    { uid: delUid },
+    {
+      db: permDeniedMock.db,
+      deleteStorageAssetsFn: async () => ({ bucketAvailable: false }),
+      deleteAuthUserFn: async () => {
+        throw new Error('Should not be called');
+      },
+    }
+  );
+  assert.equal(permOutcome.statusCode, 503);
+  assert.equal(permOutcome.body.success, false);
+  assert.equal(permOutcome.body.code, 'ACCOUNT_DELETE_PERMISSION_DENIED');
+  assert.equal(permOutcome.body.deletedFirestore, false);
+  assert.ok(permOutcome.body.failedFirestoreTargets.every((f) => f.permissionDenied === true));
+
+  // 10e. Silent non-deletion caught by deleteCollectionForUser post-delete verification
+  const silentNonDelMock = createInMemoryDeletionDb({
+    seed: { comments: { 'c-stuck': { userId: delUid } } },
+    ignoreDeletesOnCollection: 'comments',
+  });
+  await assert.rejects(
+    () => deleteCollectionForUser('comments', 'userId', delUid, { db: silentNonDelMock.db, allowRestFallback: false }),
+    (err: any) => err?.code === 'DELETION_VERIFICATION_FAILED'
+  );
+
+  // 10f. Firebase token verification, revocation/disabled classification, and env checkRevokedTokens toggle
+  assert.equal(serverConfig.checkRevokedTokens, false, 'Default checkRevokedTokens must stay false without roles/firebaseauth.viewer');
+  assert.equal(
+    resolveServerEnvironmentConfig({ FIREBASE_CHECK_REVOKED_TOKENS: 'true' } as any, mockApplet).checkRevokedTokens,
+    true
+  );
+
+  let observedRevokeFlag: boolean | undefined;
+  const decodedTok = await verifyFirebaseToken('valid-token', {
+    verifyIdTokenFn: async (_t, checkRevoked) => {
+      observedRevokeFlag = checkRevoked;
+      return { uid: 'u-auth-ok', email: 'ok@viostreaming.app', email_verified: true } as any;
+    },
+  });
+  assert.equal(decodedTok.uid, 'u-auth-ok');
+  assert.equal(observedRevokeFlag, false);
+
+  await verifyFirebaseToken('valid-token', {
+    checkRevoked: true,
+    verifyIdTokenFn: async (_t, checkRevoked) => {
+      observedRevokeFlag = checkRevoked;
+      return { uid: 'u-auth-ok' } as any;
+    },
+  });
+  assert.equal(observedRevokeFlag, true);
+
+  const runAuthMiddleware = async (
+    authHeader: string | undefined,
+    verifyIdTokenFn: (t: string, cr?: boolean) => Promise<any>
+  ) => {
+    const mw = createRequireFirebaseAuthMiddleware({ verifyIdTokenFn });
+    let statusCode = 200;
+    let body: any = null;
+    let calledNext = false;
+    const req: any = { headers: authHeader ? { authorization: authHeader } : {} };
+    const res: any = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(payload: any) {
+        body = payload;
+        return this;
+      },
+    };
+    await mw(req, res, () => {
+      calledNext = true;
+    });
+    return { statusCode, body, calledNext, user: req.user };
+  };
+
+  const validAuthRes = await runAuthMiddleware('Bearer ok.jwt', async () => ({ uid: 'u-1', email_verified: true }));
+  assert.equal(validAuthRes.calledNext, true);
+  assert.equal(validAuthRes.user?.uid, 'u-1');
+
+  const expiredAuthRes = await runAuthMiddleware('Bearer exp.jwt', async () => {
+    throw Object.assign(new Error('Firebase ID token has expired.'), { code: 'auth/id-token-expired' });
+  });
+  assert.equal(expiredAuthRes.statusCode, 401);
+  assert.equal(expiredAuthRes.body?.code, 'AUTH_TOKEN_EXPIRED');
+  assert.equal(expiredAuthRes.calledNext, false);
+
+  const revokedAuthRes = await runAuthMiddleware('Bearer rev.jwt', async () => {
+    throw Object.assign(new Error('Firebase ID token has been revoked.'), { code: 'auth/id-token-revoked' });
+  });
+  assert.equal(revokedAuthRes.statusCode, 401);
+  assert.equal(revokedAuthRes.body?.code, 'AUTH_TOKEN_REVOKED');
+  assert.equal(revokedAuthRes.calledNext, false);
+
+  const disabledAuthRes = await runAuthMiddleware('Bearer dis.jwt', async () => {
+    throw Object.assign(new Error('The user record is disabled.'), { code: 'auth/user-disabled' });
+  });
+  assert.equal(disabledAuthRes.statusCode, 403);
+  assert.equal(disabledAuthRes.body?.code, 'AUTH_USER_DISABLED');
+  assert.equal(disabledAuthRes.calledNext, false);
+
+  const iamDeniedAuthRes = await runAuthMiddleware('Bearer iam.jwt', async () => {
+    throw Object.assign(new Error('Insufficient permission'), { code: 'auth/insufficient-permission' });
+  });
+  assert.equal(iamDeniedAuthRes.statusCode, 503);
+  assert.equal(iamDeniedAuthRes.body?.code, 'AUTH_VERIFICATION_UNAVAILABLE');
+
+  // 10g. Admin authorization hardening (claims, active/revoked admins/{uid}, anonymous owner block, ordinary user block)
+  assert.equal(isActiveAdminDocData({ active: true }), true);
+  assert.equal(isActiveAdminDocData({ active: false }), false);
+  assert.equal(isActiveAdminDocData({ revoked: true }), false);
+  assert.equal(isActiveAdminDocData({ status: 'revoked' }), false);
+
+  assert.equal(
+    isVerifiedOwnerOrClaimAdmin({
+      uid: 'anon-owner',
+      email: OWNER_ADMIN_EMAIL,
+      emailVerified: true,
+      signInProvider: 'anonymous',
+    }).isAdmin,
+    false,
+    'Anonymous sign-in provider must never gain owner admin access'
+  );
+  assert.equal(
+    isVerifiedOwnerOrClaimAdmin({
+      uid: 'forged-claim',
+      customClaimAdmin: 'true',
+    }).isAdmin,
+    false,
+    'Non-boolean customClaimAdmin must be rejected'
+  );
+
+  assert.equal(
+    await checkActiveAdminsDoc('u-admin-active', null, {
+      getAdminDocFn: async () => ({ exists: true, data: () => ({ active: true }) }),
+    }),
+    true
+  );
+  assert.equal(
+    await checkActiveAdminsDoc('u-admin-revoked', null, {
+      getAdminDocFn: async () => ({ exists: true, data: () => ({ revoked: true }) }),
+    }),
+    false
+  );
+
+  const runInjectedAdminGate = async (
+    user: Record<string, any> | undefined,
+    isAdminsMember: boolean
+  ) => {
+    const mw = createRequireAdminAuth({ isAdminsCollectionMemberFn: async () => isAdminsMember });
+    let statusCode = 200;
+    let body: any = null;
+    let calledNext = false;
+    const req: any = { user, headers: {} };
+    const res: any = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(payload: any) {
+        body = payload;
+        return this;
+      },
+    };
+    await mw(req, res, () => {
+      calledNext = true;
+    });
+    return { statusCode, body, calledNext, adminReason: req.adminReason };
+  };
+
+  assert.equal((await runInjectedAdminGate({ uid: 'u-adm', admin: true }, false)).adminReason, 'custom_claim');
+  assert.equal((await runInjectedAdminGate({ uid: 'u-doc', email: 'ops@vio.app' }, true)).adminReason, 'admins_doc');
+  assert.equal((await runInjectedAdminGate({ uid: 'u-user', email: 'user@vio.app', email_verified: true, role: 'admin' }, false)).statusCode, 403);
+  assert.ok(
+    rulesSrc.includes('match /admins/{uid}') && rulesSrc.includes('allow write: if false'),
+    'firestore.rules must prevent users from self-writing /admins/{uid}'
+  );
+
+  console.log('PASS: All monetization, security, playback HMAC, CDN edge cache, CORS, Android/PWA, telemetry hardening, database sync, backup, Step 13 account deletion/revocation/admin, and hygiene tests passed.');
 }
 
 runAsyncSecurityChecks().catch((err) => {

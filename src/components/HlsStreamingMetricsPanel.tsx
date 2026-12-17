@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Activity,
   Signal,
@@ -9,7 +10,9 @@ import {
   Zap,
   Radio,
   Film,
+  Lock,
 } from 'lucide-react';
+import { auth, getOptionalAppCheckToken } from '../firebase';
 import { VideoItem } from '../types/video';
 import { ApiRequestError, fetchJsonWithTimeout } from '../config/apiConfig';
 
@@ -20,6 +23,8 @@ interface HlsStreamingMetricsPanelProps {
 
 interface LiveInfraSnapshot {
   status?: string;
+  accessLevel?: 'admin' | 'authenticated';
+  redacted?: boolean;
   region?: string;
   autoScaleServers?: {
     activeInstances?: number;
@@ -51,18 +56,10 @@ interface LiveInfraSnapshot {
 
 interface HealthEndpointFallback {
   status?: string;
-  edgePoP?: string;
-  gcpServices?: {
-    cloudStorage?: {
-      bucketName?: string;
-      accessible?: boolean;
-      error?: string;
-    };
-    cloudTranscoder?: {
-      location?: string;
-      accessible?: boolean;
-      error?: string;
-    };
+  runtime?: string;
+  readiness?: {
+    storageReady?: boolean;
+    transcoderReady?: boolean;
   };
 }
 
@@ -84,11 +81,22 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState<boolean>(false);
   const [probeLatencyMs, setProbeLatencyMs] = useState<number | null>(null);
   const [infra, setInfra] = useState<LiveInfraSnapshot | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(() => auth.currentUser);
+  const [authResolved, setAuthResolved] = useState<boolean>(Boolean(auth.currentUser));
 
   const activeControllerRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthResolved(true);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (!selectedVideoId && videos[0]?.id) {
@@ -99,20 +107,46 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
   }, [videos, selectedVideoId]);
 
   const fetchLiveStats = useCallback(async () => {
+    const activeUser = auth.currentUser || currentUser;
+    if (!activeUser) {
+      activeControllerRef.current?.abort();
+      setInfra(null);
+      setProbeLatencyMs(null);
+      setStatusError(null);
+      setAuthRequired(authResolved);
+      setLoading(!authResolved);
+      return;
+    }
+
     activeControllerRef.current?.abort();
     const controller = new AbortController();
     activeControllerRef.current = controller;
     const seq = ++requestSeqRef.current;
 
     setLoading(true);
+    setAuthRequired(false);
 
     try {
+      const [idToken, appCheckToken] = await Promise.all([
+        activeUser.getIdToken(),
+        getOptionalAppCheckToken(),
+      ]);
+      if (controller.signal.aborted || seq !== requestSeqRef.current) return;
+
+      const authHeaders: Record<string, string> = {
+        Authorization: `Bearer ${idToken}`,
+      };
+      if (appCheckToken) {
+        authHeaders['X-Firebase-AppCheck'] = appCheckToken;
+      }
+
       let snapshot: LiveInfraSnapshot | null = null;
       let measuredLatency = 0;
 
       try {
         const result = await fetchJsonWithTimeout<LiveInfraSnapshot>('/api/infrastructure/status', {
           signal: controller.signal,
+          headers: authHeaders,
           timeoutMs: 10_000,
           fallbackLabel: 'HLS Infrastructure Telemetry (/api/infrastructure/status)',
         });
@@ -126,6 +160,19 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
         measuredLatency = result.latencyMs;
       } catch (primaryErr: any) {
         if (primaryErr?.name === 'AbortError' && controller.signal.aborted && !primaryErr?.isTimeout) {
+          return;
+        }
+        if (
+          primaryErr instanceof ApiRequestError &&
+          (primaryErr.statusCode === 401 || primaryErr.statusCode === 403)
+        ) {
+          if (seq !== requestSeqRef.current) return;
+          setInfra(null);
+          setProbeLatencyMs(null);
+          setAuthRequired(true);
+          setStatusError(
+            primaryErr.message || 'Sign in with a verified account to view infrastructure telemetry.'
+          );
           return;
         }
         const shouldProbeHealthFallback =
@@ -145,19 +192,15 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
           throw primaryErr;
         }
 
-        const cs = healthRes.data.gcpServices?.cloudStorage;
-        const ct = healthRes.data.gcpServices?.cloudTranscoder;
         snapshot = {
           status: healthRes.data.status,
-          region: ct?.location || healthRes.data.edgePoP || 'cloud-run',
+          redacted: true,
+          region: 'cloud-run',
           cloudStorageAndHls: {
-            bucketName: cs?.bucketName,
-            bucketAccessible: Boolean(cs?.accessible),
-            bucketError: cs?.error || null,
+            bucketAccessible: Boolean(healthRes.data.readiness?.storageReady),
             hlsTranscoding: {
               engine: 'Google Cloud Transcoder API (v1)',
-              apiAccessible: Boolean(ct?.accessible),
-              apiError: ct?.error || null,
+              apiAccessible: Boolean(healthRes.data.readiness?.transcoderReady),
               manifestType: 'HLS (master.m3u8)',
             },
           },
@@ -170,6 +213,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
       setInfra(snapshot);
       setProbeLatencyMs(measuredLatency);
       setStatusError(null);
+      setAuthRequired(false);
       setLastRefreshed(new Date());
     } catch (err: any) {
       if (err?.name === 'AbortError' && !(err instanceof ApiRequestError)) {
@@ -185,7 +229,7 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
         setLoading(false);
       }
     }
-  }, []);
+  }, [currentUser, authResolved]);
 
   useEffect(() => {
     void fetchLiveStats();
@@ -207,9 +251,10 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
 
   const hasLiveResponse = Boolean(infra && !statusError);
   const normalizedStatus = (infra?.status || '').toLowerCase();
+  const isExplicitOffline = normalizedStatus === 'offline';
   const isHealthyOperational =
     hasLiveResponse && (normalizedStatus === 'operational' || normalizedStatus === 'online');
-  const isDegraded = hasLiveResponse && normalizedStatus === 'degraded';
+  const isDegraded = hasLiveResponse && !isHealthyOperational && !isExplicitOffline;
   const transcoderAccessible = Boolean(infra?.cloudStorageAndHls?.hlsTranscoding?.apiAccessible);
   const bucketAccessible = Boolean(infra?.cloudStorageAndHls?.bucketAccessible);
 
@@ -231,7 +276,12 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
                   <RefreshCw className="h-3 w-3 animate-spin" />
                   Connecting...
                 </span>
-              ) : statusError || !hasLiveResponse ? (
+              ) : authRequired && !hasLiveResponse ? (
+                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25">
+                  <Lock className="h-3 w-3" />
+                  Sign In Required
+                </span>
+              ) : statusError || !hasLiveResponse || isExplicitOffline ? (
                 <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
                   <AlertTriangle className="h-3 w-3" />
                   Telemetry Unavailable
@@ -296,6 +346,17 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
           </button>
         </div>
       </div>
+
+      {authRequired && !statusError && !hasLiveResponse && (
+        <div className="p-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-600 dark:text-amber-400">
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <Lock className="h-4 w-4 shrink-0 mt-0.5" />
+            <span className="break-words">
+              Sign in with your Firebase account to inspect authenticated HLS and cloud storage telemetry. Full diagnostics are restricted to verified administrators.
+            </span>
+          </div>
+        </div>
+      )}
 
       {statusError && (
         <div className="p-4 rounded-2xl border border-rose-500/25 bg-rose-500/10 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-500">
@@ -362,18 +423,25 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
                   : 'text-[var(--ink)]'
               }`}
             >
-              {hasLiveResponse
-                ? infra?.status || '—'
-                : loading
+              {isHealthyOperational
+                ? 'ONLINE'
+                : isDegraded
+                ? 'DEGRADED'
+                : authRequired && !statusError
+                ? 'RESTRICTED'
+                : loading && !hasLiveResponse
                 ? 'Connecting'
                 : 'OFFLINE'}
             </span>
           </div>
           <p className="mt-2.5 text-[11px] text-[var(--ink-medium)] truncate">
-            {hasLiveResponse
-              ? `${infra?.cloudStorageAndHls?.bucketName || 'unconfigured'} · ${
-                  bucketAccessible ? 'Storage ready' : 'Bucket unavailable'
-                }`
+            {hasLiveResponse && !isExplicitOffline
+              ? `${
+                  infra?.cloudStorageAndHls?.bucketName ||
+                  (infra?.redacted ? 'Managed Storage (Redacted)' : 'unconfigured')
+                } · ${bucketAccessible ? 'Storage ready' : 'Bucket unavailable'}`
+              : authRequired
+              ? 'Authentication required for telemetry'
               : 'Storage bucket status unavailable'}
           </p>
         </div>
@@ -491,10 +559,12 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
               <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${hasLiveResponse ? 'text-amber-500' : 'text-rose-500'}`} />
             )}
             <span>
-              {hasLiveResponse && infra?.cdnGlobalDelivery?.network
+              {isHealthyOperational && infra?.cdnGlobalDelivery?.network
                 ? `${infra.cdnGlobalDelivery.network} · ${infra.cdnGlobalDelivery.globalCacheHitRatio || 'Warming'}`
-                : hasLiveResponse
-                ? 'Backend online · Storage/Transcoder initialization pending'
+                : isDegraded && infra?.cdnGlobalDelivery?.network
+                ? `${infra.cdnGlobalDelivery.network} · Degraded (${infra.cdnGlobalDelivery.globalCacheHitRatio || 'Unavailable'})`
+                : hasLiveResponse && !isExplicitOffline
+                ? 'Backend reachable · Storage/Transcoder configuration pending'
                 : 'Backend telemetry offline — waiting for valid JSON response'}
             </span>
           </div>

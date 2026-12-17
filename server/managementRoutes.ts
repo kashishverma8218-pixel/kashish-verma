@@ -7,6 +7,7 @@ import {
   AuthenticatedRequest,
   extractBearerToken,
   requireFirebaseAuth,
+  resolveVerifiedAdminEligibility,
   verifyFirebaseAppCheck,
 } from './firebaseAdmin';
 import {
@@ -22,6 +23,8 @@ import {
   validateWithdrawalRequestInput,
   WithdrawalStatus,
 } from './monetizationHelpers';
+// Keep compile-time reference when admin check helpers are shared
+void isVerifiedOwnerOrClaimAdmin;
 import {
   createCreatorWithdrawalTransaction,
   creditCreatorEarningsLedger,
@@ -259,48 +262,485 @@ async function deleteDocWithFallback(
   }
 }
 
-export async function requireAdminAuth(
-  req: AdminAuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const user = req.user;
-  if (!user?.uid) {
-    res.status(401).json({
-      error: 'Authentication required for admin access.',
-      code: 'AUTH_REQUIRED',
+export function createRequireAdminAuth(deps?: {
+  isAdminsCollectionMemberFn?: (uid: string) => Promise<boolean>;
+}) {
+  return async function requireAdminAuthMiddleware(
+    req: AdminAuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    const user = req.user;
+    if (!user?.uid) {
+      res.status(401).json({
+        error: 'Authentication required for admin access.',
+        code: 'AUTH_REQUIRED',
+      });
+      return;
+    }
+
+    const eligibility = await resolveVerifiedAdminEligibility(
+      user,
+      extractBearerToken(req),
+      deps
+    );
+
+    if (!eligibility.isAdmin || eligibility.reason === 'none') {
+      res.status(403).json({
+        error: 'Forbidden: Owner or administrator privileges are required.',
+        code: 'ADMIN_FORBIDDEN',
+      });
+      return;
+    }
+
+    req.adminReason = eligibility.reason;
+    next();
+  };
+}
+
+export const requireAdminAuth = createRequireAdminAuth();
+
+export const USER_OWNED_DELETION_COLLECTIONS: ReadonlyArray<[string, string]> = [
+  ['playlists', 'userId'],
+  ['watchHistory', 'userId'],
+  ['watchLater', 'userId'],
+  ['savedReels', 'userId'],
+  ['bookmarks', 'userId'],
+  ['notifications', 'userId'],
+  ['subscriptions', 'userId'],
+  ['followers', 'followerId'],
+  ['followers', 'creatorId'],
+  ['comments', 'userId'],
+  ['likes', 'userId'],
+  ['searchHistory', 'userId'],
+  ['viewLogs', 'uid'],
+  ['analytics', 'userId'],
+  ['videos', 'ownerId'],
+  ['reels', 'ownerId'],
+];
+
+export interface AccountDeletionDbLike {
+  collection(name: string): {
+    doc(id: string): {
+      get(): Promise<{ exists: boolean; data?: () => any }>;
+      delete(): Promise<any>;
+    };
+    where(field: string, op: '==', value: string): {
+      limit(n: number): {
+        get(): Promise<{
+          empty: boolean;
+          size: number;
+          docs: Array<{ id?: string; ref: any }>;
+        }>;
+      };
+    };
+  };
+  batch(): {
+    delete(ref: any): void;
+    commit(): Promise<any>;
+  };
+}
+
+export interface AccountDeletionTargetFailure {
+  target: string;
+  code: string;
+  permissionDenied: boolean;
+}
+
+export interface AccountDeletionDependencies {
+  db?: AccountDeletionDbLike;
+  allowRestFallback?: boolean;
+  deleteSingleDocFn?: (
+    collectionName: string,
+    docId: string,
+    bearerToken: string | null
+  ) => Promise<void>;
+  verifyDocAbsentFn?: (
+    collectionName: string,
+    docId: string,
+    bearerToken: string | null
+  ) => Promise<boolean>;
+  deleteStorageAssetsFn?: (
+    uid: string
+  ) => Promise<{ bucketAvailable: boolean; deletedObjects?: number; error?: string }>;
+  deleteAuthUserFn?: (uid: string) => Promise<void>;
+}
+
+export interface AccountDeletionOutcome {
+  statusCode: number;
+  body: {
+    success: boolean;
+    code?: string;
+    error?: string;
+    deletedFirestore: boolean;
+    partialFirestoreDeletion: boolean;
+    deletedFirestoreTargets: string[];
+    failedFirestoreTargets: AccountDeletionTargetFailure[];
+    deletedDocsCount: number;
+    deletedStorage: boolean;
+    storageCleanupError?: boolean;
+    deletedAuth: boolean;
+    requiresClientAuthDelete: boolean;
+  };
+}
+
+function classifyFirestoreDeleteErrorCode(err: unknown): string {
+  if (isPermissionDeniedErr(err)) return 'PERMISSION_DENIED';
+  const rawCode = String((err as any)?.code || '').trim();
+  if (rawCode === 'DELETION_VERIFICATION_FAILED') return 'DELETION_VERIFICATION_FAILED';
+  if (rawCode) return rawCode.toUpperCase().slice(0, 48);
+  return 'DELETE_FAILED';
+}
+
+async function deleteCollectionViaFirestoreRest(
+  collectionName: string,
+  field: string,
+  uid: string,
+  bearerToken: string
+): Promise<number> {
+  if (!serverConfig.firebaseProjectId) {
+    throw Object.assign(new Error('Firebase project ID unavailable for REST fallback.'), {
+      code: 'PERMISSION_DENIED',
     });
-    return;
+  }
+  const keyQ = getApiKeyQuery();
+  const queryUrl = `${getFirestoreRestBase()}:runQuery${keyQ ? `?${keyQ}` : ''}`;
+  let deletedCount = 0;
+
+  for (let batchIdx = 0; batchIdx < 250; batchIdx += 1) {
+    const queryRes = await fetch(queryUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bearerToken}`,
+      },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: collectionName }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: field },
+              op: 'EQUAL',
+              value: { stringValue: uid },
+            },
+          },
+          limit: 200,
+        },
+      }),
+    });
+
+    if (!queryRes.ok) {
+      const e: any = new Error(`Firestore REST query failed (${queryRes.status}).`);
+      e.statusCode = queryRes.status;
+      if (queryRes.status === 401 || queryRes.status === 403) {
+        e.code = 7;
+      }
+      throw e;
+    }
+
+    const rows = (await queryRes.json()) as Array<{ document?: { name?: string } }>;
+    const docNames = rows
+      .map((r) => r?.document?.name)
+      .filter((name): name is string => typeof name === 'string' && name.length > 0);
+
+    if (docNames.length === 0) break;
+
+    for (const fullDocName of docNames) {
+      const docUrl = `https://firestore.googleapis.com/v1/${fullDocName}${keyQ ? `?${keyQ}` : ''}`;
+      const delRes = await fetch(docUrl, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${bearerToken}` },
+      });
+      if (delRes.status !== 404 && !delRes.ok) {
+        const e: any = new Error(`Firestore REST document delete failed (${delRes.status}).`);
+        e.statusCode = delRes.status;
+        if (delRes.status === 401 || delRes.status === 403) {
+          e.code = 7;
+        }
+        throw e;
+      }
+      deletedCount += 1;
+    }
+
+    if (docNames.length < 200) break;
   }
 
-  let isAdminsCollectionMember = false;
-  if (user.admin !== true) {
-    try {
-      const adminDoc = await adminDb.collection('admins').doc(user.uid).get();
-      isAdminsCollectionMember = adminDoc.exists;
-    } catch {
-      isAdminsCollectionMember = false;
+  if (deletedCount > 0) {
+    const verifyRes = await fetch(queryUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bearerToken}`,
+      },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: collectionName }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: field },
+              op: 'EQUAL',
+              value: { stringValue: uid },
+            },
+          },
+          limit: 1,
+        },
+      }),
+    });
+    if (!verifyRes.ok) {
+      const e: any = new Error(`Firestore REST verification query failed (${verifyRes.status}).`);
+      e.statusCode = verifyRes.status;
+      if (verifyRes.status === 401 || verifyRes.status === 403) {
+        e.code = 7;
+      }
+      throw e;
+    }
+    const remainingRows = (await verifyRes.json()) as Array<{ document?: { name?: string } }>;
+    if (remainingRows.some((r) => Boolean(r?.document?.name))) {
+      throw Object.assign(
+        new Error(`Verification failed: remaining documents in ${collectionName}.`),
+        { code: 'DELETION_VERIFICATION_FAILED' }
+      );
     }
   }
 
-  const eligibility = isVerifiedOwnerOrClaimAdmin({
-    uid: user.uid,
-    email: user.email,
-    emailVerified: user.email_verified,
-    customClaimAdmin: user.admin,
-    isAdminsCollectionMember,
-  });
+  return deletedCount;
+}
 
-  if (!eligibility.isAdmin || eligibility.reason === 'none') {
-    res.status(403).json({
-      error: 'Forbidden: Owner or administrator privileges are required.',
-      code: 'ADMIN_FORBIDDEN',
+export async function deleteCollectionForUser(
+  collectionName: string,
+  field: string,
+  uid: string,
+  options?: {
+    db?: AccountDeletionDbLike;
+    bearerToken?: string | null;
+    allowRestFallback?: boolean;
+  }
+): Promise<number> {
+  const db = options?.db ?? (adminDb as unknown as AccountDeletionDbLike);
+  const bearerToken = options?.bearerToken ?? null;
+  const allowRestFallback = options?.allowRestFallback ?? options?.db === undefined;
+  let deletedCount = 0;
+
+  try {
+    let batchIterations = 0;
+    const maxBatchIterations = 250;
+
+    while (batchIterations < maxBatchIterations) {
+      const snap = await db
+        .collection(collectionName)
+        .where(field, '==', uid)
+        .limit(200)
+        .get();
+      if (snap.empty) break;
+
+      const batch = db.batch();
+      snap.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+      deletedCount += snap.size;
+      batchIterations += 1;
+
+      if (snap.size < 200) break;
+    }
+
+    const verifySnap = await db
+      .collection(collectionName)
+      .where(field, '==', uid)
+      .limit(1)
+      .get();
+    if (!verifySnap.empty) {
+      throw Object.assign(
+        new Error(`Deletion verification failed for ${collectionName} (${field}).`),
+        { code: 'DELETION_VERIFICATION_FAILED' }
+      );
+    }
+
+    return deletedCount;
+  } catch (err: any) {
+    if (isPermissionDeniedErr(err) && allowRestFallback && bearerToken) {
+      return deleteCollectionViaFirestoreRest(collectionName, field, uid, bearerToken);
+    }
+    throw err;
+  }
+}
+
+export async function executeUserAccountDeletion(
+  params: { uid: string; bearerToken?: string | null },
+  deps: AccountDeletionDependencies = {}
+): Promise<AccountDeletionOutcome> {
+  const { uid, bearerToken = null } = params;
+  const db = deps.db ?? (adminDb as unknown as AccountDeletionDbLike);
+  const allowRestFallback = deps.allowRestFallback ?? deps.db === undefined;
+
+  const deleteSingleDocFn =
+    deps.deleteSingleDocFn ??
+    (async (col: string, docId: string, token: string | null) => {
+      if (deps.db) {
+        await deps.db.collection(col).doc(docId).delete();
+        return;
+      }
+      if (col === 'payoutProfiles') {
+        await deleteDocWithFallback('payoutProfiles', docId, token);
+        return;
+      }
+      await deleteDocWithFallback(col, docId, token);
     });
-    return;
+
+  const verifyDocAbsentFn =
+    deps.verifyDocAbsentFn ??
+    (async (col: string, docId: string, token: string | null) => {
+      if (deps.db) {
+        const snap = await deps.db.collection(col).doc(docId).get();
+        return !snap.exists;
+      }
+      const existing = await getDocWithFallback(col, docId, token);
+      return existing === null;
+    });
+
+  const deletedFirestoreTargets: string[] = [];
+  const failedFirestoreTargets: AccountDeletionTargetFailure[] = [];
+  let deletedDocsCount = 0;
+
+  const coreDocTargets: Array<{ key: string; col: string; docId: string }> = [
+    { key: 'users', col: 'users', docId: uid },
+    { key: 'channels', col: 'channels', docId: `channel-${uid}` },
+    { key: 'payoutProfiles', col: 'payoutProfiles', docId: uid },
+  ];
+
+  for (const item of coreDocTargets) {
+    try {
+      await deleteSingleDocFn(item.col, item.docId, bearerToken);
+      const absent = await verifyDocAbsentFn(item.col, item.docId, bearerToken);
+      if (!absent) {
+        throw Object.assign(new Error(`Verification failed for ${item.key}.`), {
+          code: 'DELETION_VERIFICATION_FAILED',
+        });
+      }
+      deletedFirestoreTargets.push(item.key);
+      deletedDocsCount += 1;
+    } catch (err: any) {
+      console.warn(
+        `[Account Delete Firestore Warning] target=${item.key}:`,
+        sanitizeLogError(err)
+      );
+      failedFirestoreTargets.push({
+        target: item.key,
+        code: classifyFirestoreDeleteErrorCode(err),
+        permissionDenied: isPermissionDeniedErr(err),
+      });
+    }
   }
 
-  req.adminReason = eligibility.reason;
-  next();
+  for (const [col, field] of USER_OWNED_DELETION_COLLECTIONS) {
+    const targetKey = `${col}:${field}`;
+    try {
+      const removed = await deleteCollectionForUser(col, field, uid, {
+        db,
+        bearerToken,
+        allowRestFallback,
+      });
+      deletedFirestoreTargets.push(targetKey);
+      deletedDocsCount += removed;
+    } catch (err: any) {
+      console.warn(
+        `[Account Delete Firestore Warning] target=${targetKey}:`,
+        sanitizeLogError(err)
+      );
+      failedFirestoreTargets.push({
+        target: targetKey,
+        code: classifyFirestoreDeleteErrorCode(err),
+        permissionDenied: isPermissionDeniedErr(err),
+      });
+    }
+  }
+
+  const totalTargets = coreDocTargets.length + USER_OWNED_DELETION_COLLECTIONS.length;
+  const deletedFirestore =
+    failedFirestoreTargets.length === 0 && deletedFirestoreTargets.length === totalTargets;
+  const partialFirestoreDeletion =
+    failedFirestoreTargets.length > 0 && deletedFirestoreTargets.length > 0;
+
+  let deletedStorage = false;
+  let storageCleanupError = false;
+  try {
+    const storageRes = deps.deleteStorageAssetsFn
+      ? await deps.deleteStorageAssetsFn(uid)
+      : await deleteUserAccountStorageAssets(uid);
+    deletedStorage = Boolean(storageRes.bucketAvailable);
+  } catch (err: any) {
+    storageCleanupError = true;
+    console.warn('[Account Delete Storage Warning]:', sanitizeLogError(err));
+  }
+
+  if (!deletedFirestore) {
+    const allPermDenied =
+      failedFirestoreTargets.length > 0 &&
+      failedFirestoreTargets.every((item) => item.permissionDenied);
+    const hasPermDenied = failedFirestoreTargets.some((item) => item.permissionDenied);
+
+    const statusCode =
+      allPermDenied || (hasPermDenied && deletedFirestoreTargets.length === 0) ? 503 : 500;
+    const code = partialFirestoreDeletion
+      ? 'ACCOUNT_DELETE_PARTIAL_FAILURE'
+      : hasPermDenied
+      ? 'ACCOUNT_DELETE_PERMISSION_DENIED'
+      : 'ACCOUNT_DELETE_FAILED';
+    const error = partialFirestoreDeletion
+      ? 'Account data deletion was only partially completed. Your sign-in session remains active so you can safely retry removing the remaining data.'
+      : hasPermDenied
+      ? 'Account deletion could not complete because backend Firestore permissions are missing for one or more protected collections.'
+      : 'Could not delete account data from Firestore. Please retry.';
+
+    return {
+      statusCode,
+      body: {
+        success: false,
+        code,
+        error,
+        deletedFirestore: false,
+        partialFirestoreDeletion,
+        deletedFirestoreTargets,
+        failedFirestoreTargets,
+        deletedDocsCount,
+        deletedStorage,
+        ...(storageCleanupError ? { storageCleanupError: true } : {}),
+        deletedAuth: false,
+        requiresClientAuthDelete: false,
+      },
+    };
+  }
+
+  let deletedAuth = false;
+  try {
+    if (deps.deleteAuthUserFn) {
+      await deps.deleteAuthUserFn(uid);
+    } else {
+      await adminAuth.deleteUser(uid);
+    }
+    deletedAuth = true;
+  } catch (err: any) {
+    const errCode = String(err?.code || '').toLowerCase();
+    if (errCode === 'auth/user-not-found') {
+      deletedAuth = true;
+    } else {
+      console.warn('[Account Delete Auth Warning]:', sanitizeLogError(err));
+    }
+  }
+
+  return {
+    statusCode: 200,
+    body: {
+      success: true,
+      deletedFirestore: true,
+      partialFirestoreDeletion: false,
+      deletedFirestoreTargets,
+      failedFirestoreTargets: [],
+      deletedDocsCount,
+      deletedStorage,
+      ...(storageCleanupError ? { storageCleanupError: true } : {}),
+      deletedAuth,
+      requiresClientAuthDelete: !deletedAuth,
+    },
+  };
 }
 
 export function createManagementRouter(): express.Router {
@@ -558,7 +998,7 @@ export function createManagementRouter(): express.Router {
       const uid = req.user?.uid;
       const bearer = extractBearerToken(req);
       if (!uid) {
-        return res.status(401).json({ error: 'Authentication required.' });
+        return res.status(401).json({ error: 'Authentication required.', code: 'AUTH_REQUIRED' });
       }
 
       if (req.body?.confirmDelete !== true) {
@@ -568,77 +1008,8 @@ export function createManagementRouter(): express.Router {
         });
       }
 
-      let deletedFirestore = false;
-      let deletedStorage = false;
-      let deletedAuth = false;
-
-      const deleteCollectionForUser = async (collectionName: string, field: string) => {
-        while (true) {
-          const snap = await adminDb
-            .collection(collectionName)
-            .where(field, '==', uid)
-            .limit(200)
-            .get();
-          if (snap.empty) break;
-          const batch = adminDb.batch();
-          snap.docs.forEach((d) => batch.delete(d.ref));
-          await batch.commit();
-          if (snap.size < 200) break;
-        }
-      };
-
-      try {
-        await deleteDocWithFallback('users', uid, bearer);
-        await deleteDocWithFallback('channels', `channel-${uid}`, bearer);
-        await deleteDocWithFallback('payoutProfiles', uid, bearer).catch(() => {});
-
-        const userOwnedCollections: Array<[string, string]> = [
-          ['playlists', 'userId'],
-          ['watchHistory', 'userId'],
-          ['watchLater', 'userId'],
-          ['savedReels', 'userId'],
-          ['bookmarks', 'userId'],
-          ['notifications', 'userId'],
-          ['subscriptions', 'userId'],
-          ['followers', 'followerId'],
-          ['followers', 'creatorId'],
-          ['comments', 'userId'],
-          ['likes', 'userId'],
-          ['searchHistory', 'userId'],
-          ['viewLogs', 'uid'],
-          ['analytics', 'userId'],
-          ['videos', 'ownerId'],
-          ['reels', 'ownerId'],
-        ];
-        for (const [col, field] of userOwnedCollections) {
-          await deleteCollectionForUser(col, field).catch(() => {});
-        }
-        deletedFirestore = true;
-      } catch (err: any) {
-        console.warn('[Account Delete Firestore Warning]:', sanitizeLogError(err));
-      }
-
-      try {
-        const storageRes = await deleteUserAccountStorageAssets(uid);
-        deletedStorage = storageRes.bucketAvailable;
-      } catch (err: any) {
-        console.warn('[Account Delete Storage Warning]:', sanitizeLogError(err));
-      }
-
-      try {
-        await adminAuth.deleteUser(uid);
-        deletedAuth = true;
-      } catch (err: any) {
-        console.warn('[Account Delete Auth Warning]:', sanitizeLogError(err));
-      }
-
-      return res.status(200).json({
-        success: deletedFirestore || deletedAuth,
-        deletedFirestore,
-        deletedStorage,
-        deletedAuth,
-        requiresClientAuthDelete: !deletedAuth,
-      });
+      const outcome = await executeUserAccountDeletion({ uid, bearerToken: bearer });
+      return res.status(outcome.statusCode).json(outcome.body);
     }
   );
 
@@ -667,22 +1038,9 @@ export function createManagementRouter(): express.Router {
           return res.status(404).json({ error: 'Media record not found.', code: 'NOT_FOUND' });
         }
         const isOwner = Boolean(record.ownerId && record.ownerId === uid);
-        let isAdminsCollectionMember = false;
-        if (!isOwner && req.user?.admin !== true) {
-          try {
-            const adminDoc = await adminDb.collection('admins').doc(uid).get();
-            isAdminsCollectionMember = adminDoc.exists;
-          } catch {
-            isAdminsCollectionMember = false;
-          }
-        }
-        const isAdmin = isVerifiedOwnerOrClaimAdmin({
-          uid,
-          email: req.user?.email,
-          emailVerified: req.user?.email_verified,
-          customClaimAdmin: req.user?.admin,
-          isAdminsCollectionMember,
-        }).isAdmin;
+        const isAdmin = isOwner
+          ? false
+          : (await resolveVerifiedAdminEligibility(req.user, bearer)).isAdmin;
         if (!isOwner && !isAdmin) {
           return res.status(403).json({
             error: 'Forbidden: Only the creator or administrator can delete media storage assets.',

@@ -631,28 +631,51 @@ export function computePlatformAdminMonetizationOverview(params: {
   };
 }
 
+export function isActiveAdminDocData(data: Record<string, any> | null | undefined): boolean {
+  if (!data || typeof data !== 'object') {
+    return true;
+  }
+  if (data.active === false || data.enabled === false || data.revoked === true) {
+    return false;
+  }
+  if (typeof data.status === 'string') {
+    const normalizedStatus = data.status.trim().toLowerCase();
+    if (normalizedStatus === 'revoked' || normalizedStatus === 'disabled' || normalizedStatus === 'inactive') {
+      return false;
+    }
+  }
+  if (typeof data.role === 'string' && data.role.trim().toLowerCase() === 'revoked') {
+    return false;
+  }
+  return true;
+}
+
 export function isVerifiedOwnerOrClaimAdmin(params: {
   uid?: string | null;
   email?: string | null;
   emailVerified?: boolean;
+  signInProvider?: string | null;
   customClaimAdmin?: unknown;
   isAdminsCollectionMember?: boolean;
 }): { isAdmin: boolean; reason: 'custom_claim' | 'owner_email' | 'admins_doc' | 'none' } {
-  if (!params.uid) {
+  if (typeof params.uid !== 'string' || params.uid.trim().length === 0) {
     return { isAdmin: false, reason: 'none' };
   }
   if (params.customClaimAdmin === true) {
     return { isAdmin: true, reason: 'custom_claim' };
   }
+  if (params.isAdminsCollectionMember === true) {
+    return { isAdmin: true, reason: 'admins_doc' };
+  }
+  // Legacy bootstrap owner fallback: strictly requires verified email & non-anonymous provider.
+  // Prefer migrating to Firebase Custom Claims (admin: true) or /admins/{uid} documents.
   if (
     typeof params.email === 'string' &&
     params.email.trim().toLowerCase() === OWNER_ADMIN_EMAIL &&
-    params.emailVerified === true
+    params.emailVerified === true &&
+    params.signInProvider !== 'anonymous'
   ) {
     return { isAdmin: true, reason: 'owner_email' };
-  }
-  if (params.isAdminsCollectionMember === true) {
-    return { isAdmin: true, reason: 'admins_doc' };
   }
   return { isAdmin: false, reason: 'none' };
 }

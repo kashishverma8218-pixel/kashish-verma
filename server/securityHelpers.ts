@@ -87,19 +87,21 @@ export function isOriginAllowedByPolicy(
   }
 
   const effectiveNodeEnv = configOverride?.nodeEnv ?? serverConfig.nodeEnv;
-  try {
-    const parsed = new URL(normalizedOrigin);
-    if (effectiveNodeEnv !== 'production' && isLocalDevOriginUrl(parsed)) {
-      return true;
+  if (effectiveNodeEnv !== 'production') {
+    try {
+      const parsed = new URL(normalizedOrigin);
+      if (isLocalDevOriginUrl(parsed)) {
+        return true;
+      }
+      if (
+        parsed.protocol === 'https:' &&
+        (parsed.hostname === 'aistudio.google.com' || parsed.hostname.endsWith('.aistudio.google.com'))
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
     }
-    if (
-      parsed.protocol === 'https:' &&
-      (parsed.hostname === 'aistudio.google.com' || parsed.hostname.endsWith('.aistudio.google.com'))
-    ) {
-      return true;
-    }
-  } catch {
-    return false;
   }
 
   return false;

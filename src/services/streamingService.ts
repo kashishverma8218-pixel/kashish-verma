@@ -341,18 +341,46 @@ export async function checkUploadPermissions(): Promise<UploadPermissionCheck> {
   }
 
   try {
-    const { data } = await fetchJsonWithTimeout<any>('/api/health', {
-      timeoutMs: 10_000,
-      fallbackLabel: 'Backend Health Check (/api/health)',
+    const headers = await buildProtectedHeaders({
+      Authorization: `Bearer ${await user.getIdToken()}`,
     });
-    const cs = data?.gcpServices?.cloudStorage || {};
-    const ct = data?.gcpServices?.cloudTranscoder || {};
-    const storageReady = Boolean(cs.accessible);
-    const transcoderReady = Boolean(ct.accessible);
+
+    let storageReady = false;
+    let transcoderReady = false;
+    let bucketName: string | undefined;
+    let storageError: string | undefined;
+    let transcoderError: string | undefined;
+
+    try {
+      const { data } = await fetchJsonWithTimeout<any>('/api/infrastructure/status', {
+        headers,
+        timeoutMs: 10_000,
+        fallbackLabel: 'Infrastructure Telemetry (/api/infrastructure/status)',
+      });
+      const cs = data?.cloudStorageAndHls || {};
+      const ct = cs?.hlsTranscoding || {};
+      storageReady = Boolean(cs.bucketAccessible);
+      transcoderReady = Boolean(ct.apiAccessible);
+      bucketName = typeof cs.bucketName === 'string' ? cs.bucketName : undefined;
+      storageError = typeof cs.bucketError === 'string' ? cs.bucketError : undefined;
+      transcoderError = typeof ct.apiError === 'string' ? ct.apiError : undefined;
+    } catch (infraErr: any) {
+      if (infraErr instanceof ApiRequestError && (infraErr.statusCode === 401 || infraErr.statusCode === 403)) {
+        throw infraErr;
+      }
+      const { data } = await fetchJsonWithTimeout<any>('/api/health', {
+        timeoutMs: 10_000,
+        fallbackLabel: 'Backend Health Check (/api/health)',
+      });
+      storageReady = Boolean(data?.readiness?.storageReady);
+      transcoderReady = Boolean(data?.readiness?.transcoderReady);
+    }
 
     let message: string | undefined;
     if (!storageReady) {
-      message = cs.error || `Cloud Storage bucket "${cs.bucketName || 'unconfigured'}" is not accessible.`;
+      message =
+        storageError ||
+        'Cloud Storage bucket is not accessible yet. Direct video uploads require an active Storage bucket, or you can publish via HTTPS Stream URL.';
     }
 
     return {
@@ -361,9 +389,9 @@ export async function checkUploadPermissions(): Promise<UploadPermissionCheck> {
       email: user.email,
       storageReady,
       transcoderReady,
-      bucketName: cs.bucketName,
-      storageError: cs.error,
-      transcoderError: ct.error,
+      bucketName,
+      storageError,
+      transcoderError,
       message,
     };
   } catch (err: any) {
@@ -1034,7 +1062,7 @@ export async function checkStreamingServerHealth(): Promise<{
     if (data && typeof data.status === 'string') {
       return {
         online: true,
-        edgeRegion: data.edgePoP || 'Google Cloud Run',
+        edgeRegion: data.runtime === 'google-cloud-run' ? 'Google Cloud Run' : 'VIO Media Server',
         latencyMs,
         gcpReady: data.status === 'online',
       };

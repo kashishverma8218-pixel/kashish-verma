@@ -50,11 +50,55 @@ jobs:
             exit 1
           fi
 
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE 'ais-(dev|pre)-|aistudio\.google\.com|makersuite\.google\.com'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to an AI Studio dev/preview URL. Use your standalone Cloud Run HTTPS URL."
+            exit 1
+          fi
+
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE '\.(vercel\.app|netlify\.app|pages\.dev|github\.io|web\.app|firebaseapp\.com)(/|$|:)'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to a static frontend hosting domain. Use your standalone Cloud Run backend URL."
+            exit 1
+          fi
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
+
+      - name: Verify standalone backend health JSON
+        env:
+          S_VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          node -e '
+            const raw = (process.env.S_VITE_API_BASE_URL || "").trim().replace(/\/+$/, "").replace(/\/api$/i, "");
+            const healthUrl = `${raw}/api/health`;
+            (async () => {
+              const res = await fetch(healthUrl, {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(15000),
+              });
+              const ct = (res.headers.get("content-type") || "").toLowerCase();
+              const body = await res.text();
+              if (ct.includes("text/html") || body.trimStart().startsWith("<")) {
+                console.error("ERROR: VITE_API_BASE_URL /api/health returned HTML instead of JSON (likely a static SPA or proxy URL).");
+                process.exit(1);
+              }
+              if (!res.ok) {
+                console.error(`ERROR: VITE_API_BASE_URL /api/health failed with HTTP ${res.status}.`);
+                process.exit(1);
+              }
+              const parsed = JSON.parse(body);
+              if (!parsed || typeof parsed.status !== "string") {
+                console.error("ERROR: VITE_API_BASE_URL /api/health returned unexpected JSON payload.");
+                process.exit(1);
+              }
+              console.log(`Verified standalone backend /api/health JSON (status=${parsed.status}).`);
+            })().catch((err) => {
+              console.error("ERROR: Could not verify VITE_API_BASE_URL /api/health:", err?.message || err);
+              process.exit(1);
+            });
+          '
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -83,7 +127,11 @@ jobs:
           rm -rf dist/downloads
 
       - name: Sync web assets to Capacitor Android
-        run: npx cap copy android
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          npx cap copy android
+          test -f android/app/src/main/assets/public/index.html
 
       - name: Decode Firebase google-services.json
         env:

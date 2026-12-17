@@ -4,6 +4,7 @@ export interface ApiConfigStatus {
   baseUrl: string;
   isNativePlatform: boolean;
   isConfigured: boolean;
+  code?: string;
   error?: string;
 }
 
@@ -39,25 +40,100 @@ export function isLocalhostOrigin(urlString: string): boolean {
   }
 }
 
-function isNativeCapacitorRuntime(): boolean {
-  try {
-    if (Capacitor.isNativePlatform()) {
+export function isAiStudioProxyHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return (
+    /^ais-(?:dev|pre)-[a-z0-9-]+\.[a-z0-9.-]*run\.app$/i.test(host) ||
+    host === 'aistudio.google.com' ||
+    host === 'makersuite.google.com'
+  );
+}
+
+export function isStaticFrontendHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return (
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.github.io') ||
+    host.endsWith('.web.app') ||
+    host.endsWith('.firebaseapp.com')
+  );
+}
+
+export interface RuntimePlatformProbe {
+  isNativeBridge?: boolean;
+  hasAndroidBridge?: boolean;
+  protocol?: string;
+  hostname?: string;
+  port?: string;
+  isProd?: boolean;
+}
+
+export function isNativeCapacitorRuntime(probe?: RuntimePlatformProbe): boolean {
+  if (probe?.isNativeBridge || probe?.hasAndroidBridge) {
+    return true;
+  }
+
+  if (!probe) {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        return true;
+      }
+      const capPlatform = Capacitor.getPlatform?.();
+      if (capPlatform === 'android' || capPlatform === 'ios') {
+        return true;
+      }
+    } catch {
+      // ignore if called outside Capacitor runtime
+    }
+  }
+
+  const win = typeof window !== 'undefined' ? (window as any) : undefined;
+  if (!probe && win) {
+    if (win.Capacitor?.isNativePlatform?.() === true || Boolean(win.androidBridge)) {
       return true;
     }
-  } catch {
-    // ignore if called outside Capacitor runtime
   }
-  if (typeof window !== 'undefined') {
-    return window.location.protocol === 'capacitor:';
+
+  const protocol = probe?.protocol ?? (typeof window !== 'undefined' ? window.location.protocol : '');
+  const hostname = (probe?.hostname ?? (typeof window !== 'undefined' ? window.location.hostname : '')).toLowerCase();
+  const port = probe?.port ?? (typeof window !== 'undefined' ? window.location.port : '');
+  const hasViteEnv = typeof import.meta !== 'undefined' && Boolean(import.meta.env);
+  const isProdEnv = probe?.isProd ?? (hasViteEnv ? Boolean(import.meta.env.PROD) : false);
+
+  if (protocol === 'capacitor:') {
+    return true;
   }
+
+  // Capacitor Android uses androidScheme: "https" on https://localhost (without a dev server port)
+  if (protocol === 'https:' && hostname === 'localhost' && (!port || isProdEnv)) {
+    return true;
+  }
+
   return false;
 }
 
-export function getApiConfigStatus(): ApiConfigStatus {
-  const isNativePlatform = isNativeCapacitorRuntime();
+export interface ApiConfigProbeOverride {
+  configuredBaseUrl?: string;
+  isProd?: boolean;
+  isNativePlatform?: boolean;
+  currentHostname?: string;
+}
+
+export function getApiConfigStatus(override?: ApiConfigProbeOverride): ApiConfigStatus {
+  const isNativePlatform = override?.isNativePlatform ?? isNativeCapacitorRuntime();
   const hasViteEnv = typeof import.meta !== 'undefined' && Boolean(import.meta.env);
-  const configuredRaw = normalizeBaseUrl((hasViteEnv ? import.meta.env.VITE_API_BASE_URL : '') || '');
-  const isProdEnv = hasViteEnv ? Boolean(import.meta.env.PROD) : false;
+  const configuredRaw = normalizeBaseUrl(
+    override?.configuredBaseUrl !== undefined
+      ? override.configuredBaseUrl
+      : (hasViteEnv ? import.meta.env.VITE_API_BASE_URL : '') || ''
+  );
+  const isProdEnv = override?.isProd ?? (hasViteEnv ? Boolean(import.meta.env.PROD) : false);
+  const currentHostname = (
+    override?.currentHostname ??
+    (typeof window !== 'undefined' ? window.location.hostname : '')
+  ).toLowerCase();
 
   if (configuredRaw) {
     let parsed: URL | null = null;
@@ -68,6 +144,7 @@ export function getApiConfigStatus(): ApiConfigStatus {
         baseUrl: '',
         isNativePlatform,
         isConfigured: false,
+        code: 'API_BASE_URL_INVALID',
         error: 'VITE_API_BASE_URL is not a valid URL.',
       };
     }
@@ -77,17 +154,41 @@ export function getApiConfigStatus(): ApiConfigStatus {
         baseUrl: '',
         isNativePlatform,
         isConfigured: false,
+        code: 'API_BASE_URL_LOCALHOST',
         error:
           'localhost cannot be used as the production backend URL. Configure VITE_API_BASE_URL with your deployed HTTPS backend URL.',
       };
     }
 
-    if (isProdEnv && isNativePlatform && parsed.protocol !== 'https:') {
+    if ((isProdEnv || isNativePlatform) && parsed.protocol !== 'https:') {
       return {
         baseUrl: '',
         isNativePlatform,
         isConfigured: false,
-        error: 'Production Android builds require an HTTPS VITE_API_BASE_URL.',
+        code: 'API_BASE_URL_INSECURE',
+        error: 'Production builds require an HTTPS VITE_API_BASE_URL.',
+      };
+    }
+
+    if (isAiStudioProxyHost(parsed.hostname)) {
+      return {
+        baseUrl: '',
+        isNativePlatform,
+        isConfigured: false,
+        code: 'AI_STUDIO_PROXY_URL_REJECTED',
+        error:
+          'AI Studio preview URLs (ais-dev / ais-pre) require session cookies or are undeployed and cannot be used as a standalone backend API. Deploy server.ts to Cloud Run and set VITE_API_BASE_URL.',
+      };
+    }
+
+    if (isStaticFrontendHost(parsed.hostname)) {
+      return {
+        baseUrl: '',
+        isNativePlatform,
+        isConfigured: false,
+        code: 'STATIC_FRONTEND_BACKEND_REJECTED',
+        error:
+          'Static frontend hosting URLs (Vercel, Netlify, Cloudflare Pages, Firebase Hosting) cannot serve Express API routes. Configure VITE_API_BASE_URL to your deployed Cloud Run backend URL.',
       };
     }
 
@@ -100,14 +201,27 @@ export function getApiConfigStatus(): ApiConfigStatus {
 
   // When no VITE_API_BASE_URL is configured:
   // - Native Android WebView runs on https://localhost, so relative /api/* paths cannot reach a backend.
-  // - Web dev (localhost:3000) and same-origin Cloud Run web hosting use relative /api/* routes cleanly.
+  // - Static frontend hosts (Vercel, Netlify, Cloudflare Pages) serve index.html or 404 for relative /api/*.
+  // - Web dev (http://localhost:3000) and same-origin Cloud Run web hosting use relative /api/* routes cleanly.
   if (isNativePlatform) {
     return {
       baseUrl: '',
       isNativePlatform: true,
       isConfigured: false,
+      code: 'API_BASE_URL_MISSING',
       error:
-        'Production backend API URL is not configured for Android. Set VITE_API_BASE_URL before building the Android bundle.',
+        'Production backend API URL is not configured for Android. Set VITE_API_BASE_URL to your deployed HTTPS Cloud Run backend URL before building the Android bundle.',
+    };
+  }
+
+  if (currentHostname && isStaticFrontendHost(currentHostname)) {
+    return {
+      baseUrl: '',
+      isNativePlatform: false,
+      isConfigured: false,
+      code: 'API_BASE_URL_MISSING',
+      error:
+        'Backend API URL is not configured for this static frontend host. Set VITE_API_BASE_URL to your deployed HTTPS Cloud Run backend URL.',
     };
   }
 
@@ -165,15 +279,18 @@ export function getCdnConfigStatus(): CdnConfigStatus {
   };
 }
 
-export function resolveApiUrl(pathOrUrl: string): string {
+export function resolveApiUrl(pathOrUrl: string, override?: ApiConfigProbeOverride): string {
   if (!pathOrUrl) return pathOrUrl;
   if (!pathOrUrl.startsWith('/api/') && pathOrUrl !== '/api') {
     return pathOrUrl;
   }
 
-  const status = getApiConfigStatus();
+  const status = getApiConfigStatus(override);
   if (!status.isConfigured) {
-    throw new Error(status.error || 'Backend API URL is not configured.');
+    throw new ApiRequestError(status.error || 'Backend API URL is not configured.', {
+      code: status.code || 'API_BASE_URL_MISSING',
+      statusCode: 0,
+    });
   }
 
   return status.baseUrl ? `${status.baseUrl}${pathOrUrl}` : pathOrUrl;
@@ -258,10 +375,13 @@ export async function parseSafeJsonResponse<T = any>(
 
   if (looksLikeHtmlBody(trimmedBody, contentType)) {
     const responseUrl = typeof res.url === 'string' ? res.url : '';
+    const lowerBody = trimmedBody.toLowerCase();
     const isProxyAuthHtml =
       responseUrl.includes('__cookie_check.html') ||
       responseUrl.includes('accounts.google.com') ||
-      trimmedBody.includes('_aistudio-iframe.js');
+      trimmedBody.includes('_aistudio-iframe.js') ||
+      lowerBody.includes('<title>cookie check</title>') ||
+      trimmedBody.includes('__SECURE-aistudio');
 
     if (isProxyAuthHtml) {
       throw new ApiRequestError(
