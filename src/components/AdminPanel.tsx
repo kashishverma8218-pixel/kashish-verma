@@ -41,12 +41,19 @@ export const AdminPanel: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Credit earnings form
+  // Credit earnings form & Monetization management state
   const [creditUid, setCreditUid] = useState('');
   const [creditGross, setCreditGross] = useState('100');
   const [creditSource, setCreditSource] = useState<'ad_revenue' | 'reels_bonus' | 'membership' | 'manual_adjustment'>('ad_revenue');
+  const [creditMediaId, setCreditMediaId] = useState('');
+  const [creditSettlementStatus, setCreditSettlementStatus] = useState<'available' | 'pending'>('available');
   const [creditNote, setCreditNote] = useState('');
   const [reportNoteDrafts, setReportNoteDrafts] = useState<Record<string, string>>({});
+  const [payoutRefDrafts, setPayoutRefDrafts] = useState<Record<string, string>>({});
+  const [payoutNoteDrafts, setPayoutNoteDrafts] = useState<Record<string, string>>({});
+  const [confirmPaidId, setConfirmPaidId] = useState<string | null>(null);
+  const [withdrawalFilter, setWithdrawalFilter] = useState<'all' | 'pending_admin_review' | 'approved' | 'paid_manual' | 'rejected'>('all');
+  const [historySearch, setHistorySearch] = useState('');
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -154,18 +161,33 @@ export const AdminPanel: React.FC = () => {
 
   const handleCreditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyId === 'credit-form') return;
+    const cleanUid = creditUid.trim();
+    const amount = parseFloat(creditGross);
+    if (!cleanUid) {
+      setErrorMsg('Enter a valid Creator Firebase UID before crediting earnings.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+      setErrorMsg('Gross USD amount must be between $0.01 and $1,000,000.00 USD.');
+      return;
+    }
     setBusyId('credit-form');
     setErrorMsg(null);
     try {
-      const amount = parseFloat(creditGross);
+      const idemKey = `cred_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       await adminCreditCreatorEarnings({
-        creatorUid: creditUid.trim(),
+        creatorUid: cleanUid,
         grossUsd: amount,
         sourceType: creditSource,
+        settlementStatus: creditSettlementStatus,
+        ...(creditMediaId.trim() ? { mediaId: creditMediaId.trim() } : {}),
         note: creditNote.trim(),
+        idempotencyKey: idemKey,
       });
       setCreditNote('');
-      notifyStatus('Verified revenue ledger entry recorded (30% Creator / 70% Platform).');
+      setCreditMediaId('');
+      notifyStatus('Verified revenue ledger entry recorded (30% Creator / 70% VIO Owner).');
       await loadOverview();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not record revenue credit.');
@@ -175,10 +197,29 @@ export const AdminPanel: React.FC = () => {
   };
 
   const handleWithdrawalUpdate = async (requestId: string, status: WithdrawalStatus) => {
+    if (busyId === requestId) return;
+    const trimmedRef = (payoutRefDrafts[requestId] || '').trim();
+    if (status === 'paid_manual' && trimmedRef.length < 4) {
+      setConfirmPaidId(null);
+      setErrorMsg(
+        'Enter the actual UPI UTR, IMPS/bank, or PayPal transaction reference (at least 4 characters) after completing the manual transfer.'
+      );
+      return;
+    }
     setBusyId(requestId);
     setErrorMsg(null);
     try {
-      await adminUpdateWithdrawalStatus(requestId, status);
+      const adminNote = payoutNoteDrafts[requestId];
+      const paymentReference = status === 'paid_manual' ? trimmedRef : undefined;
+      await adminUpdateWithdrawalStatus(requestId, status, adminNote, paymentReference);
+      setConfirmPaidId(null);
+      if (status === 'paid_manual') {
+        setPayoutRefDrafts((prev) => {
+          const next = { ...prev };
+          delete next[requestId];
+          return next;
+        });
+      }
       notifyStatus(`Withdrawal request updated to ${status.replace(/_/g, ' ')}.`);
       await loadOverview();
     } catch (err: any) {
@@ -266,7 +307,7 @@ export const AdminPanel: React.FC = () => {
           { id: 'media' as const, label: `Videos & Reels (${(overview?.videos.length || 0) + (overview?.reels.length || 0)})`, icon: Film },
           { id: 'channels' as const, label: `Creators (${overview?.channels.length || 0})`, icon: Users },
           { id: 'comments' as const, label: `Comments (${overview?.comments.length || 0})`, icon: MessageSquare },
-          { id: 'payouts' as const, label: `Earnings & Withdrawals (${overview?.withdrawals.length || 0})`, icon: DollarSign },
+          { id: 'payouts' as const, label: `Monetization & Payouts (${overview?.withdrawals.length || 0})`, icon: DollarSign },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = section === tab.id;
@@ -588,150 +629,526 @@ export const AdminPanel: React.FC = () => {
             })
           )}
         </div>
-      ) : overview && section === 'payouts' ? (
-        <div className="space-y-6">
-          {!overview.stats.adminLedgerAccessible && (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-500 font-semibold flex items-start gap-2.5">
-              <EyeOff className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                Verified ledger and withdrawal writes require Firestore Admin SDK permissions (`roles/datastore.user` on `gen-lang-client-0261415020`) or approved `firestore.rules` rules.
-              </span>
-            </div>
-          )}
+      ) : overview && section === 'payouts' ? (() => {
+        const mon = overview.monetization;
+        const totalRevenueUsd = mon?.totalPlatformRevenueUsd ?? 0;
+        const totalCreatorShareUsd = mon?.totalCreatorShareUsd ?? 0;
+        const totalOwnerShareUsd = mon?.totalOwnerShareUsd ?? 0;
+        const totalPendingWithdrawalsUsd = mon?.totalPendingWithdrawalsUsd ?? 0;
+        const totalPaidOutUsd = mon?.totalPaidOutUsd ?? 0;
+        const creatorSummaries = mon?.creatorSummaries || [];
+        const creatorMediaOptions = [
+          ...overview.videos
+            .filter((v) => !creditUid.trim() || v.ownerId === creditUid.trim() || v.userId === creditUid.trim())
+            .map((v) => ({ id: v.id, title: v.title || v.id, type: 'Video' })),
+          ...overview.reels
+            .filter((r) => !creditUid.trim() || r.ownerId === creditUid.trim() || r.userId === creditUid.trim())
+            .map((r) => ({ id: r.id, title: r.title || r.id, type: 'Reel' })),
+        ];
 
-          {/* Credit Verified Earnings Form */}
-          <form
-            onSubmit={handleCreditSubmit}
-            className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 space-y-4"
-          >
-            <div>
-              <h3 className="text-sm font-bold text-[var(--ink)]">
-                Credit Verified Creator Earnings (30% Creator / 70% Platform)
-              </h3>
-              <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                Record verified ad or membership revenue for a creator UID. Server enforces exact 30/70 split.
-              </p>
-            </div>
+        const filteredWithdrawals = overview.withdrawals.filter((w) => {
+          const matchesStatus = withdrawalFilter === 'all' || w.status === withdrawalFilter;
+          const q = historySearch.trim().toLowerCase();
+          const matchesQuery =
+            !q ||
+            w.creatorUid?.toLowerCase().includes(q) ||
+            w.creatorEmail?.toLowerCase().includes(q) ||
+            w.payoutAccountMasked?.toLowerCase().includes(q) ||
+            w.paymentReference?.toLowerCase().includes(q) ||
+            w.id.toLowerCase().includes(q);
+          return matchesStatus && matchesQuery;
+        });
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Creator Firebase UID"
-                value={creditUid}
-                onChange={(e) => setCreditUid(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
-              />
-              <input
-                type="number"
-                required
-                min="0.01"
-                step="0.01"
-                placeholder="Gross USD"
-                value={creditGross}
-                onChange={(e) => setCreditGross(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
-              />
-              <select
-                value={creditSource}
-                onChange={(e) => setCreditSource(e.target.value as any)}
-                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
-              >
-                <option value="ad_revenue">Watch Page Ad Revenue</option>
-                <option value="reels_bonus">Reels Feed Ad Revenue</option>
-                <option value="membership">Memberships / Fan Funding</option>
-                <option value="manual_adjustment">Manual Verified Adjustment</option>
-              </select>
-              <input
-                type="text"
-                placeholder="Ledger note (optional)"
-                value={creditNote}
-                onChange={(e) => setCreditNote(e.target.value)}
-                className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
-              />
-            </div>
+        const filteredLedger = overview.ledger.filter((entry) => {
+          const q = historySearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            entry.creatorUid?.toLowerCase().includes(q) ||
+            entry.mediaTitle?.toLowerCase().includes(q) ||
+            entry.mediaId?.toLowerCase().includes(q) ||
+            entry.note?.toLowerCase().includes(q) ||
+            entry.sourceType?.toLowerCase().includes(q)
+          );
+        });
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <div className="text-xs text-[var(--ink-medium)]">
-                Split preview: <strong className="text-emerald-500">{previewSplit.formattedCreatorShare} Creator (30%)</strong> ·{' '}
-                <strong className="text-[var(--ink)]">{previewSplit.formattedPlatformShare} Platform (70%)</strong>
-              </div>
-              <button
-                type="submit"
-                disabled={busyId === 'credit-form'}
-                className="min-h-[40px] rounded-full bg-[#155EEF] px-5 py-2 text-xs font-bold text-white hover:bg-[#0F4ACC] disabled:opacity-50 cursor-pointer"
-              >
-                {busyId === 'credit-form' ? 'Recording...' : 'Record Verified Credit'}
-              </button>
-            </div>
-          </form>
-
-          {/* Withdrawal Requests Queue */}
-          <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] font-bold text-xs uppercase tracking-wider text-[var(--ink-medium)]">
-              Creator Withdrawal Requests ({overview.withdrawals.length})
-            </div>
-            {overview.withdrawals.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
-                No withdrawal requests submitted yet.
-              </div>
-            ) : (
-              <div className="divide-y divide-[var(--ink-faint)]">
-                {overview.withdrawals.map((reqItem) => (
-                  <div
-                    key={reqItem.id}
-                    className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-black text-[var(--ink)] tabular-nums">
-                          {formatUsdCurrency(reqItem.amountUsd)}
-                        </span>
-                        <span className="rounded-md bg-[#155EEF]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#155EEF] dark:text-[#00CFE8]">
-                          {reqItem.status.replace(/_/g, ' ')}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--ink-medium)] mt-0.5">
-                        UID: <span className="font-mono">{reqItem.creatorUid}</span> · {reqItem.payoutMethod.toUpperCase()} ({reqItem.payoutAccountMasked})
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyId === reqItem.id}
-                        onClick={() => handleWithdrawalUpdate(reqItem.id, 'approved')}
-                        className="min-h-[34px] inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 text-emerald-500 px-3 py-1 text-xs font-bold hover:bg-emerald-500/10 cursor-pointer"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Approve</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === reqItem.id}
-                        onClick={() => handleWithdrawalUpdate(reqItem.id, 'paid_manual')}
-                        className="min-h-[34px] inline-flex items-center gap-1 rounded-xl bg-emerald-600 text-white px-3 py-1 text-xs font-bold hover:bg-emerald-500 cursor-pointer"
-                      >
-                        <DollarSign className="h-3.5 w-3.5" />
-                        <span>Mark Paid</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === reqItem.id}
-                        onClick={() => handleWithdrawalUpdate(reqItem.id, 'rejected')}
-                        className="min-h-[34px] inline-flex items-center gap-1 rounded-xl border border-rose-500/30 text-rose-500 px-3 py-1 text-xs font-bold hover:bg-rose-500/10 cursor-pointer"
-                      >
-                        <XCircle className="h-3.5 w-3.5" />
-                        <span>Reject</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+        return (
+          <div className="space-y-6">
+            {!overview.stats.adminLedgerAccessible && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-500 font-semibold flex items-start gap-2.5">
+                <EyeOff className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  Verified ledger and withdrawal writes require Firestore Admin SDK permissions (`roles/datastore.user` on `gen-lang-client-0261415020`) or approved `firestore.rules` rules.
+                </span>
               </div>
             )}
+
+            {/* Platform Revenue & 30/70 Share KPIs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                  Total Platform Revenue (100%)
+                </div>
+                <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
+                  {formatUsdCurrency(totalRevenueUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  Across {overview.ledger.length} verified ledger entries
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#155EEF]/40 bg-[#155EEF]/[0.06] p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-[#00CFE8]">
+                  Creator Share (30%)
+                </div>
+                <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[#155EEF] dark:text-[#00CFE8]">
+                  {formatUsdCurrency(totalCreatorShareUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  {creatorSummaries.length} monetized creators tracked
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#713BFF]/40 bg-[#713BFF]/[0.06] p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#713BFF] dark:text-[#A78BFA]">
+                  VIO Owner Share (70%)
+                </div>
+                <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[#713BFF] dark:text-[#A78BFA]">
+                  {formatUsdCurrency(totalOwnerShareUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  Net retained platform margin
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-500/35 bg-[var(--surface)] p-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-500">
+                  Payouts Settled / Pending
+                </div>
+                <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-emerald-500">
+                  {formatUsdCurrency(totalPaidOutUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  Awaiting payout: {formatUsdCurrency(totalPendingWithdrawalsUsd)}
+                </p>
+              </div>
+            </div>
+
+            {/* Credit Verified Earnings Form */}
+            <form
+              onSubmit={handleCreditSubmit}
+              className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 space-y-4"
+            >
+              <div>
+                <h3 className="text-sm font-bold text-[var(--ink)]">
+                  Credit Verified Creator Earnings (30% Creator / 70% VIO Owner)
+                </h3>
+                <p className="text-xs text-[var(--ink-medium)] mt-0.5">
+                  Server computes the exact 30/70 split, validates media ownership, and blocks duplicate submissions via idempotency keys.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Creator Firebase UID"
+                  value={creditUid}
+                  onChange={(e) => setCreditUid(e.target.value)}
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs font-mono text-[var(--ink)]"
+                />
+                <input
+                  type="number"
+                  required
+                  min="0.01"
+                  step="0.01"
+                  placeholder="Gross USD"
+                  value={creditGross}
+                  onChange={(e) => setCreditGross(e.target.value)}
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs font-mono font-bold tabular-nums text-[var(--ink)]"
+                />
+                <select
+                  value={creditSource}
+                  onChange={(e) => setCreditSource(e.target.value as any)}
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
+                >
+                  <option value="ad_revenue">Watch Page Ad Revenue</option>
+                  <option value="reels_bonus">Reels Feed Revenue</option>
+                  <option value="membership">Memberships / Fan Funding</option>
+                  <option value="manual_adjustment">Manual Verified Adjustment</option>
+                </select>
+                <select
+                  value={creditMediaId}
+                  onChange={(e) => setCreditMediaId(e.target.value)}
+                  aria-label="Attribute to Video or Reel (Optional)"
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
+                >
+                  <option value="">Channel-wide (no specific video/reel)</option>
+                  {creatorMediaOptions.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      [{m.type}] {m.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={creditSettlementStatus}
+                  onChange={(e) => setCreditSettlementStatus(e.target.value as 'available' | 'pending')}
+                  aria-label="Settlement status"
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
+                >
+                  <option value="available">Available (Withdrawable)</option>
+                  <option value="pending">Pending Settlement Hold</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Ledger note (optional)"
+                  value={creditNote}
+                  onChange={(e) => setCreditNote(e.target.value)}
+                  className="min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--ink)]"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div className="text-xs text-[var(--ink-medium)] font-mono tabular-nums">
+                  Split preview: <strong className="text-[#155EEF] dark:text-[#00CFE8]">{previewSplit.formattedCreatorShare} Creator (30%)</strong> ·{' '}
+                  <strong className="text-[#713BFF] dark:text-[#A78BFA]">{previewSplit.formattedPlatformShare} Owner (70%)</strong>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busyId === 'credit-form'}
+                  className="min-h-[40px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-5 py-2 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {busyId === 'credit-form' ? 'Recording...' : 'Record Verified Credit'}
+                </button>
+              </div>
+            </form>
+
+            {/* All Creators Earnings Breakdown Table */}
+            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  All Creator Earnings & Balances ({creatorSummaries.length})
+                </h3>
+                <span className="text-[11px] text-[var(--ink-medium)]">
+                  Click any creator row to pre-fill UID above
+                </span>
+              </div>
+              {creatorSummaries.length === 0 ? (
+                <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                  No verified creator earnings recorded yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[var(--bg)] text-[var(--ink-medium)] uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th className="p-3.5 pl-5">Creator</th>
+                        <th className="p-3.5 text-right">Gross (100%)</th>
+                        <th className="p-3.5 text-right text-[#155EEF] dark:text-[#00CFE8]">Creator (30%)</th>
+                        <th className="p-3.5 text-right text-[#713BFF] dark:text-[#A78BFA]">Owner (70%)</th>
+                        <th className="p-3.5 text-right">Pending</th>
+                        <th className="p-3.5 text-right">Available</th>
+                        <th className="p-3.5 pr-5 text-right">Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--ink-faint)]">
+                      {creatorSummaries.map((c) => (
+                        <tr
+                          key={c.creatorUid}
+                          onClick={() => setCreditUid(c.creatorUid)}
+                          className="hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                        >
+                          <td className="p-3.5 pl-5">
+                            <div className="font-bold text-[var(--ink)]">{c.creatorName}</div>
+                            <div className="font-mono text-[10px] text-[var(--ink-medium)]">
+                              {c.creatorUid}{c.creatorHandle ? ` · ${c.creatorHandle}` : ''}
+                            </div>
+                          </td>
+                          <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[var(--ink)]">
+                            {formatUsdCurrency(c.grossUsd)}
+                          </td>
+                          <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[#155EEF] dark:text-[#00CFE8]">
+                            {formatUsdCurrency(c.creatorShareUsd)}
+                          </td>
+                          <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[#713BFF] dark:text-[#A78BFA]">
+                            {formatUsdCurrency(c.ownerShareUsd)}
+                          </td>
+                          <td className="p-3.5 text-right font-mono tabular-nums text-amber-500">
+                            {formatUsdCurrency(c.pendingEarningsUsd)}
+                          </td>
+                          <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[var(--ink)]">
+                            {formatUsdCurrency(c.availableBalanceUsd)}
+                          </td>
+                          <td className="p-3.5 pr-5 text-right font-mono font-bold tabular-nums text-emerald-500">
+                            {formatUsdCurrency(c.lifetimePaidUsd)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Withdrawal Review Queue & Complete Payment History Controls */}
+            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[var(--ink-faint)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                    Withdrawal Requests & Payment History ({filteredWithdrawals.length})
+                  </h3>
+                  <p className="text-[11px] text-[var(--ink-medium)] mt-0.5">
+                    Amounts are accounted in USD (min $100.00 USD). Complete manual UPI/INR or bank transfer first, then enter the real UTR / transaction reference to record settlement.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Search UID, ref, or email..."
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    className="min-h-[34px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-1 text-xs text-[var(--ink)]"
+                  />
+                  <div className="flex items-center gap-1">
+                    {[
+                      { id: 'all' as const, label: 'All' },
+                      { id: 'pending_admin_review' as const, label: 'Pending' },
+                      { id: 'approved' as const, label: 'Approved' },
+                      { id: 'paid_manual' as const, label: 'Paid' },
+                      { id: 'rejected' as const, label: 'Rejected' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setWithdrawalFilter(f.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          withdrawalFilter === f.id
+                            ? 'bg-[#155EEF] text-white'
+                            : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {filteredWithdrawals.length === 0 ? (
+                <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                  No withdrawal requests match the selected filter.
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--ink-faint)]">
+                  {filteredWithdrawals.map((reqItem) => {
+                    const isSettled = reqItem.status === 'paid_manual' || reqItem.status === 'rejected';
+                    const isPaid = reqItem.status === 'paid_manual';
+                    const isApproved = reqItem.status === 'approved';
+                    const statusStyle = isPaid
+                      ? 'bg-emerald-500/15 text-emerald-500'
+                      : isApproved
+                      ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                      : reqItem.status === 'rejected'
+                      ? 'bg-rose-500/15 text-rose-500'
+                      : 'bg-amber-500/15 text-amber-500';
+                    const createdLabel = reqItem.createdAt
+                      ? new Date(reqItem.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                      : '';
+                    return (
+                      <div
+                        key={reqItem.id}
+                        className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-black font-mono text-[var(--ink)] tabular-nums">
+                              {formatUsdCurrency(reqItem.amountUsd)}
+                            </span>
+                            <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${statusStyle}`}>
+                              {reqItem.status === 'paid_manual'
+                                ? 'Paid (Settled)'
+                                : reqItem.status === 'pending_admin_review'
+                                ? 'Pending Review'
+                                : reqItem.status}
+                            </span>
+                            {createdLabel && (
+                              <span className="text-[11px] text-[var(--ink-medium)]">{createdLabel}</span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[var(--ink-medium)] mt-0.5">
+                            UID: <span className="font-mono text-[var(--ink)]">{reqItem.creatorUid}</span> ·{' '}
+                            {reqItem.payoutMethod.toUpperCase()} (<span className="font-mono">{reqItem.payoutAccountMasked}</span>)
+                          </div>
+                          {reqItem.paymentReference && (
+                            <div className="text-[11px] font-mono text-emerald-500 mt-0.5">
+                              Payment Ref: {reqItem.paymentReference}
+                              {reqItem.paidAt ? ` · Paid ${new Date(reqItem.paidAt).toLocaleDateString()}` : ''}
+                            </div>
+                          )}
+                          {reqItem.adminNote && (
+                            <div className="text-[11px] text-[var(--ink-medium)] mt-0.5">
+                              Note: {reqItem.adminNote}
+                            </div>
+                          )}
+                        </div>
+
+                        {isSettled ? (
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)] shrink-0">
+                            {isPaid ? 'Locked · Payout Settled' : 'Locked · Rejected'}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <input
+                              type="text"
+                              placeholder="Required UTR / Bank Ref..."
+                              value={payoutRefDrafts[reqItem.id] ?? ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPayoutRefDrafts((prev) => ({ ...prev, [reqItem.id]: val }));
+                                if (confirmPaidId === reqItem.id && val.trim().length < 4) {
+                                  setConfirmPaidId(null);
+                                }
+                              }}
+                              className="min-h-[34px] w-40 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-2.5 py-1 text-xs font-mono text-[var(--ink)]"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Admin note..."
+                              value={payoutNoteDrafts[reqItem.id] ?? reqItem.adminNote ?? ''}
+                              onChange={(e) =>
+                                setPayoutNoteDrafts((prev) => ({ ...prev, [reqItem.id]: e.target.value }))
+                              }
+                              className="min-h-[34px] w-36 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-2.5 py-1 text-xs text-[var(--ink)]"
+                            />
+                            {!isApproved && confirmPaidId !== reqItem.id && (
+                              <button
+                                type="button"
+                                disabled={busyId === reqItem.id}
+                                onClick={() => handleWithdrawalUpdate(reqItem.id, 'approved')}
+                                className="min-h-[34px] inline-flex items-center gap-1 rounded-xl border border-[#155EEF]/40 text-[#155EEF] dark:text-[#00CFE8] px-3 py-1 text-xs font-bold hover:bg-[#155EEF]/10 cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Approve</span>
+                              </button>
+                            )}
+                            {confirmPaidId === reqItem.id ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busyId === reqItem.id}
+                                  onClick={() => handleWithdrawalUpdate(reqItem.id, 'paid_manual')}
+                                  className="min-h-[34px] inline-flex items-center gap-1 rounded-xl bg-emerald-600 text-white px-3 py-1 text-xs font-bold hover:bg-emerald-500 cursor-pointer"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Confirm Transfer Paid</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === reqItem.id}
+                                  onClick={() => setConfirmPaidId(null)}
+                                  className="min-h-[34px] rounded-xl border border-[var(--ink-faint)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyId === reqItem.id}
+                                onClick={() => {
+                                  const refVal = (payoutRefDrafts[reqItem.id] || '').trim();
+                                  if (refVal.length < 4) {
+                                    setErrorMsg(
+                                      'Enter the actual UPI UTR, IMPS/bank, or PayPal transaction reference (at least 4 characters) after transferring funds.'
+                                    );
+                                    return;
+                                  }
+                                  setErrorMsg(null);
+                                  setConfirmPaidId(reqItem.id);
+                                }}
+                                className="min-h-[34px] inline-flex items-center gap-1 rounded-xl bg-emerald-600 text-white px-3 py-1 text-xs font-bold hover:bg-emerald-500 cursor-pointer"
+                              >
+                                <DollarSign className="h-3.5 w-3.5" />
+                                <span>Mark Paid</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyId === reqItem.id}
+                              onClick={() => {
+                                setConfirmPaidId(null);
+                                handleWithdrawalUpdate(reqItem.id, 'rejected');
+                              }}
+                              className="min-h-[34px] inline-flex items-center gap-1 rounded-xl border border-rose-500/30 text-rose-500 px-3 py-1 text-xs font-bold hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Complete Revenue Ledger History */}
+            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Platform Revenue Ledger History ({filteredLedger.length})
+                </h3>
+              </div>
+              {filteredLedger.length === 0 ? (
+                <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                  No revenue ledger entries match your search.
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--ink-faint)] max-h-[360px] overflow-y-auto">
+                  {filteredLedger.map((entry) => (
+                    <div key={entry.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-[var(--ink)] capitalize">
+                            {entry.sourceType.replace(/_/g, ' ')}
+                          </span>
+                          {entry.mediaType && (
+                            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]">
+                              {entry.mediaType}
+                            </span>
+                          )}
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              entry.settlementStatus === 'pending'
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : 'bg-emerald-500/15 text-emerald-500'
+                            }`}
+                          >
+                            {entry.settlementStatus === 'pending' ? 'pending' : 'available'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-medium)] truncate mt-0.5">
+                          Creator: <span className="font-mono">{entry.creatorUid}</span>
+                          {entry.mediaTitle ? ` · ${entry.mediaTitle}` : ''}
+                          {entry.note ? ` · ${entry.note}` : ''}
+                        </div>
+                      </div>
+                      <div className="text-right font-mono tabular-nums shrink-0">
+                        <div className="font-bold text-[var(--ink)]">
+                          Gross {formatUsdCurrency(entry.grossUsd)}
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-medium)]">
+                          Creator {formatUsdCurrency(entry.creatorShareUsd)} · Owner {formatUsdCurrency(entry.platformShareUsd)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ) : null}
+        );
+      })() : null}
     </div>
   );
 };

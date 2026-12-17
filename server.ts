@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { createServer as createViteServer } from 'vite';
@@ -38,6 +38,7 @@ import {
   resolveMediaRecordForRequest,
   rewriteHlsPlaylist,
   streamGcsObjectWithRange,
+  verifyPlaybackToken,
 } from './server/playbackService';
 import {
   applyCacheHeaders,
@@ -137,14 +138,10 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
 
-  if (!serverConfig.hasPersistentPlaybackSecret) {
-    const warningMsg =
-      '[Vio Streaming Security Warning] PLAYBACK_TOKEN_SECRET is not set. Using an ephemeral per-instance secret; playback and upload session tokens will be invalidated on restart or across multi-instance Cloud Run containers.';
-    if (serverConfig.nodeEnv === 'production') {
-      console.error(warningMsg);
-    } else {
-      console.warn(warningMsg);
-    }
+  if (serverConfig.nodeEnv === 'production' && !serverConfig.hasPersistentPlaybackSecret) {
+    console.error(
+      '[Vio Streaming Security Error] PLAYBACK_TOKEN_SECRET is missing or invalid in production; token signing will fail closed until configured.'
+    );
   }
 
   if (serverConfig.nodeEnv === 'production' && serverConfig.appCheckEnforcement !== 'strict') {
@@ -319,138 +316,161 @@ async function startServer() {
 
   // 1. Live Healthcheck & Real GCP Service Readiness
   app.get('/api/health', async (_req: Request, res: Response) => {
-    const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
-      checkBucketHealth(),
-      checkTranscoderApiHealth(),
-      checkFirestoreAdminHealth(),
-    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
+        checkBucketHealth(),
+        checkTranscoderApiHealth(),
+        checkFirestoreAdminHealth(),
+      ]);
 
-    const ready = bucketHealth.accessible && transcoderHealth.accessible;
-    res.status(200).json({
-      status: ready ? 'online' : 'degraded',
-      service: 'VIO Streaming Cloud Run Media Server',
-      runtime: serverConfig.isCloudRun ? 'google-cloud-run' : 'node-server',
-      cloudRunService: serverConfig.cloudRunService,
-      firebaseProjectId: serverConfig.firebaseProjectId,
-      gcpProjectId: serverConfig.gcpProjectId,
-      firestoreDatabaseId: serverConfig.firestoreDatabaseId,
-      edgePoP: `${serverConfig.transcoderLocation} (Google Cloud)`,
-      adaptiveBitrateSupported: true,
-      hlsProtocolVersion: 7,
-      security: {
-        helmetEnabled: true,
-        rateLimitingEnabled: true,
-        corsMode: serverConfig.corsAllowedOrigins.length > 0 ? 'strict-allowlist' : 'origin-policy',
-        appCheckEnforcement: serverConfig.appCheckEnforcement,
-        appCheckClientConfigured: Boolean(serverConfig.recaptchaSiteKey),
-        persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
-      },
-      gcpServices: {
-        cloudStorage: bucketHealth,
-        cloudTranscoder: transcoderHealth,
-        firestoreAdmin: firestoreAdminHealth,
-        persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
-      },
-      serverTime: new Date().toISOString(),
-      uptimeSeconds: Math.floor(process.uptime()),
-    });
+      const ready =
+        bucketHealth.accessible &&
+        transcoderHealth.accessible &&
+        (serverConfig.nodeEnv !== 'production' || serverConfig.hasPersistentPlaybackSecret);
+      return res.status(200).json({
+        status: ready ? 'online' : 'degraded',
+        service: 'VIO Streaming Cloud Run Media Server',
+        runtime: serverConfig.isCloudRun ? 'google-cloud-run' : 'node-server',
+        cloudRunService: serverConfig.cloudRunService,
+        firebaseProjectId: serverConfig.firebaseProjectId,
+        gcpProjectId: serverConfig.gcpProjectId,
+        firestoreDatabaseId: serverConfig.firestoreDatabaseId,
+        edgePoP: `${serverConfig.transcoderLocation} (Google Cloud)`,
+        adaptiveBitrateSupported: true,
+        hlsProtocolVersion: 7,
+        security: {
+          helmetEnabled: true,
+          rateLimitingEnabled: true,
+          corsMode: serverConfig.corsAllowedOrigins.length > 0 ? 'strict-allowlist' : 'origin-policy',
+          appCheckEnforcement: serverConfig.appCheckEnforcement,
+          appCheckClientConfigured: Boolean(serverConfig.recaptchaSiteKey),
+          persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
+        },
+        gcpServices: {
+          cloudStorage: bucketHealth,
+          cloudTranscoder: transcoderHealth,
+          firestoreAdmin: firestoreAdminHealth,
+          persistentPlaybackSecretConfigured: serverConfig.hasPersistentPlaybackSecret,
+        },
+        serverTime: new Date().toISOString(),
+        uptimeSeconds: Math.floor(process.uptime()),
+      });
+    } catch (err) {
+      console.error('[health] Health check failed:', sanitizeLogError(err));
+      return res.status(503).json({
+        status: 'offline',
+        error: 'Backend health check failed.',
+        code: 'HEALTH_CHECK_ERROR',
+      });
+    }
   });
 
   // 1b. Real Runtime Infrastructure & GCP Diagnostics (preserves UI contract)
   app.get('/api/infrastructure/status', async (_req: Request, res: Response) => {
-    const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
-      checkBucketHealth(),
-      checkTranscoderApiHealth(),
-      checkFirestoreAdminHealth(),
-    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const [bucketHealth, transcoderHealth, firestoreAdminHealth] = await Promise.all([
+        checkBucketHealth(),
+        checkTranscoderApiHealth(),
+        checkFirestoreAdminHealth(),
+      ]);
 
-    const memUsage = process.memoryUsage();
-    const totalMem = os.totalmem() || 1;
-    const memPct = ((memUsage.rss / totalMem) * 100).toFixed(1);
-    const load1m = os.loadavg()[0] || 0;
-    const cpuCount = os.cpus().length || 1;
-    const cpuPct = Math.min(100, Math.round((load1m / cpuCount) * 1000) / 10).toFixed(1);
+      const memUsage = process.memoryUsage();
+      const totalMem = os.totalmem() || 1;
+      const memPct = ((memUsage.rss / totalMem) * 100).toFixed(1);
+      const load1m = os.loadavg()[0] || 0;
+      const cpuCount = os.cpus().length || 1;
+      const cpuPct = Math.min(100, Math.round((load1m / cpuCount) * 1000) / 10).toFixed(1);
 
-    const cacheStats = originEdgeCache.getStats();
-    const hasCustomCdn = Boolean(serverConfig.cdnBaseUrl);
-    const detectedProvider = cacheStats.lastDetectedUpstreamCdn;
-    const hitRatioLabel =
-      cacheStats.hitRatioPct !== null
-        ? `${cacheStats.hitRatioPct}% (${cacheStats.hits}/${cacheStats.hits + cacheStats.misses} edge hits)`
-        : hasCustomCdn || detectedProvider
-        ? 'Edge CDN Ready (Warming)'
-        : bucketHealth.accessible
-        ? 'Origin Edge Cache Ready (Warming)'
-        : 'Unavailable';
+      const cacheStats = originEdgeCache.getStats();
+      const hasCustomCdn = Boolean(serverConfig.cdnBaseUrl);
+      const detectedProvider = cacheStats.lastDetectedUpstreamCdn;
+      const hitRatioLabel =
+        cacheStats.hitRatioPct !== null
+          ? `${cacheStats.hitRatioPct}% (${cacheStats.hits}/${cacheStats.hits + cacheStats.misses} edge hits)`
+          : hasCustomCdn || detectedProvider
+          ? 'Edge CDN Ready (Warming)'
+          : bucketHealth.accessible
+          ? 'Origin Edge Cache Ready (Warming)'
+          : 'Unavailable';
 
-    res.json({
-      status: bucketHealth.accessible && transcoderHealth.accessible ? 'operational' : 'degraded',
-      environment: serverConfig.nodeEnv,
-      region: serverConfig.transcoderLocation,
-      cloudProvider: 'Google Cloud Platform (Cloud Run · GCS · Cloud Transcoder API)',
-      autoScaleServers: {
-        activeInstances: serverConfig.isCloudRun ? 1 : 1,
-        minInstances: 0,
-        maxInstances: 100,
-        avgCpuUtilization: `${cpuPct}%`,
-        avgMemoryUtilization: `${memPct}%`,
-        autoScalingPolicy: 'Google Cloud Run request-based autoscaling',
-        regions: [serverConfig.transcoderLocation],
-      },
-      cdnGlobalDelivery: {
-        network: hasCustomCdn
-          ? `Edge CDN (${new URL(serverConfig.cdnBaseUrl).hostname}) + Origin Shield`
-          : detectedProvider
-          ? `${detectedProvider} + Origin Edge Cache`
-          : 'Vio Origin Edge Cache (CDN-Ready)',
-        mode: hasCustomCdn ? 'cdn-origin-shield' : 'origin-edge-cache',
-        cdnBaseUrl: serverConfig.cdnBaseUrl || null,
-        edgeCacheEnabled: true,
-        edgeLocations: hasCustomCdn || detectedProvider ? 'Global Edge PoPs' : 1,
-        globalCacheHitRatio: hitRatioLabel,
-        edgeCacheHits: cacheStats.hits,
-        edgeCacheMisses: cacheStats.misses,
-        edgeCacheBypasses: cacheStats.bypasses,
-        edgeCacheEntries: cacheStats.entries,
-        edgeCacheSizeMb: cacheStats.sizeMb,
-        edgeCacheMaxMb: cacheStats.maxMb,
-        bytesServedFromCache: cacheStats.bytesServedFromCache,
-        upstreamCdnHits: cacheStats.upstreamCdnHits,
-        detectedUpstreamCdn: detectedProvider,
-        cachePolicies: {
-          hlsSegments: 'public, max-age=31536000, immutable',
-          hlsManifests: 'public, max-age=60, s-maxage=300',
-          publicAssets: 'public, max-age=86400, s-maxage=604800',
-          privateMedia: 'private, no-store (CDN bypassed)',
+      return res.json({
+        status: bucketHealth.accessible && transcoderHealth.accessible ? 'operational' : 'degraded',
+        environment: serverConfig.nodeEnv,
+        region: serverConfig.transcoderLocation,
+        cloudProvider: 'Google Cloud Platform (Cloud Run · GCS · Cloud Transcoder API)',
+        autoScaleServers: {
+          activeInstances: serverConfig.isCloudRun ? 1 : 1,
+          minInstances: 0,
+          maxInstances: 100,
+          avgCpuUtilization: `${cpuPct}%`,
+          avgMemoryUtilization: `${memPct}%`,
+          autoScalingPolicy: 'Google Cloud Run request-based autoscaling',
+          regions: [serverConfig.transcoderLocation],
         },
-        averageLatencyMs:
-          runtimeTelemetry.apiLatencySampleCount > 0
-            ? Math.round(runtimeTelemetry.apiLatencyTotalMs / runtimeTelemetry.apiLatencySampleCount)
-            : 0,
-        totalStreamsServed: runtimeTelemetry.totalStreamsServed,
-        activeStreamsServed: runtimeTelemetry.inFlightStreams,
-        sslTlsVersion: 'TLS 1.3',
-      },
-      cloudStorageAndHls: {
-        storageType: 'Google Cloud Storage (Firebase Storage Bucket)',
-        bucketName: bucketHealth.bucketName || 'unconfigured',
-        bucketAccessible: bucketHealth.accessible,
-        bucketError: bucketHealth.error || null,
-        redundancy: bucketHealth.location || 'Regional / Multi-Region',
-        firestoreAdminAccessible: firestoreAdminHealth.accessible,
-        firestoreAdminMode: firestoreAdminHealth.mode,
-        firestoreAdminError: firestoreAdminHealth.error || null,
-        hlsTranscoding: {
-          engine: 'Google Cloud Transcoder API (v1)',
-          apiAccessible: transcoderHealth.accessible,
-          apiError: transcoderHealth.error || null,
-          supportedResolutions: ['1080p HD', '720p HD', '480p', '360p'],
-          segmentDurationSeconds: 4.0,
-          manifestType: 'HLS (master.m3u8)',
-          audioCodec: 'AAC-LC 128kbps Stereo',
+        cdnGlobalDelivery: {
+          network: hasCustomCdn
+            ? `Edge CDN (${new URL(serverConfig.cdnBaseUrl).hostname}) + Origin Shield`
+            : detectedProvider
+            ? `${detectedProvider} + Origin Edge Cache`
+            : 'Vio Origin Edge Cache (CDN-Ready)',
+          mode: hasCustomCdn ? 'cdn-origin-shield' : 'origin-edge-cache',
+          cdnBaseUrl: serverConfig.cdnBaseUrl || null,
+          edgeCacheEnabled: true,
+          edgeLocations: hasCustomCdn || detectedProvider ? 'Global Edge PoPs' : 1,
+          globalCacheHitRatio: hitRatioLabel,
+          edgeCacheHits: cacheStats.hits,
+          edgeCacheMisses: cacheStats.misses,
+          edgeCacheBypasses: cacheStats.bypasses,
+          edgeCacheEntries: cacheStats.entries,
+          edgeCacheSizeMb: cacheStats.sizeMb,
+          edgeCacheMaxMb: cacheStats.maxMb,
+          bytesServedFromCache: cacheStats.bytesServedFromCache,
+          upstreamCdnHits: cacheStats.upstreamCdnHits,
+          detectedUpstreamCdn: detectedProvider,
+          cachePolicies: {
+            hlsSegments: 'public, max-age=31536000, immutable',
+            hlsManifests: 'public, max-age=60, s-maxage=300',
+            publicAssets: 'public, max-age=86400, s-maxage=604800',
+            privateMedia: 'private, no-store (CDN bypassed)',
+          },
+          averageLatencyMs:
+            runtimeTelemetry.apiLatencySampleCount > 0
+              ? Math.round(runtimeTelemetry.apiLatencyTotalMs / runtimeTelemetry.apiLatencySampleCount)
+              : 0,
+          totalStreamsServed: runtimeTelemetry.totalStreamsServed,
+          activeStreamsServed: runtimeTelemetry.inFlightStreams,
+          sslTlsVersion: 'TLS 1.3',
         },
-      },
-    });
+        cloudStorageAndHls: {
+          storageType: 'Google Cloud Storage (Firebase Storage Bucket)',
+          bucketName: bucketHealth.bucketName || 'unconfigured',
+          bucketAccessible: bucketHealth.accessible,
+          bucketError: bucketHealth.error || null,
+          redundancy: bucketHealth.location || 'Regional / Multi-Region',
+          firestoreAdminAccessible: firestoreAdminHealth.accessible,
+          firestoreAdminMode: firestoreAdminHealth.mode,
+          firestoreAdminError: firestoreAdminHealth.error || null,
+          hlsTranscoding: {
+            engine: 'Google Cloud Transcoder API (v1)',
+            apiAccessible: transcoderHealth.accessible,
+            apiError: transcoderHealth.error || null,
+            supportedResolutions: ['1080p HD', '720p HD', '480p', '360p'],
+            segmentDurationSeconds: 4.0,
+            manifestType: 'HLS (master.m3u8)',
+            audioCodec: 'AAC-LC 128kbps Stereo',
+          },
+        },
+      });
+    } catch (err) {
+      console.error('[infrastructure/status] Telemetry probe failed:', sanitizeLogError(err));
+      return res.status(503).json({
+        status: 'offline',
+        error: 'Infrastructure telemetry probe failed.',
+        code: 'INFRASTRUCTURE_STATUS_ERROR',
+      });
+    }
   });
 
   // 2. Authorized Upload Session Creation (Google Cloud Storage Resumable Upload)
@@ -516,10 +536,25 @@ async function startServer() {
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 503;
       const gcpCode = typeof err?.code === 'number' ? err.code : undefined;
+      const errCode =
+        typeof err?.code === 'string'
+          ? err.code
+          : gcpCode === 404
+          ? 'GCS_BUCKET_NOT_FOUND'
+          : gcpCode === 403
+          ? 'GCS_PERMISSION_DENIED'
+          : 'GCS_UPLOAD_SESSION_ERROR';
+      const safeMessage =
+        errCode === 'GCS_BUCKET_NOT_FOUND' ||
+        errCode === 'GCS_PERMISSION_DENIED' ||
+        errCode === 'PLAYBACK_SECRET_UNCONFIGURED' ||
+        (statusCode >= 400 && statusCode < 500)
+          ? err?.message || 'Failed to initialize Google Cloud Storage resumable upload.'
+          : 'Failed to initialize Google Cloud Storage resumable upload.';
       console.error('[Vio Upload] Failed to create GCS resumable upload session:', sanitizeLogError(err));
       return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 503).json({
-        error: 'Failed to initialize Google Cloud Storage resumable upload.',
-        code: gcpCode === 404 ? 'GCS_BUCKET_NOT_FOUND' : gcpCode === 403 ? 'GCS_PERMISSION_DENIED' : 'GCS_UPLOAD_SESSION_ERROR',
+        error: safeMessage,
+        code: errCode,
         bucketName: serverConfig.gcsBucketName,
       });
     }
@@ -831,7 +866,7 @@ async function startServer() {
     try {
       const record = await lookupMediaRecord(videoId, extractBearerToken(req));
       if (!record) {
-        return res.status(404).json({ error: 'Video record not found in Firestore.' });
+        return res.status(404).json({ error: 'Video record not found in Firestore.', code: 'NOT_FOUND' });
       }
 
       if (!isAuthorizedForMedia(req, record)) {
@@ -881,8 +916,13 @@ async function startServer() {
       });
     } catch (err: any) {
       const statusCode = typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 500;
+      const errCode = typeof err?.code === 'string' ? err.code : 'PLAYBACK_AUTH_ERROR';
       console.error('[Vio Playback] Error resolving playback session:', sanitizeLogError(err));
-      return res.status(statusCode).json({ error: 'Failed to authorize playback.' });
+      const safeError =
+        errCode === 'PLAYBACK_SECRET_UNCONFIGURED'
+          ? 'Playback authorization is unavailable because PLAYBACK_TOKEN_SECRET is not configured on the server.'
+          : 'Failed to authorize playback.';
+      return res.status(statusCode).json({ error: safeError, code: errCode });
     }
   });
 
@@ -920,10 +960,9 @@ async function startServer() {
 
       if (cleanRelPath.endsWith('.m3u8')) {
         const viewerUid = req.user?.uid || (isPrivateStream ? record.ownerId : 'anonymous');
-        const pt =
-          typeof req.query.pt === 'string' && req.query.pt
-            ? req.query.pt
-            : createPlaybackToken(videoId, viewerUid, 3600, record);
+        const rawPt = typeof req.query.pt === 'string' ? req.query.pt.trim() : '';
+        const validPt = rawPt && verifyPlaybackToken(rawPt, videoId) ? rawPt : '';
+        const pt = validPt || createPlaybackToken(videoId, viewerUid, 3600, record);
         const cdnBaseForManifest = isPrivateStream ? '' : serverConfig.cdnBaseUrl;
         const manifestPolicy = getMediaCachePolicy('hls-manifest', isPrivateStream);
         const manifestCacheKey = `m3u8:${gcsObjectPath}:${pt}:${cdnBaseForManifest}`;
@@ -1517,6 +1556,26 @@ async function startServer() {
     });
   });
 
+  // 13. Express JSON error handler for /api/* routes (prevents default Express HTML error pages)
+  app.use('/api', (err: any, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      return next(err);
+    }
+    const status = Number(err?.status || err?.statusCode) || 500;
+    const code =
+      err?.type === 'entity.parse.failed'
+        ? 'INVALID_JSON_BODY'
+        : err?.code || 'INTERNAL_API_ERROR';
+    const message =
+      err?.type === 'entity.parse.failed'
+        ? 'Malformed JSON request body.'
+        : status >= 500
+        ? 'Internal API server error.'
+        : err?.message || 'API request error.';
+    console.error('[api error]', sanitizeLogError(err));
+    return res.status(status).json({ error: message, code });
+  });
+
   // Vite Integration (Dev middleware / Prod static files)
   if (serverConfig.nodeEnv === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
@@ -1540,6 +1599,6 @@ async function startServer() {
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Vio streaming server:', err);
+  console.error('Failed to start Vio streaming server:', sanitizeLogError(err));
   process.exit(1);
 });

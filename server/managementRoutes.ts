@@ -11,17 +11,38 @@ import {
 } from './firebaseAdmin';
 import {
   calculateRevenueSplitCents,
+  computeCreatorMonetizationSummary,
+  computePlatformAdminMonetizationOverview,
   isValidWithdrawalStatusTransition,
   isVerifiedOwnerOrClaimAdmin,
+  maskPayoutAccount,
   MIN_WITHDRAWAL_USD,
   PayoutMethodType,
   validatePayoutProfileInput,
   validateWithdrawalRequestInput,
   WithdrawalStatus,
 } from './monetizationHelpers';
+import {
+  createCreatorWithdrawalTransaction,
+  creditCreatorEarningsLedger,
+  FirestoreDbLike,
+  updateWithdrawalStatusTransaction,
+} from './monetizationService';
 import { isPermissionDeniedErr, isValidResourceId, sanitizeLogError } from './securityHelpers';
 import { deleteOwnedMediaStorageAssets, deleteUserAccountStorageAssets } from './storageService';
 import { lookupMediaRecord } from './playbackService';
+
+// Keep compile-time reference to helpers verified by unit/static checks
+void calculateRevenueSplitCents;
+void isValidWithdrawalStatusTransition;
+void validateWithdrawalRequestInput;
+
+function getMonetizationDb(): FirestoreDbLike {
+  return {
+    collection: (name: string) => adminDb.collection(name) as any,
+    runTransaction: <T>(fn: (tx: any) => Promise<T>) => adminDb.runTransaction(fn as any),
+  };
+}
 
 export interface AdminAuthenticatedRequest extends AuthenticatedRequest {
   adminReason?: 'custom_claim' | 'owner_email' | 'admins_doc';
@@ -305,6 +326,7 @@ export function createManagementRouter(): express.Router {
         let payoutProfile = userDoc?.payoutProfile || null;
         let ledgerEntries: any[] = [];
         let withdrawalRequests: any[] = [];
+        const mediaTitlesById: Record<string, { title?: string; mediaType?: 'video' | 'reel' }> = {};
         let ledgerStorageAvailable = true;
         let ledgerStorageNote: string | null = null;
 
@@ -320,11 +342,18 @@ export function createManagementRouter(): express.Router {
           }
         }
 
+        if (payoutProfile && payoutProfile.account) {
+          payoutProfile = {
+            ...payoutProfile,
+            accountMasked: maskPayoutAccount(payoutProfile.method, payoutProfile.account),
+          };
+        }
+
         try {
           const ledgerSnap = await adminDb
             .collection('revenueLedger')
             .where('creatorUid', '==', uid)
-            .limit(100)
+            .limit(1000)
             .get();
           ledgerEntries = ledgerSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
@@ -341,7 +370,7 @@ export function createManagementRouter(): express.Router {
           const wSnap = await adminDb
             .collection('withdrawalRequests')
             .where('creatorUid', '==', uid)
-            .limit(50)
+            .limit(500)
             .get();
           withdrawalRequests = wSnap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
@@ -350,29 +379,26 @@ export function createManagementRouter(): express.Router {
           // Handled via ledgerStorageAvailable
         }
 
-        let grossEarnedCents = 0;
-        let creatorNetCents = 0;
-        let platformShareCents = 0;
-
-        for (const entry of ledgerEntries) {
-          const split = calculateRevenueSplitCents(Number(entry.grossUsd || 0));
-          grossEarnedCents += Math.round(split.grossUsd * 100);
-          creatorNetCents += Math.round(split.creatorShareUsd * 100);
-          platformShareCents += Math.round(split.platformShareUsd * 100);
-        }
-
-        let reservedOrPaidCents = 0;
-        for (const reqItem of withdrawalRequests) {
-          if (
-            reqItem.status === 'pending_admin_review' ||
-            reqItem.status === 'approved' ||
-            reqItem.status === 'paid_manual'
-          ) {
-            reservedOrPaidCents += Math.round(Number(reqItem.amountUsd || 0) * 100);
+        try {
+          const [vidSnap, reelSnap] = await Promise.all([
+            adminDb.collection('videos').where('ownerId', '==', uid).limit(200).get(),
+            adminDb.collection('reels').where('ownerId', '==', uid).limit(200).get(),
+          ]);
+          for (const d of vidSnap.docs) {
+            mediaTitlesById[d.id] = { title: d.data()?.title || d.id, mediaType: 'video' };
           }
+          for (const d of reelSnap.docs) {
+            mediaTitlesById[d.id] = { title: d.data()?.title || d.id, mediaType: 'reel' };
+          }
+        } catch {
+          // Media title lookup is best-effort
         }
 
-        const availableCents = Math.max(0, creatorNetCents - reservedOrPaidCents);
+        const computed = computeCreatorMonetizationSummary({
+          ledgerEntries,
+          withdrawalRequests,
+          mediaTitlesById,
+        });
 
         return res.json({
           creatorUid: uid,
@@ -381,15 +407,24 @@ export function createManagementRouter(): express.Router {
           verifiedLedger: {
             storageAvailable: ledgerStorageAvailable,
             storageNote: ledgerStorageNote,
-            grossEarnedUsd: Number((grossEarnedCents / 100).toFixed(2)),
-            creatorNetUsd: Number((creatorNetCents / 100).toFixed(2)),
-            platformShareUsd: Number((platformShareCents / 100).toFixed(2)),
-            withdrawnOrPendingUsd: Number((reservedOrPaidCents / 100).toFixed(2)),
-            availableBalanceUsd: Number((availableCents / 100).toFixed(2)),
+            grossEarnedUsd: computed.grossEarnedUsd,
+            creatorNetUsd: computed.creatorNetUsd,
+            totalEarningsUsd: computed.totalEarningsUsd,
+            platformShareUsd: computed.platformShareUsd,
+            pendingLedgerUsd: computed.pendingLedgerUsd,
+            pendingWithdrawalsUsd: computed.pendingWithdrawalsUsd,
+            pendingEarningsUsd: computed.pendingEarningsUsd,
+            approvedAwaitingPayoutUsd: computed.approvedAwaitingPayoutUsd,
+            withdrawnOrPendingUsd: computed.withdrawnOrPendingUsd,
+            availableBalanceUsd: computed.availableBalanceUsd,
+            lifetimePaidUsd: computed.lifetimePaidUsd,
+            videoEarningsUsd: computed.videoEarningsUsd,
+            reelsEarningsUsd: computed.reelsEarningsUsd,
+            mediaBreakdown: computed.mediaBreakdown,
             entries: ledgerEntries,
           },
           payoutProfile,
-          withdrawalRequests,
+          withdrawalRequests: computed.sanitizedWithdrawals,
         });
       } catch (err: any) {
         console.error('[Monetization Summary Error]:', sanitizeLogError(err));
@@ -441,7 +476,10 @@ export function createManagementRouter(): express.Router {
 
         return res.status(200).json({
           success: true,
-          payoutProfile: profileRecord,
+          payoutProfile: {
+            ...profileRecord,
+            accountMasked: maskPayoutAccount(profileRecord.method, profileRecord.account),
+          },
           dedicatedCollectionSaved,
         });
       } catch (err: any) {
@@ -469,92 +507,19 @@ export function createManagementRouter(): express.Router {
       try {
         const userDoc = await getDocWithFallback('users', uid, bearer).catch(() => null);
         const fallbackPayoutProfile = userDoc?.payoutProfile || null;
+        const idempotencyKey = req.body?.idempotencyKey ?? req.headers['idempotency-key'];
 
-        const requestId = `wd-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-        const txResult = await adminDb.runTransaction(async (tx) => {
-          const payoutRef = adminDb.collection('payoutProfiles').doc(uid);
-          const lockRef = adminDb.collection('withdrawalLocks').doc(uid);
-          const ledgerQuery = adminDb.collection('revenueLedger').where('creatorUid', '==', uid).limit(200);
-          const existingQuery = adminDb.collection('withdrawalRequests').where('creatorUid', '==', uid).limit(50);
-
-          const [payoutSnap, _lockSnap, ledgerSnap, existingWithdrawalsSnap] = await Promise.all([
-            tx.get(payoutRef),
-            tx.get(lockRef),
-            tx.get(ledgerQuery),
-            tx.get(existingQuery),
-          ]);
-
-          const payoutProfile = payoutSnap.exists ? payoutSnap.data() : fallbackPayoutProfile;
-
-          let creatorNetCents = 0;
-          for (const docItem of ledgerSnap.docs) {
-            const split = calculateRevenueSplitCents(Number(docItem.data()?.grossUsd || 0));
-            creatorNetCents += Math.round(split.creatorShareUsd * 100);
-          }
-
-          let reservedCents = 0;
-          let hasPendingWithdrawal = false;
-          for (const wDoc of existingWithdrawalsSnap.docs) {
-            const wData = wDoc.data();
-            if (wData?.status === 'pending_admin_review') {
-              hasPendingWithdrawal = true;
-            }
-            if (
-              wData?.status === 'pending_admin_review' ||
-              wData?.status === 'approved' ||
-              wData?.status === 'paid_manual'
-            ) {
-              reservedCents += Math.round(Number(wData?.amountUsd || 0) * 100);
-            }
-          }
-
-          const availableBalanceUsd = Math.max(0, Number(((creatorNetCents - reservedCents) / 100).toFixed(2)));
-          const validation = validateWithdrawalRequestInput({
-            amountUsd: req.body?.amountUsd,
-            availableBalanceUsd,
-            hasPayoutProfile: Boolean(payoutProfile?.method && payoutProfile?.account),
-            hasPendingWithdrawal,
-          });
-
-          if (!validation.valid || !validation.normalizedAmountUsd) {
-            const valErr: any = new Error(validation.error || 'Invalid withdrawal request.');
-            valErr.statusCode = 400;
-            valErr.code = validation.code || 'INVALID_WITHDRAWAL';
-            throw valErr;
-          }
-
-          const now = Date.now();
-          const record = {
-            id: requestId,
-            creatorUid: uid,
-            creatorEmail: req.user?.email || '',
-            amountUsd: validation.normalizedAmountUsd,
-            payoutMethod: payoutProfile.method,
-            payoutAccountMasked: String(payoutProfile.account).slice(0, 64),
-            status: 'pending_admin_review' as WithdrawalStatus,
-            createdAt: now,
-            updatedAt: now,
-          };
-
-          tx.set(adminDb.collection('withdrawalRequests').doc(requestId), record);
-          tx.set(
-            lockRef,
-            {
-              creatorUid: uid,
-              lastRequestId: requestId,
-              updatedAt: now,
-            },
-            { merge: true }
-          );
-
-          return {
-            record,
-            remainingBalanceUsd: Number((availableBalanceUsd - validation.normalizedAmountUsd).toFixed(2)),
-          };
+        const txResult = await createCreatorWithdrawalTransaction(getMonetizationDb(), {
+          uid,
+          email: req.user?.email || '',
+          amountUsd: req.body?.amountUsd,
+          idempotencyKey,
+          fallbackPayoutProfile,
         });
 
-        return res.status(201).json({
+        return res.status(txResult.replayed ? 200 : 201).json({
           success: true,
+          replayed: txResult.replayed,
           withdrawalRequest: txResult.record,
           availableBalanceUsd: txResult.remainingBalanceUsd,
         });
@@ -792,14 +757,20 @@ export function createManagementRouter(): express.Router {
         let adminLedgerAccessible = true;
         try {
           const [wSnap, lSnap] = await Promise.all([
-            adminDb.collection('withdrawalRequests').limit(100).get(),
-            adminDb.collection('revenueLedger').limit(100).get(),
+            adminDb.collection('withdrawalRequests').limit(500).get(),
+            adminDb.collection('revenueLedger').limit(1000).get(),
           ]);
           withdrawals = wSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
           ledger = lSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
         } catch {
           adminLedgerAccessible = false;
         }
+
+        const monetization = computePlatformAdminMonetizationOverview({
+          ledgerEntries: ledger,
+          withdrawalRequests: withdrawals,
+          channels,
+        });
 
         const totalViews =
           videos.reduce((acc, v) => acc + (Number(v.views) || 0), 0) +
@@ -809,7 +780,7 @@ export function createManagementRouter(): express.Router {
           (r) => !r.status || r.status === 'open' || r.status === 'pending'
         ).length;
         const pendingWithdrawalsCount = withdrawals.filter(
-          (w) => w.status === 'pending_admin_review'
+          (w) => w.status === 'pending_admin_review' || w.status === 'approved'
         ).length;
 
         return res.json({
@@ -824,12 +795,13 @@ export function createManagementRouter(): express.Router {
             totalViews,
             adminLedgerAccessible,
           },
+          monetization,
           reports: reports.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
           videos: videos.slice(0, 60),
           reels: reels.slice(0, 60),
           channels: channels.slice(0, 60),
           comments: comments.slice(0, 60),
-          withdrawals: withdrawals.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
+          withdrawals: monetization.paymentHistory,
           ledger: ledger.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
         });
       } catch (err: any) {
@@ -1114,39 +1086,37 @@ export function createManagementRouter(): express.Router {
     requireFirebaseAuth,
     requireAdminAuth,
     async (req: AdminAuthenticatedRequest, res: Response) => {
-      const { creatorUid, grossUsd, sourceType = 'ad_revenue', note = '' } = req.body || {};
-      if (typeof creatorUid !== 'string' || !isValidResourceId(creatorUid.trim())) {
-        return res.status(400).json({ error: 'Valid creatorUid is required.', code: 'INVALID_CREATOR' });
-      }
-
-      const parsedGross = typeof grossUsd === 'number' ? grossUsd : Number(grossUsd);
-      if (!Number.isFinite(parsedGross) || parsedGross <= 0 || parsedGross > 1_000_000) {
-        return res.status(400).json({ error: 'grossUsd must be between 0.01 and 1,000,000.', code: 'INVALID_AMOUNT' });
-      }
-
-      const allowedSources = new Set(['ad_revenue', 'reels_bonus', 'membership', 'manual_adjustment']);
-      if (typeof sourceType !== 'string' || !allowedSources.has(sourceType)) {
-        return res.status(400).json({ error: 'Invalid sourceType.', code: 'INVALID_SOURCE' });
-      }
-
-      const split = calculateRevenueSplitCents(parsedGross);
-      const entryId = `led-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-      const record = {
-        id: entryId,
-        creatorUid: creatorUid.trim(),
-        sourceType,
-        grossUsd: split.grossUsd,
-        creatorShareUsd: split.creatorShareUsd,
-        platformShareUsd: split.platformShareUsd,
-        note: typeof note === 'string' ? note.trim().slice(0, 300) : '',
-        creditedByUid: req.user?.uid || '',
-        createdAt: Date.now(),
-      };
+      const {
+        creatorUid,
+        grossUsd,
+        sourceType = 'ad_revenue',
+        note = '',
+        mediaId,
+        mediaType,
+        settlementStatus,
+        idempotencyKey,
+      } = req.body || {};
 
       try {
-        await adminDb.collection('revenueLedger').doc(entryId).set(record);
+        const record = await creditCreatorEarningsLedger(getMonetizationDb(), {
+          adminUid: req.user?.uid || '',
+          creatorUid,
+          grossUsd,
+          sourceType,
+          note,
+          mediaId,
+          mediaType,
+          settlementStatus,
+          idempotencyKey: idempotencyKey ?? req.headers['idempotency-key'],
+        });
         return res.status(201).json({ success: true, entry: record });
       } catch (err: any) {
+        if (typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500) {
+          return res.status(err.statusCode).json({
+            error: err.message,
+            code: err.code || 'ADMIN_LEDGER_VALIDATION_ERROR',
+          });
+        }
         if (isPermissionDeniedErr(err)) {
           return res.status(503).json({
             error:
@@ -1154,6 +1124,7 @@ export function createManagementRouter(): express.Router {
             code: 'FIRESTORE_ADMIN_PERMISSION_DENIED',
           });
         }
+        console.error('[Admin Monetization Credit Error]:', sanitizeLogError(err));
         return res.status(500).json({
           error: 'Failed to record creator earnings ledger entry.',
           code: 'ADMIN_LEDGER_ERROR',
@@ -1173,7 +1144,7 @@ export function createManagementRouter(): express.Router {
         return res.status(400).json({ error: 'Invalid withdrawal request ID.', code: 'INVALID_ID' });
       }
 
-      const { status, adminNote = '' } = req.body || {};
+      const { status, adminNote = '', paymentReference = '' } = req.body || {};
       const allowedStatuses = new Set<WithdrawalStatus>([
         'pending_admin_review',
         'approved',
@@ -1185,44 +1156,29 @@ export function createManagementRouter(): express.Router {
       }
 
       try {
-        const ref = adminDb.collection('withdrawalRequests').doc(requestId);
-        const updates = {
-          status: status as WithdrawalStatus,
-          adminNote: typeof adminNote === 'string' ? adminNote.trim().slice(0, 400) : '',
-          reviewedByUid: req.user?.uid || '',
-          updatedAt: Date.now(),
-        };
-
-        await adminDb.runTransaction(async (tx) => {
-          const snap = await tx.get(ref);
-          if (!snap.exists) {
-            const notFoundErr: any = new Error('Withdrawal request not found.');
-            notFoundErr.statusCode = 404;
-            notFoundErr.code = 'NOT_FOUND';
-            throw notFoundErr;
-          }
-
-          const currentStatus = snap.data()?.status;
-          const transition = isValidWithdrawalStatusTransition(currentStatus, status as WithdrawalStatus);
-          if (!transition.valid) {
-            const conflictErr: any = new Error(transition.reason || 'Invalid withdrawal status transition.');
-            conflictErr.statusCode = 409;
-            conflictErr.code = 'INVALID_STATUS_TRANSITION';
-            throw conflictErr;
-          }
-
-          tx.set(ref, updates, { merge: true });
+        const updated = await updateWithdrawalStatusTransaction(getMonetizationDb(), {
+          requestId,
+          nextStatus: status as WithdrawalStatus,
+          adminUid: req.user?.uid || '',
+          adminNote,
+          paymentReference,
         });
 
-        return res.json({ success: true, requestId, ...updates });
+        return res.json({ success: true, ...updated });
       } catch (err: any) {
+        if (err?.statusCode === 400) {
+          return res.status(400).json({
+            error: err.message || 'Invalid withdrawal update.',
+            code: err.code || 'INVALID_WITHDRAWAL_UPDATE',
+          });
+        }
         if (err?.statusCode === 404) {
           return res.status(404).json({ error: 'Withdrawal request not found.', code: 'NOT_FOUND' });
         }
         if (err?.statusCode === 409) {
           return res.status(409).json({
             error: err.message || 'Invalid withdrawal status transition.',
-            code: 'INVALID_STATUS_TRANSITION',
+            code: err.code || 'INVALID_STATUS_TRANSITION',
           });
         }
         if (isPermissionDeniedErr(err)) {

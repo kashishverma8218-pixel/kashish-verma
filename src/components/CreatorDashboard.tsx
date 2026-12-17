@@ -132,6 +132,8 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
   const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
   const [monetizeFilter, setMonetizeFilter] = useState<'all' | 'videos' | 'reels'>('all');
+  const [ledgerHistoryFilter, setLedgerHistoryFilter] = useState<'all' | 'video' | 'reel' | 'pending' | 'available'>('all');
+  const [withdrawalStatusFilter, setWithdrawalStatusFilter] = useState<'all' | 'pending_admin_review' | 'approved' | 'paid_manual' | 'rejected'>('all');
 
   const refreshMonetization = async () => {
     if (!auth.currentUser?.uid) {
@@ -186,7 +188,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
       });
       setPayoutSavedMsg(
         res.dedicatedCollectionSaved
-          ? 'Payout method verified and saved to your creator payout profile.'
+          ? `Payout method verified and saved (${res.payoutProfile.accountMasked || res.payoutProfile.method.toUpperCase()}).`
           : 'Payout method saved to your private account profile.'
       );
       await refreshMonetization();
@@ -199,16 +201,37 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 
   const handleRequestWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (withdrawSubmitting) return;
     setMonetizationError(null);
     setWithdrawMsg(null);
+
+    if (!monetizationSummary?.payoutProfile?.accountMasked) {
+      setMonetizationError('Save a verified payout method (UPI ID, Bank/IMPS, or PayPal) before requesting a withdrawal.');
+      return;
+    }
+
+    const numeric = parseFloat(withdrawAmount);
+    const minUsd = monetizationSummary?.minimumWithdrawalUsd ?? 100;
+    const availUsd = monetizationSummary?.verifiedLedger?.availableBalanceUsd ?? 0;
+    if (!Number.isFinite(numeric) || numeric < minUsd) {
+      setMonetizationError(`Minimum withdrawal threshold is ${formatUsdCurrency(minUsd)} USD.`);
+      return;
+    }
+    if (numeric > availUsd) {
+      setMonetizationError(
+        `Requested ${formatUsdCurrency(numeric)} USD exceeds your available balance of ${formatUsdCurrency(availUsd)} USD.`
+      );
+      return;
+    }
+
     setWithdrawSubmitting(true);
     try {
-      const numeric = parseFloat(withdrawAmount);
-      const res = await submitWithdrawalRequest(numeric);
+      const idemKey = `wd_req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      const res = await submitWithdrawalRequest(numeric, idemKey);
       setWithdrawMsg(
-        `Withdrawal request ${res.withdrawalRequest.id} submitted for owner approval (${formatUsdCurrency(
+        `Withdrawal request ${res.withdrawalRequest.id} submitted for owner review (${formatUsdCurrency(
           res.withdrawalRequest.amountUsd
-        )}).`
+        )} USD -> ${res.withdrawalRequest.payoutAccountMasked}).`
       );
       await refreshMonetization();
     } catch (err: any) {
@@ -671,6 +694,25 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     </div>
                   </div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#00CFE8] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('monetization')}
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[#155EEF]/30 bg-[var(--bg)] p-3.5 hover:border-[#713BFF]/50 hover:bg-[var(--card-hover)] transition-all text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white shadow-xs group-hover:scale-105 transition-transform">
+                      <DollarSign className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--ink)] truncate">Creator Monetization</div>
+                      <div className="text-[11px] text-[var(--ink-medium)] truncate tabular-nums">
+                        {formatUsdCurrency(monetizationSummary?.verifiedLedger?.availableBalanceUsd ?? 0)} available · 30/70 payouts
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--ink-medium)] group-hover:text-[#155EEF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all ml-2" />
                 </button>
 
                 <button
@@ -1533,10 +1575,18 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         const projectedReelsSplit = estimateEarningsFromViews(monetizedReelViews, 0.45);
         const ledger = monetizationSummary?.verifiedLedger;
         const availableBalanceUsd = ledger?.availableBalanceUsd ?? 0;
-        const verifiedCreatorNetUsd = ledger?.creatorNetUsd ?? 0;
+        const totalEarningsUsd = ledger?.totalEarningsUsd ?? ledger?.creatorNetUsd ?? 0;
+        const pendingEarningsUsd = ledger?.pendingEarningsUsd ?? 0;
+        const pendingLedgerUsd = ledger?.pendingLedgerUsd ?? 0;
+        const pendingWithdrawalsUsd = ledger?.pendingWithdrawalsUsd ?? 0;
+        const lifetimePaidUsd = ledger?.lifetimePaidUsd ?? 0;
         const verifiedGrossUsd = ledger?.grossEarnedUsd ?? 0;
         const verifiedPlatformUsd = ledger?.platformShareUsd ?? 0;
-        const withdrawnOrPendingUsd = ledger?.withdrawnOrPendingUsd ?? 0;
+        const videoEarningsUsd = ledger?.videoEarningsUsd ?? 0;
+        const reelsEarningsUsd = ledger?.reelsEarningsUsd ?? 0;
+        const mediaBreakdownMap = new Map(
+          (ledger?.mediaBreakdown || []).map((m) => [m.mediaId, m])
+        );
         const payoutThresholdUsd = monetizationSummary?.minimumWithdrawalUsd ?? MIN_WITHDRAWAL_THRESHOLD_USD;
         const payoutThresholdPct = Math.min(100, Math.round((availableBalanceUsd / payoutThresholdUsd) * 100));
         const calcSplit = calculateRevenueSplit(calcEarningsInput);
@@ -1550,6 +1600,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             views: v.views || 0,
             monetized: v.monetizationEnabled !== false,
             rpm: 2.5,
+            verifiedMedia: mediaBreakdownMap.get(v.id),
             rawVideo: v,
             rawReel: undefined,
           })),
@@ -1561,6 +1612,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             views: r.views || 0,
             monetized: r.monetizationEnabled !== false,
             rpm: 0.45,
+            verifiedMedia: mediaBreakdownMap.get(r.id),
             rawVideo: undefined,
             rawReel: r,
           })),
@@ -1568,13 +1620,32 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           monetizeFilter === 'all' ? true : monetizeFilter === 'videos' ? item.kind === 'video' : item.kind === 'reel'
         );
 
+        const filteredLedgerEntries = (ledger?.entries || []).filter((entry) => {
+          if (ledgerHistoryFilter === 'all') return true;
+          if (ledgerHistoryFilter === 'pending') return entry.settlementStatus === 'pending';
+          if (ledgerHistoryFilter === 'available') return entry.settlementStatus !== 'pending';
+          if (ledgerHistoryFilter === 'reel') return entry.mediaType === 'reel' || entry.sourceType === 'reels_bonus';
+          return entry.mediaType === 'video' || (entry.mediaType !== 'reel' && entry.sourceType !== 'reels_bonus');
+        });
+
+        const filteredWithdrawals = (monetizationSummary?.withdrawalRequests || []).filter((w) =>
+          withdrawalStatusFilter === 'all' ? true : w.status === withdrawalStatusFilter
+        );
+
+        const hasActiveWithdrawal = (monetizationSummary?.withdrawalRequests || []).some(
+          (w) => w.status === 'pending_admin_review' || w.status === 'approved'
+        );
+        const paidCount = (monetizationSummary?.withdrawalRequests || []).filter(
+          (w) => w.status === 'paid_manual'
+        ).length;
+
         return (
           <div className="space-y-6">
             {/* Partner Program Header Banner */}
-            <div className="rounded-3xl border border-emerald-500/30 bg-[var(--surface)] p-6">
+            <div className="rounded-3xl border border-[#155EEF]/35 bg-[var(--surface)] p-5 sm:p-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-start sm:items-center gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/25">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white shadow-lg shadow-[#155EEF]/25">
                     <Award className="h-6 w-6" />
                   </div>
                   <div>
@@ -1583,20 +1654,21 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         {t('monetization.title', 'Creator Monetization & Partner Program')}
                       </h2>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
                           auth.currentUser
                             ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                             : 'bg-amber-500/15 text-amber-500'
                         }`}
                       >
                         {auth.currentUser
-                          ? 'Verified Ledger Synced'
+                          ? 'Server-Verified Ledger'
                           : 'Sign In Required for Payouts'}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                      {t('monetization.subtitle', 'Track eligibility, verified earnings ledger & 30/70 payouts')} ·{' '}
-                      <strong className="text-emerald-500">30% Creator</strong> / <strong className="text-[var(--ink)]">70% Platform</strong>.
+                      {t('monetization.subtitle', 'Track verified earnings, video & reels revenue split & payouts')} ·{' '}
+                      <strong className="text-[#155EEF] dark:text-[#00CFE8]">30% Creator</strong> /{' '}
+                      <strong className="text-[#713BFF] dark:text-[#A78BFA]">70% VIO Owner</strong>.
                     </p>
                   </div>
                 </div>
@@ -1627,65 +1699,112 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               </div>
             )}
 
-            {/* KPI Summary: Verified Ledger vs Illustrative Projections */}
+            {/* 4 Core Financial KPI Cards: Total, Pending, Available, Lifetime Paid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/[0.06] p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-500">
-                  <span>Verified Payable Balance</span>
-                  <Wallet className="h-4 w-4 text-emerald-500" />
+              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                  <span>Total Earnings (30%)</span>
+                  <TrendingUp className="h-4 w-4 text-[#713BFF]" />
                 </div>
-                <div className="mt-2 text-2xl font-black tabular-nums text-emerald-500">
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
+                  {formatUsdCurrency(totalEarningsUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  Gross {formatUsdCurrency(verifiedGrossUsd)} · 70% VIO: {formatUsdCurrency(verifiedPlatformUsd)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-500/35 bg-[var(--surface)] p-5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-500">
+                  <span>Pending Earnings</span>
+                  <Clock className="h-4 w-4 text-amber-500" />
+                </div>
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-amber-500">
+                  {formatUsdCurrency(pendingEarningsUsd)}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                  Hold: {formatUsdCurrency(pendingLedgerUsd)} · In Review: {formatUsdCurrency(pendingWithdrawalsUsd)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#155EEF]/50 bg-[#155EEF]/[0.07] p-5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#155EEF] dark:text-[#00CFE8]">
+                  <span>Available Balance</span>
+                  <Wallet className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                </div>
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-[#155EEF] dark:text-[#00CFE8]">
                   {formatUsdCurrency(availableBalanceUsd)}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  {formatUsdCurrency(verifiedCreatorNetUsd)} lifetime 30% net · {formatUsdCurrency(withdrawnOrPendingUsd)} withdrawn/pending
+                  {availableBalanceUsd >= payoutThresholdUsd
+                    ? 'Eligible for withdrawal review (USD)'
+                    : `${formatUsdCurrency(Math.max(0, payoutThresholdUsd - availableBalanceUsd))} USD more to $100.00 USD min`}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Verified Gross / Platform</span>
-                  <DollarSign className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+              <div className="rounded-2xl border border-emerald-500/35 bg-[var(--surface)] p-5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-emerald-500">
+                  <span>Lifetime Paid</span>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 </div>
-                <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {formatUsdCurrency(verifiedGrossUsd)}
+                <div className="mt-2 text-2xl font-black font-mono tabular-nums text-emerald-500">
+                  {formatUsdCurrency(lifetimePaidUsd)}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  70% platform share: {formatUsdCurrency(verifiedPlatformUsd)}
+                  {paidCount} settled {paidCount === 1 ? 'payout' : 'payouts'} (UPI / Bank / PayPal)
                 </p>
               </div>
+            </div>
 
-              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Watch Ads Projection</span>
-                  <Play className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+            {/* Video-wise & Reels-wise Earnings Summary Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                    <Play className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                    <span>Verified Long Videos Earnings (30%)</span>
+                  </div>
+                  <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
+                    {formatUsdCurrency(videoEarningsUsd)}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                    {channelVideos.length} videos · Advisory est: {projectedWatchSplit.formattedCreatorShare} ({monetizedVideoViews.toLocaleString()} views)
+                  </p>
                 </div>
-                <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {projectedWatchSplit.formattedCreatorShare}
+                <div className="rounded-xl bg-[#155EEF]/10 px-3 py-2 text-right">
+                  <div className="text-[10px] font-bold uppercase text-[#155EEF] dark:text-[#00CFE8]">Videos</div>
+                  <div className="text-sm font-black font-mono tabular-nums text-[var(--ink)]">
+                    {(ledger?.mediaBreakdown || []).filter((m) => m.mediaType === 'video').length}
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  Advisory RPM est. only · {monetizedVideoViews.toLocaleString()} views
-                </p>
               </div>
 
-              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 shadow-xs">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Reels Ads Projection</span>
-                  <Clapperboard className="h-4 w-4 text-[#00CFE8]" />
+              <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5 flex items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
+                    <Clapperboard className="h-4 w-4 text-[#713BFF] dark:text-[#A78BFA]" />
+                    <span>Verified Reels Earnings (30%)</span>
+                  </div>
+                  <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
+                    {formatUsdCurrency(reelsEarningsUsd)}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
+                    {channelReels.length} reels · Advisory est: {projectedReelsSplit.formattedCreatorShare} ({monetizedReelViews.toLocaleString()} views)
+                  </p>
                 </div>
-                <div className="mt-2 text-2xl font-black tabular-nums text-[var(--ink)]">
-                  {projectedReelsSplit.formattedCreatorShare}
+                <div className="rounded-xl bg-[#713BFF]/10 px-3 py-2 text-right">
+                  <div className="text-[10px] font-bold uppercase text-[#713BFF] dark:text-[#A78BFA]">Reels</div>
+                  <div className="text-sm font-black font-mono tabular-nums text-[var(--ink)]">
+                    {(ledger?.mediaBreakdown || []).filter((m) => m.mediaType === 'reel').length}
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  Advisory RPM est. only · {monetizedReelViews.toLocaleString()} views
-                </p>
               </div>
             </div>
 
             {/* Dual-Tier Eligibility + Payout Setup & Withdrawal Request */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Eligibility Progress Trackers */}
-              <div className="lg:col-span-7 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs space-y-5">
+              <div className="lg:col-span-7 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 space-y-5">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--ink-faint)]">
                   <div>
                     <h3 className="text-sm font-bold text-[var(--ink)]">
@@ -1707,7 +1826,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <span className="text-xs font-bold text-[var(--ink)]">
                       Tier 1: Fan Funding, Memberships & Super Thanks
                     </span>
-                    <span className="text-[11px] font-bold text-[#00CFE8] tabular-nums">
+                    <span className="text-[11px] font-bold text-[#155EEF] dark:text-[#00CFE8] tabular-nums">
                       500 followers · 3 uploads
                     </span>
                   </div>
@@ -1720,7 +1839,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                        <div className="h-full bg-[#00CFE8] rounded-full transition-all" style={{ width: `${tier1SubsPct}%` }} />
+                        <div className="h-full bg-[#155EEF] rounded-full transition-all" style={{ width: `${tier1SubsPct}%` }} />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1756,7 +1875,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <span className="text-xs font-bold text-[var(--ink)]">
                       Tier 2: Watch Page & Reels Feed Ad Revenue
                     </span>
-                    <span className="text-[11px] font-bold text-emerald-500 tabular-nums">
+                    <span className="text-[11px] font-bold text-[#713BFF] dark:text-[#A78BFA] tabular-nums">
                       1,000 followers · 4K hrs or 10M Reels
                     </span>
                   </div>
@@ -1769,7 +1888,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-[var(--surface)] overflow-hidden">
-                        <div className="h-full bg-[#155EEF] rounded-full transition-all" style={{ width: `${tier2SubsPct}%` }} />
+                        <div className="h-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] rounded-full transition-all" style={{ width: `${tier2SubsPct}%` }} />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1801,36 +1920,38 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               </div>
 
               {/* $100 Payout Threshold, Payout Profile & Withdrawal Request Form */}
-              <div className="lg:col-span-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs flex flex-col justify-between space-y-5">
+              <div className="lg:col-span-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 flex flex-col justify-between space-y-5">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-emerald-500" />
+                      <CreditCard className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                       <span>Payout Profile & Withdrawal</span>
                     </h3>
-                    <span className="rounded-lg bg-[var(--bg)] border border-[var(--ink-faint)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)]">
-                      Min {formatUsdCurrency(payoutThresholdUsd)}
+                    <span className="rounded-lg bg-[var(--bg)] border border-[var(--ink-faint)] px-2.5 py-1 text-[11px] font-bold tabular-nums text-[var(--ink)]">
+                      Min {formatUsdCurrency(payoutThresholdUsd)} USD
                     </span>
                   </div>
 
                   {/* $100 Threshold Meter against Verified Payable Balance */}
                   <div className="rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[var(--ink-medium)]">Verified Threshold</span>
+                      <span className="font-semibold text-[var(--ink-medium)]">Available for Withdrawal (USD)</span>
                       <span className="font-mono font-black tabular-nums text-[var(--ink)]">
-                        {formatUsdCurrency(availableBalanceUsd)} / {formatUsdCurrency(payoutThresholdUsd)}
+                        {formatUsdCurrency(availableBalanceUsd)} / {formatUsdCurrency(payoutThresholdUsd)} USD
                       </span>
                     </div>
                     <div className="h-3 w-full rounded-full bg-[var(--surface)] overflow-hidden border border-[var(--ink-faint)]">
                       <div
-                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
+                        className="h-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] transition-all duration-300"
                         style={{ width: `${payoutThresholdPct}%` }}
                       />
                     </div>
                     <p className="text-[11px] text-[var(--ink-medium)] tabular-nums">
-                      {availableBalanceUsd >= payoutThresholdUsd
-                        ? 'Verified payable balance meets the $100.00 minimum. You may submit a withdrawal request for owner approval.'
-                        : `${payoutThresholdPct}% towards the $100.00 minimum verified payable threshold.`}
+                      {hasActiveWithdrawal
+                        ? 'You currently have a withdrawal awaiting review or manual payout settlement.'
+                        : availableBalanceUsd >= payoutThresholdUsd
+                        ? 'Available balance meets the $100.00 USD minimum. Submit a withdrawal request below.'
+                        : `${payoutThresholdPct}% towards the $100.00 USD minimum verified payout threshold.`}
                     </p>
                   </div>
 
@@ -1844,7 +1965,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     )}
 
                     <div>
-                      <span className="block text-xs font-semibold text-[var(--ink)] mb-1.5">Select Method</span>
+                      <span className="block text-xs font-semibold text-[var(--ink)] mb-1.5">Payout Method</span>
                       <div className="grid grid-cols-3 gap-2">
                         {[
                           { id: 'upi' as const, label: 'UPI (India)' },
@@ -1855,9 +1976,9 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             key={m.id}
                             type="button"
                             onClick={() => setPayoutMethod(m.id)}
-                            className={`min-h-[38px] rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                            className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                               payoutMethod === m.id
-                                ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                                ? 'border-[#155EEF] bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
                             }`}
                           >
@@ -1868,13 +1989,20 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     </div>
 
                     <div>
-                      <label htmlFor="payout-account" className="block text-xs font-semibold text-[var(--ink)] mb-1">
-                        {payoutMethod === 'upi'
-                          ? 'UPI ID'
-                          : payoutMethod === 'bank'
-                          ? 'Bank Account / IFSC'
-                          : 'PayPal Email'}
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label htmlFor="payout-account" className="block text-xs font-semibold text-[var(--ink)]">
+                          {payoutMethod === 'upi'
+                            ? 'UPI ID'
+                            : payoutMethod === 'bank'
+                            ? 'Bank Account / IFSC'
+                            : 'PayPal Email'}
+                        </label>
+                        {monetizationSummary?.payoutProfile?.accountMasked && (
+                          <span className="text-[10px] font-mono text-[var(--ink-medium)]">
+                            Saved: {monetizationSummary.payoutProfile.accountMasked}
+                          </span>
+                        )}
+                      </div>
                       <input
                         id="payout-account"
                         type="text"
@@ -1888,7 +2016,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             ? 'Account Number · IFSC'
                             : 'payout-email@domain.com'
                         }
-                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                       />
                     </div>
 
@@ -1902,7 +2030,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                         value={payoutHolderName}
                         onChange={(e) => setPayoutHolderName(e.target.value)}
                         placeholder="Legal beneficiary name"
-                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
+                        className="w-full min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2 text-base sm:text-xs text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                       />
                     </div>
 
@@ -1928,111 +2056,225 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <input
                         type="number"
                         min={payoutThresholdUsd}
+                        max={Math.max(payoutThresholdUsd, availableBalanceUsd)}
                         step="0.01"
                         value={withdrawAmount}
                         onChange={(e) => setWithdrawAmount(e.target.value)}
                         aria-label="Withdrawal amount in USD"
-                        className="w-28 min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs font-bold tabular-nums text-[var(--ink)]"
+                        className="w-28 min-h-[40px] rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3 py-2 text-xs font-mono font-bold tabular-nums text-[var(--ink)]"
                       />
                       <button
                         type="submit"
                         disabled={
                           withdrawSubmitting ||
                           !auth.currentUser ||
+                          !monetizationSummary?.payoutProfile?.accountMasked ||
+                          hasActiveWithdrawal ||
                           availableBalanceUsd < payoutThresholdUsd
                         }
-                        className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 disabled:opacity-45 transition-colors cursor-pointer"
+                        className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white text-xs font-bold hover:opacity-95 disabled:opacity-45 transition-opacity cursor-pointer"
                       >
                         {withdrawSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        <span>Request Payout Review</span>
+                        <span>
+                          {hasActiveWithdrawal
+                            ? 'Payout In Review'
+                            : !monetizationSummary?.payoutProfile?.accountMasked
+                            ? 'Save Payout Profile First'
+                            : 'Request Withdrawal'}
+                        </span>
                       </button>
                     </div>
                     <p className="text-[11px] text-[var(--ink-medium)]">
-                      All withdrawal requests enter owner review (`pending_admin_review`) before settlement.
+                      Earnings and the $100.00 USD minimum threshold are tracked in USD. For Indian UPI / IMPS payouts, the owner settles the INR equivalent manually and records your UTR before marking the request paid.
                     </p>
                   </form>
                 </div>
               </div>
             </div>
 
-            {/* Verified Ledger & Withdrawal History */}
+            {/* Earnings Transaction History & Withdrawal Status */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex items-center justify-between">
+                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                    Verified Revenue Ledger ({ledger?.entries.length || 0})
+                    Earnings Transaction History ({filteredLedgerEntries.length})
                   </h3>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { id: 'all' as const, label: 'All' },
+                      { id: 'video' as const, label: 'Videos' },
+                      { id: 'reel' as const, label: 'Reels' },
+                      { id: 'pending' as const, label: 'Pending' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setLedgerHistoryFilter(f.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                          ledgerHistoryFilter === f.id
+                            ? 'bg-[#155EEF] text-white'
+                            : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                {!ledger || ledger.entries.length === 0 ? (
+                {filteredLedgerEntries.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
-                    No verified ledger entries recorded yet.
+                    No matching verified earnings transactions yet.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[var(--ink-faint)]">
-                    {ledger.entries.map((entry) => (
-                      <div key={entry.id} className="p-4 flex items-center justify-between gap-3 text-xs">
-                        <div>
-                          <div className="font-bold text-[var(--ink)] capitalize">
-                            {entry.sourceType.replace(/_/g, ' ')}
+                  <div className="divide-y divide-[var(--ink-faint)] max-h-[380px] overflow-y-auto">
+                    {filteredLedgerEntries.map((entry) => {
+                      const isPendingEntry = entry.settlementStatus === 'pending';
+                      const dateLabel = entry.createdAt
+                        ? new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                        : 'Recent';
+                      return (
+                        <div key={entry.id} className="p-4 flex items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-[var(--ink)] capitalize">
+                                {entry.sourceType.replace(/_/g, ' ')}
+                              </span>
+                              {entry.mediaType && (
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                    entry.mediaType === 'reel'
+                                      ? 'bg-[#713BFF]/15 text-[#713BFF] dark:text-[#A78BFA]'
+                                      : 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                                  }`}
+                                >
+                                  {entry.mediaType}
+                                </span>
+                              )}
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  isPendingEntry
+                                    ? 'bg-amber-500/15 text-amber-500'
+                                    : 'bg-emerald-500/15 text-emerald-500'
+                                }`}
+                              >
+                                {isPendingEntry ? 'pending' : 'available'}
+                              </span>
+                            </div>
+                            {entry.mediaTitle && (
+                              <div className="text-[11px] font-semibold text-[var(--ink)] truncate mt-0.5">
+                                {entry.mediaTitle}
+                              </div>
+                            )}
+                            <div className="text-[11px] text-[var(--ink-medium)] truncate">
+                              {dateLabel}{entry.note ? ` · ${entry.note}` : ''}
+                            </div>
                           </div>
-                          {entry.note && <div className="text-[11px] text-[var(--ink-medium)]">{entry.note}</div>}
+                          <div className="text-right font-mono tabular-nums shrink-0">
+                            <div className={`font-black ${isPendingEntry ? 'text-amber-500' : 'text-emerald-500'}`}>
+                              +{formatUsdCurrency(entry.creatorShareUsd)}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-medium)]">
+                              Gross {formatUsdCurrency(entry.grossUsd)}
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-right tabular-nums">
-                          <div className="font-black text-emerald-500">
-                            +{formatUsdCurrency(entry.creatorShareUsd)}
-                          </div>
-                          <div className="text-[11px] text-[var(--ink-medium)]">
-                            Gross {formatUsdCurrency(entry.grossUsd)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
               <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex items-center justify-between">
+                <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                    Withdrawal Requests ({monetizationSummary?.withdrawalRequests.length || 0})
+                    Withdrawal Status & History ({filteredWithdrawals.length})
                   </h3>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { id: 'all' as const, label: 'All' },
+                      { id: 'pending_admin_review' as const, label: 'Pending' },
+                      { id: 'approved' as const, label: 'Approved' },
+                      { id: 'paid_manual' as const, label: 'Paid' },
+                      { id: 'rejected' as const, label: 'Rejected' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setWithdrawalStatusFilter(f.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                          withdrawalStatusFilter === f.id
+                            ? 'bg-[#713BFF] text-white'
+                            : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                {!monetizationSummary || monetizationSummary.withdrawalRequests.length === 0 ? (
+                {filteredWithdrawals.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[var(--ink-medium)]">
-                    No withdrawal requests submitted yet.
+                    No withdrawal requests matching this filter.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[var(--ink-faint)]">
-                    {monetizationSummary.withdrawalRequests.map((reqItem) => (
-                      <div key={reqItem.id} className="p-4 flex items-center justify-between gap-3 text-xs">
-                        <div>
-                          <div className="font-bold text-[var(--ink)] tabular-nums">
-                            {formatUsdCurrency(reqItem.amountUsd)} · {reqItem.payoutMethod.toUpperCase()}
+                  <div className="divide-y divide-[var(--ink-faint)] max-h-[380px] overflow-y-auto">
+                    {filteredWithdrawals.map((reqItem) => {
+                      const statusStyle =
+                        reqItem.status === 'paid_manual'
+                          ? 'bg-emerald-500/15 text-emerald-500'
+                          : reqItem.status === 'approved'
+                          ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                          : reqItem.status === 'rejected'
+                          ? 'bg-rose-500/15 text-rose-500'
+                          : 'bg-amber-500/15 text-amber-500';
+                      const dateLabel = reqItem.createdAt
+                        ? new Date(reqItem.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                        : '';
+                      return (
+                        <div key={reqItem.id} className="p-4 flex items-start justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-bold text-[var(--ink)] font-mono tabular-nums">
+                              {formatUsdCurrency(reqItem.amountUsd)} · {reqItem.payoutMethod.toUpperCase()}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-medium)] font-mono">
+                              {reqItem.payoutAccountMasked}{dateLabel ? ` · ${dateLabel}` : ''}
+                            </div>
+                            {reqItem.paymentReference && (
+                              <div className="text-[11px] text-emerald-500 font-mono mt-0.5">
+                                Ref: {reqItem.paymentReference}
+                              </div>
+                            )}
+                            {reqItem.adminNote && (
+                              <div className="text-[11px] text-[var(--ink-medium)] mt-0.5">
+                                Note: {reqItem.adminNote}
+                              </div>
+                            )}
                           </div>
-                          <div className="text-[11px] text-[var(--ink-medium)]">
-                            {reqItem.payoutAccountMasked}
-                          </div>
+                          <span className={`rounded-md px-2.5 py-0.5 text-[10px] font-bold uppercase shrink-0 ${statusStyle}`}>
+                            {reqItem.status === 'paid_manual'
+                              ? 'Paid'
+                              : reqItem.status === 'pending_admin_review'
+                              ? 'Pending Review'
+                              : reqItem.status}
+                          </span>
                         </div>
-                        <span className="rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8] px-2.5 py-0.5 text-[10px] font-bold uppercase">
-                          {reqItem.status.replace(/_/g, ' ')}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
             </div>
 
             {/* Interactive Revenue Split Simulator (Advisory Only) */}
-            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 shadow-xs space-y-4">
+            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--ink-faint)]">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-emerald-500" />
+                    <DollarSign className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
                     Interactive Revenue Split Simulator (30% Creator / 70% Platform)
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Projection tool only — calculate creator (30%) and platform (70%) shares for any hypothetical gross amount.
+                    Projection tool only — calculate creator (30%) and platform (70%) shares for any gross amount.
                   </p>
                 </div>
 
@@ -2042,9 +2284,9 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       key={amt}
                       type="button"
                       onClick={() => setCalcEarningsInput(amt)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
                         calcEarningsInput === amt
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-[#155EEF] text-white'
                           : 'bg-[var(--bg)] hover:bg-[var(--card-hover)] border border-[var(--ink-faint)] text-[var(--ink)]'
                       }`}
                     >
@@ -2067,22 +2309,22 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       step="50"
                       value={calcEarningsInput}
                       onChange={(e) => setCalcEarningsInput(Math.max(0, parseFloat(e.target.value) || 0))}
-                      className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-8 pr-4 py-2 text-base sm:text-sm font-bold tabular-nums text-[var(--ink)] focus:border-emerald-500 focus:outline-none"
+                      className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-8 pr-4 py-2 text-base sm:text-sm font-mono font-bold tabular-nums text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
                     />
                   </div>
 
                   <div className="mt-4 space-y-1.5">
                     <div className="flex justify-between text-xs font-bold tabular-nums">
-                      <span className="text-emerald-500">
+                      <span className="text-[#155EEF] dark:text-[#00CFE8]">
                         Creator Share: 30% ({calcSplit.formattedCreatorShare})
                       </span>
                       <span className="text-[var(--ink-medium)]">
-                        Platform Owner: 70% ({calcSplit.formattedPlatformShare})
+                        VIO Owner: 70% ({calcSplit.formattedPlatformShare})
                       </span>
                     </div>
                     <div className="h-3 w-full rounded-full bg-[var(--bg)] border border-[var(--ink-faint)] overflow-hidden flex">
-                      <div style={{ width: '30%' }} className="h-full bg-emerald-500 transition-all duration-300" />
-                      <div style={{ width: '70%' }} className="h-full bg-[var(--ink-medium)]/50 transition-all duration-300" />
+                      <div style={{ width: '30%' }} className="h-full bg-[#155EEF] transition-all duration-300" />
+                      <div style={{ width: '70%' }} className="h-full bg-[#713BFF]/60 transition-all duration-300" />
                     </div>
                   </div>
                 </div>
@@ -2090,29 +2332,29 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <div className="rounded-2xl bg-[var(--bg)] p-4 border border-[var(--ink-faint)] space-y-2.5 text-xs">
                   <div className="flex justify-between py-1 border-b border-[var(--ink-faint)]">
                     <span className="text-[var(--ink-medium)]">Simulated Gross:</span>
-                    <span className="font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedTotal}</span>
+                    <span className="font-mono font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedTotal}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-[var(--ink-faint)] text-emerald-500">
+                  <div className="flex justify-between py-1 border-b border-[var(--ink-faint)] text-[#155EEF] dark:text-[#00CFE8]">
                     <span className="font-semibold">Creator Share (30%):</span>
-                    <span className="font-black tabular-nums">{calcSplit.formattedCreatorShare}</span>
+                    <span className="font-mono font-black tabular-nums">{calcSplit.formattedCreatorShare}</span>
                   </div>
                   <div className="flex justify-between py-1 text-[var(--ink-medium)]">
-                    <span>Platform Owner Share (70%):</span>
-                    <span className="font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedPlatformShare}</span>
+                    <span>VIO Owner Share (70%):</span>
+                    <span className="font-mono font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedPlatformShare}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Video & Reel Monetization Controls Table */}
-            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs overflow-hidden">
+            {/* Video-wise & Reels-wise Earnings + Monetization Controls Table */}
+            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
               <div className="p-5 border-b border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--ink)]">
-                    Videos & Reels Monetization Preferences
+                    Video-wise & Reels-wise Verified Earnings & Controls
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Enable or pause monetization per upload (table shows advisory RPM projections, not payable cash).
+                    Server-verified 30% creator earnings per upload alongside advisory RPM estimates and monetization toggles.
                   </p>
                 </div>
 
@@ -2128,7 +2370,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       onClick={() => setMonetizeFilter(f.id)}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         monetizeFilter === f.id
-                          ? 'bg-[var(--ink)] text-[var(--bg)]'
+                          ? 'bg-[#155EEF] text-white'
                           : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
                       }`}
                     >
@@ -2144,83 +2386,93 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <tr>
                       <th className="p-3.5 pl-5">Content</th>
                       <th className="p-3.5">Format</th>
-                      <th className="p-3.5">Views</th>
-                      <th className="p-3.5">Est. Gross</th>
-                      <th className="p-3.5 text-emerald-600 dark:text-emerald-400">Est. Creator 30%</th>
-                      <th className="p-3.5">Est. Platform 70%</th>
+                      <th className="p-3.5 text-right">Views</th>
+                      <th className="p-3.5 text-right">Verified Gross</th>
+                      <th className="p-3.5 text-right text-[#155EEF] dark:text-[#00CFE8]">Verified 30%</th>
+                      <th className="p-3.5 text-right">Est. RPM Split</th>
                       <th className="p-3.5 pr-5 text-right">Monetization</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--ink-faint)]">
-                    {unifiedItems.map((item) => {
-                      const vSplit = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
-                      return (
-                        <tr key={`${item.kind}-${item.id}`} className="hover:bg-[var(--card-hover)] transition-colors">
-                          <td className="p-3.5 pl-5">
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={item.poster || FALLBACK_POSTER}
-                                alt=""
-                                referrerPolicy="no-referrer"
-                                onError={(e) => {
-                                  const target = e.currentTarget;
-                                  if (target.src !== FALLBACK_POSTER) target.src = FALLBACK_POSTER;
-                                }}
-                                className={`rounded-lg object-cover ring-1 ring-[var(--ink-faint)] shrink-0 ${
-                                  item.kind === 'reel' ? 'h-12 w-8' : 'h-10 w-16'
+                    {unifiedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                          No videos or reels uploaded yet. Publish content to track per-upload monetization.
+                        </td>
+                      </tr>
+                    ) : (
+                      unifiedItems.map((item) => {
+                        const vSplit = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
+                        const verifiedGross = item.verifiedMedia?.grossUsd ?? 0;
+                        const verifiedCreator = item.verifiedMedia?.creatorShareUsd ?? 0;
+                        return (
+                          <tr key={`${item.kind}-${item.id}`} className="hover:bg-[var(--card-hover)] transition-colors">
+                            <td className="p-3.5 pl-5">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={item.poster || FALLBACK_POSTER}
+                                  alt=""
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    const target = e.currentTarget;
+                                    if (target.src !== FALLBACK_POSTER) target.src = FALLBACK_POSTER;
+                                  }}
+                                  className={`rounded-lg object-cover ring-1 ring-[var(--ink-faint)] shrink-0 ${
+                                    item.kind === 'reel' ? 'h-12 w-8' : 'h-10 w-16'
+                                  }`}
+                                />
+                                <span className="font-bold text-[var(--ink)] line-clamp-1 max-w-[200px]">
+                                  {item.title}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <span
+                                className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  item.kind === 'reel'
+                                    ? 'bg-[#713BFF]/15 text-[#713BFF] dark:text-[#A78BFA]'
+                                    : 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 }`}
-                              />
-                              <span className="font-bold text-[var(--ink)] line-clamp-1 max-w-[200px]">
-                                {item.title}
+                              >
+                                {item.kind === 'reel' ? 'Reel' : 'Video'}
                               </span>
-                            </div>
-                          </td>
-                          <td className="p-3.5">
-                            <span
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                item.kind === 'reel'
-                                  ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
-                                  : 'bg-[#00CFE8]/15 text-[#00CFE8]'
-                              }`}
-                            >
-                              {item.kind === 'reel' ? 'Reel' : 'Video'}
-                            </span>
-                          </td>
-                          <td className="p-3.5 tabular-nums text-[var(--ink-medium)]">
-                            {item.views.toLocaleString()}
-                          </td>
-                          <td className="p-3.5 font-bold tabular-nums text-[var(--ink)]">
-                            {vSplit.formattedTotal}
-                          </td>
-                          <td className="p-3.5 font-black tabular-nums text-emerald-500">
-                            {vSplit.formattedCreatorShare}
-                          </td>
-                          <td className="p-3.5 font-medium tabular-nums text-[var(--ink-medium)]">
-                            {vSplit.formattedPlatformShare}
-                          </td>
-                          <td className="p-3.5 pr-5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (item.kind === 'video' && item.rawVideo) {
-                                  onUpdateVideo({ ...item.rawVideo, monetizationEnabled: !item.monetized });
-                                } else if (item.kind === 'reel' && item.rawReel && onUpdateReel) {
-                                  onUpdateReel({ ...item.rawReel, monetizationEnabled: !item.monetized });
-                                }
-                              }}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                                item.monetized
-                                  ? 'bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'
-                                  : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              <DollarSign className="h-3 w-3" />
-                              <span>{item.monetized ? 'Enabled' : 'Off'}</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                            </td>
+                            <td className="p-3.5 text-right font-mono tabular-nums text-[var(--ink-medium)]">
+                              {item.views.toLocaleString()}
+                            </td>
+                            <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[var(--ink)]">
+                              {formatUsdCurrency(verifiedGross)}
+                            </td>
+                            <td className="p-3.5 text-right font-mono font-black tabular-nums text-emerald-500">
+                              {formatUsdCurrency(verifiedCreator)}
+                            </td>
+                            <td className="p-3.5 text-right font-mono font-medium tabular-nums text-[var(--ink-medium)]">
+                              {vSplit.formattedCreatorShare}
+                            </td>
+                            <td className="p-3.5 pr-5 text-right">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (item.kind === 'video' && item.rawVideo) {
+                                    onUpdateVideo({ ...item.rawVideo, monetizationEnabled: !item.monetized });
+                                  } else if (item.kind === 'reel' && item.rawReel && onUpdateReel) {
+                                    onUpdateReel({ ...item.rawReel, monetizationEnabled: !item.monetized });
+                                  }
+                                }}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                                  item.monetized
+                                    ? 'bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'
+                                    : 'bg-[var(--bg)] text-[var(--ink-medium)] border border-[var(--ink-faint)] hover:text-[var(--ink)]'
+                                }`}
+                              >
+                                <DollarSign className="h-3 w-3" />
+                                <span>{item.monetized ? 'Enabled' : 'Off'}</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>

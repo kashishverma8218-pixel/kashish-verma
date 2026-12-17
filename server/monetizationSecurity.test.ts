@@ -5,12 +5,36 @@ import {
   OWNER_ADMIN_EMAIL,
   MIN_WITHDRAWAL_USD,
   calculateRevenueSplitCents,
+  computeCreatorMonetizationSummary,
+  computePlatformAdminMonetizationOverview,
+  maskPayoutAccount,
   validatePayoutProfileInput,
+  validatePaymentReference,
   validateWithdrawalRequestInput,
   isValidWithdrawalStatusTransition,
   isVerifiedOwnerOrClaimAdmin,
 } from './monetizationHelpers';
 import {
+  createCreatorWithdrawalTransaction,
+  creditCreatorEarningsLedger,
+  FirestoreDbLike,
+  updateWithdrawalStatusTransaction,
+} from './monetizationService';
+import { requireAdminAuth } from './managementRoutes';
+import {
+  VERIFIED_FIRESTORE_DATABASE_ID,
+  VERIFIED_GCP_PROJECT_ID,
+  VERIFIED_STORAGE_BUCKET,
+  VERIFIED_TRANSCODER_LOCATION,
+  isValidFirestoreDatabaseId,
+  isValidGcsBucketName,
+  parseCorsAllowedOrigins,
+  resolveAppCheckEnforcement,
+  resolvePlaybackTokenSecret,
+  resolveServerEnvironmentConfig,
+} from './config';
+import {
+  isFirestoreAdminFallbackError,
   isSafeAssetOrHttpsUrl,
   isOriginAllowedByPolicy,
   isValidResourceId,
@@ -18,7 +42,9 @@ import {
 } from './securityHelpers';
 import {
   createPlaybackToken,
+  isAuthorizedForMedia,
   isOwnedMediaObjectPath,
+  lookupMediaRecord,
   resolveFallbackMediaUrl,
   rewriteHlsPlaylist,
   verifyPlaybackToken,
@@ -29,6 +55,11 @@ import {
   resolveCdnOrOriginUrl,
 } from './cdnService';
 import { calculateRevenueSplit } from '../src/utils/revenueSharing';
+import {
+  ApiRequestError,
+  normalizeBaseUrl,
+  parseSafeJsonResponse,
+} from '../src/config/apiConfig';
 
 // 1. Revenue split invariant: 30% Creator / 70% Platform Owner with zero penny drift
 for (const gross of [0.01, 0.33, 1.99, 19.99, 100, 249.95, 1000.33]) {
@@ -275,7 +306,9 @@ assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'rejected').valid,
 assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'pending_admin_review').valid, false);
 assert.equal(isValidWithdrawalStatusTransition('rejected', 'paid_manual').valid, false);
 assert.equal(isValidWithdrawalStatusTransition('rejected', 'approved').valid, false);
-assert.equal(isValidWithdrawalStatusTransition('paid_manual', 'paid_manual').valid, true);
+const dupPaidCheck = isValidWithdrawalStatusTransition('paid_manual', 'paid_manual');
+assert.equal(dupPaidCheck.valid, false);
+assert.equal(dupPaidCheck.code, 'DUPLICATE_PAYOUT_BLOCKED');
 
 const privacyHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/privacy-policy.html'), 'utf8');
 assert.ok(privacyHtml.includes('ad-free release'), 'Privacy policy must accurately describe Ad-Free v1.0');
@@ -502,6 +535,729 @@ async function runAsyncSecurityChecks() {
     ttlMs: 60_000,
   });
   assert.equal(edgeLru.get('k1')?.body.toString('utf-8'), 'hello-cdn');
+
+  // 12. Phase 2 Step 2: Backend configuration validation, wildcard CORS fix & playback error handling
+  assert.equal(isValidFirestoreDatabaseId(VERIFIED_FIRESTORE_DATABASE_ID), true);
+  assert.equal(isValidFirestoreDatabaseId('(default)'), true);
+  assert.equal(isValidFirestoreDatabaseId('vio-streming. firbaseio. com'), false);
+  assert.equal(isValidFirestoreDatabaseId('has spaces'), false);
+  assert.equal(isValidGcsBucketName(VERIFIED_STORAGE_BUCKET), true);
+  assert.equal(isValidGcsBucketName('vio-streming.appspot. com'), false);
+  assert.equal(isValidGcsBucketName('vio-streaming-media'), true);
+
+  const mockApplet = {
+    projectId: VERIFIED_GCP_PROJECT_ID,
+    appId: '1:21645879067:web:test',
+    apiKey: 'test-key',
+    authDomain: 'gen-lang-client-0261415020.firebaseapp.com',
+    firestoreDatabaseId: VERIFIED_FIRESTORE_DATABASE_ID,
+    storageBucket: 'gen-lang-client-0261415020.firebasestorage.app',
+  };
+
+  const repairedConfig = resolveServerEnvironmentConfig(
+    {
+      NODE_ENV: 'production',
+      GCP_PROJECT_ID: 'vio-streaming',
+      GCS_BUCKET_NAME: 'vio-streming.appspot. com',
+      FIRESTORE_DATABASE_ID: 'vio-streming. firbaseio. com',
+      TRANSCODER_LOCATION: 'us-central1',
+      CORS_ALLOWED_ORIGINS: '*, http://unencrypted-external.example, https://app.viostreaming.app, http://localhost:3000',
+      APP_CHECK_ENFORCEMENT: 'false',
+      PLAYBACK_TOKEN_SECRET: '',
+    } as unknown as NodeJS.ProcessEnv,
+    mockApplet
+  );
+
+  assert.equal(repairedConfig.gcpProjectId, VERIFIED_GCP_PROJECT_ID);
+  assert.equal(repairedConfig.firebaseProjectId, VERIFIED_GCP_PROJECT_ID);
+  assert.equal(repairedConfig.gcsBucketName, VERIFIED_STORAGE_BUCKET);
+  assert.equal(repairedConfig.firestoreDatabaseId, VERIFIED_FIRESTORE_DATABASE_ID);
+  assert.equal(repairedConfig.transcoderLocation, VERIFIED_TRANSCODER_LOCATION);
+  assert.deepEqual(repairedConfig.corsAllowedOrigins, [
+    'https://app.viostreaming.app',
+    'http://localhost:3000',
+  ]);
+  assert.equal(repairedConfig.appCheckEnforcement, 'audit');
+  assert.equal(repairedConfig.appCheckEnforcementValid, false);
+  assert.equal(repairedConfig.hasPersistentPlaybackSecret, false);
+  assert.equal(repairedConfig.playbackTokenSecret, '', 'Production must never auto-generate a playback secret');
+  assert.ok(Boolean(repairedConfig.playbackSecretError), 'Production must report playback secret error');
+
+  // Ensure CORS_ALLOWED_ORIGINS='*' does not allow arbitrary origins or break local dev
+  const corsWarnList: string[] = [];
+  assert.deepEqual(parseCorsAllowedOrigins('*, *', corsWarnList), []);
+  assert.ok(corsWarnList.some((w) => w.includes('wildcard "*"')));
+  assert.equal(
+    isOriginAllowedByPolicy('https://evil-attacker.invalid', undefined, {
+      corsAllowedOrigins: ['*'],
+      appUrl: 'https://ais-dev-test.asia-northeast1.run.app',
+    }),
+    false
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('https://random-unapproved.run.app', undefined, {
+      corsAllowedOrigins: [],
+      appUrl: 'https://ais-dev-test.asia-northeast1.run.app',
+    }),
+    false
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('https://localhost:3000', undefined, {
+      corsAllowedOrigins: ['*'],
+      nodeEnv: 'development',
+    }),
+    true
+  );
+  assert.equal(
+    isOriginAllowedByPolicy('http://localhost:5173', undefined, {
+      corsAllowedOrigins: [],
+      nodeEnv: 'production',
+    }),
+    false
+  );
+
+  // App Check modes: off, audit, strict + invalid fallback
+  assert.deepEqual(resolveAppCheckEnforcement('off'), { mode: 'off', valid: true });
+  assert.deepEqual(resolveAppCheckEnforcement('AUDIT'), { mode: 'audit', valid: true });
+  assert.deepEqual(resolveAppCheckEnforcement(' strict '), { mode: 'strict', valid: true });
+  assert.equal(resolveAppCheckEnforcement('false').valid, false);
+  assert.equal(resolveAppCheckEnforcement('false').mode, 'audit');
+
+  // Persistent secret validation (dev vs prod, placeholder rejection, no secret in logs)
+  const secretLeakProbe = 'your-persistent-secret-here';
+  const weakProdSecret = resolvePlaybackTokenSecret(secretLeakProbe, 'production');
+  assert.equal(weakProdSecret.hasPersistentSecret, false);
+  assert.equal(weakProdSecret.secret, '');
+  const shortProdSecret = resolvePlaybackTokenSecret('short-secret', 'production');
+  assert.equal(shortProdSecret.hasPersistentSecret, false);
+  assert.equal(shortProdSecret.secret, '');
+  const validSecretValue = '9f4b2c7d8e1a60354f2b8c9d0e1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c';
+  const validProdSecret = resolvePlaybackTokenSecret(validSecretValue, 'production');
+  assert.equal(validProdSecret.hasPersistentSecret, true);
+  assert.equal(validProdSecret.secret, validSecretValue);
+
+  assert.throws(
+    () => createPlaybackToken('vid-1', 'user-1', 3600, undefined, ''),
+    (err: any) => err?.code === 'PLAYBACK_SECRET_UNCONFIGURED' && err?.statusCode === 503
+  );
+  assert.equal(verifyPlaybackToken(validToken, 'vid-123', ''), null);
+
+  // Playback authorization & Firestore malformed-config / permission-denied fallback handling
+  assert.equal(isFirestoreAdminFallbackError({ code: 3, message: '3 INVALID_ARGUMENT: Invalid database id' }), true);
+  assert.equal(isFirestoreAdminFallbackError({ code: 7, message: '7 PERMISSION_DENIED' }), true);
+
+  const failingAdminDb = {
+    collection: () => ({
+      doc: () => ({
+        get: async () => {
+          throw Object.assign(new Error('3 INVALID_ARGUMENT: Invalid database id'), { code: 3 });
+        },
+      }),
+    }),
+  } as any;
+
+  const fallbackFound = await lookupMediaRecord('vid-fallback', null, {
+    adminDbRef: failingAdminDb,
+    restFetcher: async (col) =>
+      col === 'videos'
+        ? { ownerId: 'owner-1', visibility: 'public', url: 'https://cdn.viostreaming.app/v.mp4' }
+        : null,
+  });
+  assert.equal(fallbackFound?.id, 'vid-fallback');
+  assert.equal(fallbackFound?.ownerId, 'owner-1');
+
+  const fallbackMissing = await lookupMediaRecord('vid-missing', null, {
+    adminDbRef: failingAdminDb,
+    restFetcher: async () => null,
+  });
+  assert.equal(fallbackMissing, null);
+
+  await assert.rejects(
+    () =>
+      lookupMediaRecord('vid-priv', 'fake-bearer-token', {
+        adminDbRef: failingAdminDb,
+        restFetcher: async () => 'FORBIDDEN',
+      }),
+    (err: any) => err?.statusCode === 403
+  );
+
+  await assert.rejects(
+    () =>
+      lookupMediaRecord('vid-priv', null, {
+        adminDbRef: failingAdminDb,
+        restFetcher: async () => 'FORBIDDEN',
+      }),
+    (err: any) => err?.statusCode === 404
+  );
+
+  // isAuthorizedForMedia checks on private vs public records
+  const privateRec = {
+    id: 'vid-priv-1',
+    collectionName: 'videos' as const,
+    ownerId: 'owner-1',
+    visibility: 'private' as const,
+  };
+  assert.equal(
+    isAuthorizedForMedia({ query: {}, user: undefined } as any, privateRec),
+    false
+  );
+  assert.equal(
+    isAuthorizedForMedia({ query: {}, user: { uid: 'other-user' } } as any, privateRec),
+    false
+  );
+  assert.equal(
+    isAuthorizedForMedia({ query: {}, user: { uid: 'owner-1' } } as any, privateRec),
+    true
+  );
+  const ownerScopedPt = createPlaybackToken('vid-priv-1', 'owner-1', 3600, privateRec);
+  assert.equal(
+    isAuthorizedForMedia({ query: { pt: ownerScopedPt }, user: undefined } as any, privateRec),
+    true
+  );
+  const otherScopedPt = createPlaybackToken('vid-priv-1', 'other-user', 3600, privateRec);
+  assert.equal(
+    isAuthorizedForMedia({ query: { pt: otherScopedPt }, user: undefined } as any, privateRec),
+    false
+  );
+
+  // =========================================================================
+  // 13. Complete Creator Monetization System Tests
+  // =========================================================================
+
+  function createInMemoryTransactionalDb(seed?: Record<string, Record<string, Record<string, any>>>): {
+    db: FirestoreDbLike;
+    store: Map<string, Map<string, Record<string, any>>>;
+  } {
+    const store = new Map<string, Map<string, Record<string, any>>>();
+    if (seed) {
+      for (const [colName, docs] of Object.entries(seed)) {
+        const colMap = new Map<string, Record<string, any>>();
+        for (const [docId, docData] of Object.entries(docs)) {
+          colMap.set(docId, { ...docData });
+        }
+        store.set(colName, colMap);
+      }
+    }
+
+    const getCol = (name: string) => {
+      let col = store.get(name);
+      if (!col) {
+        col = new Map<string, Record<string, any>>();
+        store.set(name, col);
+      }
+      return col;
+    };
+
+    let txChain: Promise<any> = Promise.resolve();
+
+    const makeDocRef = (colName: string, id: string) => ({
+      __kind: 'doc' as const,
+      colName,
+      id,
+      get: async () => {
+        const data = getCol(colName).get(id);
+        return {
+          exists: Boolean(data),
+          id,
+          data: () => (data ? { ...data } : undefined),
+        };
+      },
+      set: async (data: Record<string, any>, options?: { merge?: boolean }) => {
+        const col = getCol(colName);
+        const prev = options?.merge ? col.get(id) || {} : {};
+        col.set(id, { ...prev, ...data });
+      },
+    });
+
+    const runQuery = (colName: string, filter?: { field: string; op: string; value: any }, max?: number) => {
+      const col = getCol(colName);
+      const matched: Array<{ id: string; data: () => Record<string, any> }> = [];
+      for (const [id, doc] of col.entries()) {
+        if (!filter || (filter.op === '==' && doc[filter.field] === filter.value)) {
+          matched.push({ id, data: () => ({ ...doc }) });
+        }
+        if (max && matched.length >= max) break;
+      }
+      return {
+        docs: matched,
+        empty: matched.length === 0,
+        size: matched.length,
+      };
+    };
+
+    const db: FirestoreDbLike = {
+      collection: (name: string) => ({
+        doc: (id: string) => makeDocRef(name, id),
+        where: (field: string, op: string, value: any) => ({
+          limit: (n: number) => ({
+            __kind: 'query' as const,
+            colName: name,
+            filter: { field, op, value },
+            max: n,
+            get: async () => runQuery(name, { field, op, value }, n),
+          }),
+          get: async () => runQuery(name, { field, op, value }),
+        }),
+        limit: (n: number) => ({
+          get: async () => runQuery(name, undefined, n),
+        }),
+      }),
+      runTransaction: <T>(fn: (tx: any) => Promise<T>): Promise<T> => {
+        const exec = txChain.then(async () => {
+          const pendingWrites: Array<() => void> = [];
+          const tx = {
+            get: async (refOrQuery: any) => {
+              if (refOrQuery?.__kind === 'query') {
+                return runQuery(refOrQuery.colName, refOrQuery.filter, refOrQuery.max);
+              }
+              return refOrQuery.get();
+            },
+            set: (ref: any, data: Record<string, any>, options?: { merge?: boolean }) => {
+              pendingWrites.push(() => {
+                const col = getCol(ref.colName);
+                const prev = options?.merge ? col.get(ref.id) || {} : {};
+                col.set(ref.id, { ...prev, ...data });
+              });
+            },
+          };
+          const result = await fn(tx);
+          for (const write of pendingWrites) {
+            write();
+          }
+          return result;
+        });
+        txChain = exec.catch(() => undefined);
+        return exec;
+      },
+    };
+
+    return { db, store };
+  }
+
+  // Test 1: 30/70 revenue calculation, video vs reel attribution, and balance separation
+  assert.equal(maskPayoutAccount('upi', 'creator.vio@okaxis'), 'cr***@okaxis');
+  assert.equal(maskPayoutAccount('bank', 'HDFC0001234 / 501002345678'), '****5678');
+
+  const summaryTest = computeCreatorMonetizationSummary({
+    ledgerEntries: [
+      {
+        id: 'led-v1',
+        creatorUid: 'creator-1',
+        sourceType: 'ad_revenue',
+        settlementStatus: 'available',
+        grossUsd: 500, // $150 creator / $350 owner
+        mediaId: 'vid-101',
+        mediaType: 'video',
+        mediaTitle: 'Long Film Breakdown',
+        createdAt: 1000,
+      },
+      {
+        id: 'led-r1',
+        creatorUid: 'creator-1',
+        sourceType: 'reels_bonus',
+        settlementStatus: 'pending',
+        grossUsd: 100, // $30 creator pending / $70 owner
+        mediaId: 'reel-202',
+        mediaType: 'reel',
+        mediaTitle: 'Vertical Action Hook',
+        createdAt: 2000,
+      },
+    ],
+    withdrawalRequests: [
+      {
+        id: 'wd-paid-1',
+        creatorUid: 'creator-1',
+        amountUsd: 100,
+        payoutMethod: 'upi',
+        payoutAccountMasked: 'creator.vio@okaxis',
+        status: 'paid_manual',
+        createdAt: 1500,
+      },
+    ],
+  });
+
+  assert.equal(summaryTest.grossEarnedUsd, 600);
+  assert.equal(summaryTest.totalEarningsUsd, 180);
+  assert.equal(summaryTest.platformShareUsd, 420);
+  assert.equal(summaryTest.pendingEarningsUsd, 30);
+  assert.equal(summaryTest.availableBalanceUsd, 50);
+  assert.equal(summaryTest.lifetimePaidUsd, 100);
+  assert.equal(summaryTest.videoEarningsUsd, 150);
+  assert.equal(summaryTest.reelsEarningsUsd, 30);
+  assert.equal(summaryTest.mediaBreakdown.length, 2);
+  assert.equal(summaryTest.sanitizedWithdrawals[0].payoutAccountMasked, 'cr***@okaxis');
+
+  // Test 2: Concurrent withdrawal requests & idempotency protection
+  const { db: txDb, store: txStore } = createInMemoryTransactionalDb({
+    payoutProfiles: {
+      'creator-conc': {
+        uid: 'creator-conc',
+        method: 'upi',
+        account: 'kashish.creator@okicici',
+        holderName: 'Kashish Creator',
+      },
+    },
+    videos: {
+      'vid-owned': {
+        ownerId: 'creator-conc',
+        title: 'Owned Studio Video',
+      },
+      'vid-other': {
+        ownerId: 'other-creator',
+        title: 'Someone Else Video',
+      },
+    },
+  });
+
+  const credited = await creditCreatorEarningsLedger(txDb, {
+    adminUid: 'admin-owner-1',
+    creatorUid: 'creator-conc',
+    grossUsd: 500, // $150 creator share (available)
+    sourceType: 'ad_revenue',
+    mediaId: 'vid-owned',
+    settlementStatus: 'available',
+    idempotencyKey: 'credit-conc-001',
+  });
+  assert.equal(credited.creatorShareUsd, 150);
+  assert.equal(credited.platformShareUsd, 350);
+  assert.equal(credited.mediaType, 'video');
+  assert.equal(credited.mediaTitle, 'Owned Studio Video');
+
+  // Duplicate ledger credit with same idempotency key must fail with 409 DUPLICATE_TRANSACTION
+  await assert.rejects(
+    () =>
+      creditCreatorEarningsLedger(txDb, {
+        adminUid: 'admin-owner-1',
+        creatorUid: 'creator-conc',
+        grossUsd: 500,
+        sourceType: 'ad_revenue',
+        idempotencyKey: 'credit-conc-001',
+      }),
+    (err: any) => err?.statusCode === 409 && err?.code === 'DUPLICATE_TRANSACTION'
+  );
+
+  // Media owned by another creator must be rejected
+  await assert.rejects(
+    () =>
+      creditCreatorEarningsLedger(txDb, {
+        adminUid: 'admin-owner-1',
+        creatorUid: 'creator-conc',
+        grossUsd: 50,
+        sourceType: 'ad_revenue',
+        mediaId: 'vid-other',
+      }),
+    (err: any) => err?.statusCode === 400 && err?.code === 'MEDIA_CREATOR_MISMATCH'
+  );
+
+  // Fire 5 concurrent $100 withdrawal requests against $150 available balance
+  const concurrentResults = await Promise.allSettled([
+    createCreatorWithdrawalTransaction(txDb, {
+      uid: 'creator-conc',
+      email: 'creator@viostreaming.app',
+      amountUsd: 100,
+      idempotencyKey: 'wd-race-1',
+    }),
+    createCreatorWithdrawalTransaction(txDb, {
+      uid: 'creator-conc',
+      email: 'creator@viostreaming.app',
+      amountUsd: 100,
+      idempotencyKey: 'wd-race-2',
+    }),
+    createCreatorWithdrawalTransaction(txDb, {
+      uid: 'creator-conc',
+      email: 'creator@viostreaming.app',
+      amountUsd: 100,
+      idempotencyKey: 'wd-race-3',
+    }),
+    createCreatorWithdrawalTransaction(txDb, {
+      uid: 'creator-conc',
+      email: 'creator@viostreaming.app',
+      amountUsd: 100,
+      idempotencyKey: 'wd-race-4',
+    }),
+    createCreatorWithdrawalTransaction(txDb, {
+      uid: 'creator-conc',
+      email: 'creator@viostreaming.app',
+      amountUsd: 100,
+      idempotencyKey: 'wd-race-5',
+    }),
+  ]);
+
+  const succeededWithdrawals = concurrentResults.filter((r) => r.status === 'fulfilled');
+  const failedWithdrawals = concurrentResults.filter((r) => r.status === 'rejected');
+  assert.equal(succeededWithdrawals.length, 1, 'Exactly one concurrent withdrawal must succeed');
+  assert.equal(failedWithdrawals.length, 4, 'Four concurrent duplicate withdrawals must be rejected');
+
+  const wonWithdrawal = (succeededWithdrawals[0] as PromiseFulfilledResult<any>).value;
+  assert.equal(wonWithdrawal.remainingBalanceUsd, 50);
+  assert.equal(wonWithdrawal.record.payoutAccountMasked, 'ka***@okicici');
+  assert.equal(txStore.get('withdrawalRequests')?.size, 1);
+
+  // Replay with same idempotencyKey returns existing request cleanly without creating a 2nd doc
+  const winningIdemKey = wonWithdrawal.record.idempotencyKey;
+  const replayRes = await createCreatorWithdrawalTransaction(txDb, {
+    uid: 'creator-conc',
+    email: 'creator@viostreaming.app',
+    amountUsd: 100,
+    idempotencyKey: winningIdemKey,
+  });
+  assert.equal(replayRes.replayed, true);
+  assert.equal(replayRes.record.id, wonWithdrawal.record.id);
+  assert.equal(txStore.get('withdrawalRequests')?.size, 1);
+
+  // Test 3: Duplicate payout prevention & owner approval workflow
+  assert.equal(validatePaymentReference('', true).valid, false);
+  assert.equal(validatePaymentReference('123', true).code, 'PAYMENT_REFERENCE_REQUIRED');
+  assert.equal(validatePaymentReference('UTR420987654321', true).valid, true);
+
+  const approvedWd = await updateWithdrawalStatusTransaction(txDb, {
+    requestId: wonWithdrawal.record.id,
+    nextStatus: 'approved',
+    adminUid: 'owner-uid',
+    adminNote: 'KYC and balance verified',
+  });
+  assert.equal(approvedWd.status, 'approved');
+
+  // Marking paid_manual WITHOUT a real UTR/transaction reference MUST be rejected with 400 PAYMENT_REFERENCE_REQUIRED
+  await assert.rejects(
+    () =>
+      updateWithdrawalStatusTransaction(txDb, {
+        requestId: wonWithdrawal.record.id,
+        nextStatus: 'paid_manual',
+        adminUid: 'owner-uid',
+        paymentReference: '',
+      }),
+    (err: any) => err?.statusCode === 400 && err?.code === 'PAYMENT_REFERENCE_REQUIRED'
+  );
+
+  const paidWd = await updateWithdrawalStatusTransaction(txDb, {
+    requestId: wonWithdrawal.record.id,
+    nextStatus: 'paid_manual',
+    adminUid: 'owner-uid',
+    adminNote: 'Transferred via UPI',
+    paymentReference: 'UTR420987654321',
+  });
+  assert.equal(paidWd.status, 'paid_manual');
+  assert.equal(paidWd.paymentReference, 'UTR420987654321');
+
+  // Re-paying or rejecting an already-paid withdrawal MUST throw 409 DUPLICATE_PAYOUT_BLOCKED
+  await assert.rejects(
+    () =>
+      updateWithdrawalStatusTransaction(txDb, {
+        requestId: wonWithdrawal.record.id,
+        nextStatus: 'paid_manual',
+        adminUid: 'owner-uid',
+        paymentReference: 'UTR999',
+      }),
+    (err: any) => err?.statusCode === 409 && err?.code === 'DUPLICATE_PAYOUT_BLOCKED'
+  );
+  await assert.rejects(
+    () =>
+      updateWithdrawalStatusTransaction(txDb, {
+        requestId: wonWithdrawal.record.id,
+        nextStatus: 'rejected',
+        adminUid: 'owner-uid',
+      }),
+    (err: any) => err?.statusCode === 409 && err?.code === 'DUPLICATE_PAYOUT_BLOCKED'
+  );
+
+  // Test 4: Unauthorized access enforcement on requireAdminAuth middleware
+  const runAdminGate = async (user?: Record<string, any>) => {
+    let statusCode = 200;
+    let body: any = null;
+    let calledNext = false;
+    const req: any = { user };
+    const res: any = {
+      status(code: number) {
+        statusCode = code;
+        return this;
+      },
+      json(payload: any) {
+        body = payload;
+        return this;
+      },
+    };
+    await requireAdminAuth(req, res, () => {
+      calledNext = true;
+    });
+    return { statusCode, body, calledNext, adminReason: req.adminReason };
+  };
+
+  const unauthRes = await runAdminGate(undefined);
+  assert.equal(unauthRes.statusCode, 401);
+  assert.equal(unauthRes.calledNext, false);
+
+  const nonAdminRes = await runAdminGate({
+    uid: 'creator-conc',
+    email: 'creator@viostreaming.app',
+    email_verified: true,
+    admin: false,
+  });
+  assert.equal(nonAdminRes.statusCode, 403);
+  assert.equal(nonAdminRes.calledNext, false);
+
+  const unverifiedOwnerRes = await runAdminGate({
+    uid: 'owner-unverified',
+    email: OWNER_ADMIN_EMAIL,
+    email_verified: false,
+  });
+  assert.equal(unverifiedOwnerRes.statusCode, 403);
+  assert.equal(unverifiedOwnerRes.calledNext, false);
+
+  const verifiedOwnerRes = await runAdminGate({
+    uid: 'owner-uid',
+    email: OWNER_ADMIN_EMAIL,
+    email_verified: true,
+  });
+  assert.equal(verifiedOwnerRes.calledNext, true);
+  assert.equal(verifiedOwnerRes.adminReason, 'owner_email');
+
+  // Test 5: Transaction history & multi-creator Owner Admin platform overview
+  const adminOverview = computePlatformAdminMonetizationOverview({
+    ledgerEntries: [
+      {
+        id: 'l-1',
+        creatorUid: 'c-alpha',
+        grossUsd: 1000,
+        sourceType: 'ad_revenue',
+        settlementStatus: 'available',
+        createdAt: 1000,
+      },
+      {
+        id: 'l-2',
+        creatorUid: 'c-beta',
+        grossUsd: 200,
+        sourceType: 'reels_bonus',
+        settlementStatus: 'pending',
+        createdAt: 2000,
+      },
+    ],
+    withdrawalRequests: [
+      {
+        id: 'w-old',
+        creatorUid: 'c-alpha',
+        creatorEmail: 'alpha@vio.test',
+        amountUsd: 150,
+        payoutMethod: 'bank',
+        payoutAccountMasked: 'HDFC0001 / 9876543210',
+        status: 'paid_manual',
+        paymentReference: 'IMPS111222',
+        createdAt: 1500,
+        updatedAt: 1600,
+      },
+      {
+        id: 'w-new',
+        creatorUid: 'c-alpha',
+        creatorEmail: 'alpha@vio.test',
+        amountUsd: 100,
+        payoutMethod: 'upi',
+        payoutAccountMasked: 'alpha.vio@ybl',
+        status: 'pending_admin_review',
+        createdAt: 2500,
+        updatedAt: 2600,
+      },
+    ],
+    channels: [
+      { ownerId: 'c-alpha', name: 'Alpha Studio', handle: 'alpha' },
+      { ownerId: 'c-beta', name: 'Beta Reels', handle: 'beta' },
+    ],
+  });
+
+  assert.equal(adminOverview.totalPlatformRevenueUsd, 1200);
+  assert.equal(adminOverview.totalCreatorShareUsd, 360);
+  assert.equal(adminOverview.totalOwnerShareUsd, 840);
+  assert.equal(adminOverview.totalPendingEarningsUsd, 160); // $60 pending ledger (beta) + $100 pending withdrawal (alpha)
+  assert.equal(adminOverview.totalAvailableCreatorBalancesUsd, 50); // alpha $300 - $150 paid - $100 pending
+  assert.equal(adminOverview.totalPendingWithdrawalsUsd, 100);
+  assert.equal(adminOverview.totalPaidOutUsd, 150);
+  assert.equal(adminOverview.creatorSummaries.length, 2);
+  assert.equal(adminOverview.creatorSummaries[0].creatorName, 'Alpha Studio');
+  assert.equal(adminOverview.paymentHistory.length, 2);
+  assert.equal(adminOverview.paymentHistory[0].id, 'w-new');
+  assert.equal(adminOverview.paymentHistory[0].payoutAccountMasked, 'al***@ybl');
+  assert.equal(adminOverview.paymentHistory[1].payoutAccountMasked, '****3210');
+
+  // Test 6: Manual payout confirmation & playback API hardening invariants
+  const adminPanelSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'AdminPanel.tsx'), 'utf8');
+  assert.ok(adminPanelSrc.includes('confirmPaidId'), 'AdminPanel must enforce 2-step confirmation before paid_manual');
+  const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+  assert.ok(
+    serverSrc.includes("error: 'Video record not found in Firestore.', code: 'NOT_FOUND'"),
+    'Playback 404 response must return structured NOT_FOUND code'
+  );
+  assert.ok(
+    serverSrc.includes('verifyPlaybackToken(rawPt, videoId)'),
+    'HLS playlist handler must validate incoming query playback tokens before reuse'
+  );
+  assert.ok(
+    serverSrc.includes("'INVALID_JSON_BODY'") && serverSrc.includes("'INTERNAL_API_ERROR'"),
+    'server.ts must define /api JSON error middleware to avoid HTML error pages'
+  );
+
+  // Test 7: Backend URL normalization, HTML-vs-JSON response detection & Studio Telemetry safety
+  assert.equal(normalizeBaseUrl('https://vio-api.run.app/api/'), 'https://vio-api.run.app');
+  assert.equal(normalizeBaseUrl('https://vio-api.run.app/api'), 'https://vio-api.run.app');
+  assert.equal(normalizeBaseUrl('https://api.viostreaming.app/'), 'https://api.viostreaming.app');
+
+  const spaFallbackRes = new Response('<!doctype html><html><body>SPA</body></html>', {
+    status: 200,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  });
+  await assert.rejects(
+    () => parseSafeJsonResponse(spaFallbackRes, '/api/infrastructure/status'),
+    (err: any) =>
+      err instanceof ApiRequestError &&
+      err.isHtmlResponse === true &&
+      err.code === 'HTML_INSTEAD_OF_JSON'
+  );
+
+  const proxyAuthHtmlRes: any = {
+    status: 200,
+    ok: true,
+    url: 'https://ais-dev-example.asia-northeast1.run.app/__cookie_check.html?return_url=%2Fapi%2Fhealth',
+    headers: new Headers({ 'content-type': 'text/html; charset=UTF-8' }),
+    async text() {
+      return '<!doctype html><script src="/_aistudio-iframe.js"></script>';
+    },
+  };
+  await assert.rejects(
+    () => parseSafeJsonResponse(proxyAuthHtmlRes, '/api/health'),
+    (err: any) =>
+      err instanceof ApiRequestError &&
+      err.isHtmlResponse === true &&
+      err.code === 'PROXY_AUTH_HTML_RESPONSE'
+  );
+
+  const validTelemetryRes = new Response(
+    JSON.stringify({
+      status: 'degraded',
+      region: 'asia-northeast1',
+      cloudStorageAndHls: { bucketAccessible: false, hlsTranscoding: { apiAccessible: false } },
+    }),
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }
+  );
+  const parsedTelemetry = await parseSafeJsonResponse<any>(
+    validTelemetryRes,
+    '/api/infrastructure/status'
+  );
+  assert.equal(parsedTelemetry.status, 'degraded');
+  assert.equal(parsedTelemetry.region, 'asia-northeast1');
+
+  const telemetryPanelSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src', 'components', 'HlsStreamingMetricsPanel.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    telemetryPanelSrc.includes('fetchJsonWithTimeout'),
+    'HlsStreamingMetricsPanel must use fetchJsonWithTimeout'
+  );
+  assert.ok(
+    telemetryPanelSrc.includes('setInfra(null)') && telemetryPanelSrc.includes('setProbeLatencyMs(null)'),
+    'HlsStreamingMetricsPanel must clear stale telemetry & latency on backend failure'
+  );
 
   console.log('PASS: All monetization, security, playback HMAC, CDN edge cache, CORS, Android/PWA, database sync, backup, and hygiene tests passed.');
 }

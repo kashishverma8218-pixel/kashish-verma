@@ -934,6 +934,18 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     setError(null);
     setIsUploadingThumb(true);
     try {
+      const permCheck = await checkUploadPermissions();
+      if (!permCheck.authorized) {
+        setError(permCheck.message || 'Sign in with a Firebase account to upload custom thumbnails.');
+        return;
+      }
+      if (!permCheck.storageReady) {
+        setError(
+          permCheck.message ||
+            `Cloud Storage bucket "${permCheck.bucketName || 'unconfigured'}" is not accessible. Keep an auto-captured thumbnail or save after enabling Firebase Storage.`
+        );
+        return;
+      }
       const uploaded = await uploadFileResumableInChunks({
         file: imgFile,
         videoId: activeVideoIdRef.current || draftSlugId,
@@ -1094,21 +1106,25 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     try {
       const permCheck = await checkUploadPermissions();
       if (!permCheck.authorized) {
-        throw new StreamingServiceError(
-          permCheck.message || 'Authentication check failed.',
-          'AUTH_REQUIRED',
-          401
-        );
+        publishingLockRef.current = false;
+        setIsPublishing(false);
+        setUploadPhase('failed');
+        setUploadSpeed('Firebase authentication required');
+        setError(permCheck.message || 'Authentication check failed.');
+        return;
       }
 
       if (file) {
         if (!permCheck.storageReady) {
-          throw new StreamingServiceError(
+          publishingLockRef.current = false;
+          setIsPublishing(false);
+          setUploadPhase('failed');
+          setUploadSpeed('Cloud Storage bucket unavailable');
+          setError(
             permCheck.message ||
-              `Google Cloud Storage bucket "${permCheck.bucketName || 'unconfigured'}" is not accessible. Check bucket configuration before uploading.`,
-            'GCS_BUCKET_NOT_READY',
-            503
+              `Google Cloud Storage bucket "${permCheck.bucketName || 'unconfigured'}" is not accessible. Enable Firebase Storage or publish using an HTTPS Stream URL.`
           );
+          return;
         }
 
         // Reuse already-verified object if previous publish failed only during metadata/transcoder step
@@ -1193,16 +1209,20 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       setUploadSpeed('Uploading cover thumbnail & saving metadata...');
 
       if (finalPoster.startsWith('data:image/')) {
-        const thumbFile = await dataUrlToFile(finalPoster, `${finalVideoId}_thumb.jpg`);
-        const uploadedThumb = await uploadFileResumableInChunks({
-          file: thumbFile,
-          videoId: finalVideoId,
-          folder: 'thumbnails',
-          visibility,
-        });
-        await verifyUploadedStorageObject(uploadedThumb.objectPath);
-        finalPoster = `/api/media/asset?path=${encodeURIComponent(uploadedThumb.objectPath)}`;
-        uploadedThumbStoragePath = uploadedThumb.objectPath;
+        if (permCheck.storageReady) {
+          const thumbFile = await dataUrlToFile(finalPoster, `${finalVideoId}_thumb.jpg`);
+          const uploadedThumb = await uploadFileResumableInChunks({
+            file: thumbFile,
+            videoId: finalVideoId,
+            folder: 'thumbnails',
+            visibility,
+          });
+          await verifyUploadedStorageObject(uploadedThumb.objectPath);
+          finalPoster = `/api/media/asset?path=${encodeURIComponent(uploadedThumb.objectPath)}`;
+          uploadedThumbStoragePath = uploadedThumb.objectPath;
+        } else {
+          finalPoster = DEFAULT_THUMBS[0];
+        }
       }
 
       const ladder = buildStreamLadder(finalVideoId, effectiveUrl, {

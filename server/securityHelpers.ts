@@ -1,5 +1,5 @@
 import { Request } from 'express';
-import { serverConfig } from './config';
+import { isLocalDevOriginUrl, parseCorsAllowedOrigins, serverConfig } from './config';
 
 export function isSafeAssetOrHttpsUrl(raw: unknown): boolean {
   if (raw === undefined || raw === null || raw === '') return true;
@@ -20,7 +20,14 @@ export function isSafeAssetOrHttpsUrl(raw: unknown): boolean {
 
 export function parseOriginSafely(rawUrl: string): string | null {
   try {
-    return new URL(rawUrl).origin;
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'capacitor:' && parsed.hostname.toLowerCase() === 'localhost') {
+      return 'capacitor://localhost';
+    }
+    if (parsed.protocol === 'https:' || isLocalDevOriginUrl(parsed)) {
+      return parsed.origin;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -28,53 +35,66 @@ export function parseOriginSafely(rawUrl: string): string | null {
 
 /**
  * Checks whether an HTTP Origin header is permitted by VIO Streaming CORS policy.
- * Always allows same-origin requests, configured APP_URL, native Capacitor Android WebView origins
- * (https://localhost, capacitor://localhost), and explicit CORS_ALLOWED_ORIGINS entries.
+ * Rejects wildcard "*" entries and unapproved HTTP origins.
+ * Allows same-origin requests, configured APP_URL / CDN_BASE_URL, native Capacitor WebView origins
+ * (https://localhost, capacitor://localhost), explicitly approved HTTPS origins, and local dev origins
+ * when running outside production.
  */
 export function isOriginAllowedByPolicy(
   origin: string,
   req?: Pick<Request, 'get'>,
-  configOverride?: { appUrl?: string; corsAllowedOrigins?: string[] }
+  configOverride?: { appUrl?: string; corsAllowedOrigins?: string[]; nodeEnv?: string }
 ): boolean {
+  const trimmedOrigin = typeof origin === 'string' ? origin.trim() : '';
+  if (!trimmedOrigin || trimmedOrigin === '*') {
+    return false;
+  }
+
+  const normalizedOrigin = parseOriginSafely(trimmedOrigin);
+  if (!normalizedOrigin) {
+    return false;
+  }
+
   const host = req?.get?.('host');
   if (host) {
     const sameOriginHttps = `https://${host}`;
     const sameOriginHttp = `http://${host}`;
-    if (origin === sameOriginHttps || origin === sameOriginHttp) {
+    if (normalizedOrigin === sameOriginHttps || normalizedOrigin === sameOriginHttp) {
       return true;
     }
   }
 
   // Native Capacitor Android / iOS WebView origins
-  if (origin === 'https://localhost' || origin === 'capacitor://localhost') {
+  if (normalizedOrigin === 'https://localhost' || normalizedOrigin === 'capacitor://localhost') {
     return true;
   }
 
   const appUrl = configOverride?.appUrl ?? serverConfig.appUrl;
   const appOrigin = appUrl ? parseOriginSafely(appUrl) : null;
-  if (appOrigin && origin === appOrigin) {
+  if (appOrigin && normalizedOrigin === appOrigin) {
     return true;
   }
 
   const cdnOrigin = serverConfig.cdnBaseUrl ? parseOriginSafely(serverConfig.cdnBaseUrl) : null;
-  if (cdnOrigin && origin === cdnOrigin) {
+  if (cdnOrigin && normalizedOrigin === cdnOrigin) {
     return true;
   }
 
-  const allowedList = configOverride?.corsAllowedOrigins ?? serverConfig.corsAllowedOrigins;
-  if (allowedList.length > 0) {
-    return allowedList.includes(origin);
+  const rawAllowedList = configOverride?.corsAllowedOrigins ?? serverConfig.corsAllowedOrigins;
+  const explicitAllowed = parseCorsAllowedOrigins(rawAllowedList.join(','));
+  if (explicitAllowed.length > 0) {
+    return explicitAllowed.includes(normalizedOrigin);
   }
 
-  // Default preview/development origin allowlist when CORS_ALLOWED_ORIGINS is not explicitly configured
+  const effectiveNodeEnv = configOverride?.nodeEnv ?? serverConfig.nodeEnv;
   try {
-    const parsed = new URL(origin);
+    const parsed = new URL(normalizedOrigin);
+    if (effectiveNodeEnv !== 'production' && isLocalDevOriginUrl(parsed)) {
+      return true;
+    }
     if (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname.endsWith('.run.app') ||
-      parsed.hostname === 'aistudio.google.com' ||
-      parsed.hostname.endsWith('.aistudio.google.com')
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'aistudio.google.com' || parsed.hostname.endsWith('.aistudio.google.com'))
     ) {
       return true;
     }
@@ -90,13 +110,28 @@ export function isPermissionDeniedErr(err: any): boolean {
   return err?.code === 7 || /PERMISSION_DENIED|Missing or insufficient permissions/i.test(msg);
 }
 
+export function isFirestoreAdminFallbackError(err: any): boolean {
+  if (isPermissionDeniedErr(err)) return true;
+  const msg = String(err?.message || err?.details || '');
+  return (
+    err?.code === 3 ||
+    err?.code === 16 ||
+    /INVALID_ARGUMENT|Invalid database id/i.test(msg) ||
+    (err?.code === 5 && /database/i.test(msg))
+  );
+}
+
 export function isValidResourceId(id: string | undefined): id is string {
   return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 }
 
 export function sanitizeLogError(err: any): string {
-  const raw = String(err?.message || err || 'Unknown error');
+  let raw = String(err?.message || err || 'Unknown error');
+  if (serverConfig.playbackTokenSecret) {
+    raw = raw.split(serverConfig.playbackTokenSecret).join('[REDACTED_SECRET]');
+  }
   return raw
-    .replace(/([?&](?:pt|token|sig|X-Goog-Signature|X-Goog-Credential|key)=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
+    .replace(/([?&](?:pt|token|sig|secret|X-Goog-Signature|X-Goog-Credential|key)=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]')
+    .replace(/(X-Upload-Session-Token[:=]\s*)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
 }

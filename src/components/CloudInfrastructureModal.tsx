@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Server,
   Globe2,
@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
-import { resolveApiUrl } from '../config/apiConfig';
+import { fetchJsonWithTimeout } from '../config/apiConfig';
 
 interface CloudInfrastructureModalProps {
   isOpen: boolean;
@@ -75,22 +75,33 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pingLatency, setPingLatency] = useState<number | null>(null);
   const [testingPing, setTestingPing] = useState<boolean>(false);
+  const activeControllerRef = useRef<AbortController | null>(null);
 
   const fetchStatus = useCallback(async () => {
+    activeControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+
     setLoading(true);
     setErrorMsg(null);
-    const start = performance.now();
     try {
-      const res = await fetch(resolveApiUrl('/api/infrastructure/status'));
-      const elapsed = Math.round(performance.now() - start);
-      if (!res.ok) {
-        throw new Error(`Infrastructure endpoint returned HTTP ${res.status}.`);
+      const { data: json, latencyMs } = await fetchJsonWithTimeout<InfraStatus>(
+        '/api/infrastructure/status',
+        {
+          signal: controller.signal,
+          timeoutMs: 10_000,
+          fallbackLabel: 'Infrastructure Status (/api/infrastructure/status)',
+        }
+      );
+      if (!json || typeof json.status !== 'string') {
+        throw new Error('Infrastructure status returned an invalid JSON payload.');
       }
-      const json = (await res.json()) as InfraStatus;
       setData(json);
-      setPingLatency(elapsed);
+      setPingLatency(latencyMs);
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setData(null);
+      setPingLatency(null);
       setErrorMsg(err?.message || 'Unable to reach Cloud Infrastructure status service.');
     } finally {
       setLoading(false);
@@ -99,24 +110,35 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
   useEffect(() => {
     if (!isOpen) return;
-    fetchStatus();
+    void fetchStatus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      activeControllerRef.current?.abort();
+    };
   }, [isOpen, onClose, fetchStatus]);
 
   const testEdgePing = async () => {
     setTestingPing(true);
-    const start = performance.now();
     try {
-      const res = await fetch(resolveApiUrl('/api/health'));
-      if (!res.ok) throw new Error('Health check failed');
-      const elapsed = Math.round(performance.now() - start);
-      setPingLatency(elapsed);
-    } catch {
+      const { data: healthJson, latencyMs } = await fetchJsonWithTimeout<{ status?: string }>(
+        '/api/health',
+        {
+          timeoutMs: 10_000,
+          fallbackLabel: 'Backend Health Check (/api/health)',
+        }
+      );
+      if (!healthJson || typeof healthJson.status !== 'string') {
+        throw new Error('Health endpoint returned an invalid payload.');
+      }
+      setPingLatency(latencyMs);
+      setErrorMsg(null);
+    } catch (err: any) {
       setPingLatency(null);
+      setErrorMsg(err?.message || 'Backend health ping failed.');
     } finally {
       setTestingPing(false);
     }
@@ -126,6 +148,9 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
 
   const regions = data?.autoScaleServers?.regions || (data?.region ? [data.region] : []);
   const resolutions = data?.cloudStorageAndHls?.hlsTranscoding?.supportedResolutions || [];
+  const isHealthyOperational =
+    Boolean(data && !errorMsg) &&
+    ['operational', 'online'].includes((data?.status || '').toLowerCase());
 
   return (
     <div
@@ -147,14 +172,23 @@ export const CloudInfrastructureModal: React.FC<CloudInfrastructureModalProps> =
                 <h3 className="text-base font-bold text-[var(--ink)]">
                   Cloud Infrastructure & Delivery Status
                 </h3>
-                {errorMsg ? (
+                {loading && !data ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/25">
+                    Checking...
+                  </span>
+                ) : errorMsg || !data ? (
                   <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
                     Offline
                   </span>
-                ) : (
+                ) : isHealthyOperational ? (
                   <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    {loading ? 'Checking...' : data?.status || 'Online'}
+                    {data.status}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25">
+                    <AlertTriangle className="h-3 w-3" />
+                    {data.status}
                   </span>
                 )}
               </div>

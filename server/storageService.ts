@@ -46,12 +46,23 @@ export async function checkBucketHealth(): Promise<BucketHealthStatus> {
       uniformBucketLevelAccess: Boolean(metadata.iamConfiguration?.uniformBucketLevelAccess?.enabled),
     };
   } catch (err: any) {
+    const errorCode = typeof err?.code === 'number' ? err.code : undefined;
+    const rawMsg = err?.message || 'Failed to access Google Cloud Storage bucket.';
+    const friendlyError =
+      errorCode === 404
+        ? `Cloud Storage bucket "${serverConfig.gcsBucketName}" has not been created or enabled in Firebase Console yet. Direct video uploads require an active Storage bucket, or you can publish via HTTPS Stream URL.`
+        : errorCode === 403
+        ? `Cloud Storage bucket "${serverConfig.gcsBucketName}" denied access for the backend service account.`
+        : errorCode === 400
+        ? `Invalid Cloud Storage bucket configuration ("${serverConfig.gcsBucketName}").`
+        : rawMsg;
+
     return {
       configured: true,
       bucketName: serverConfig.gcsBucketName,
       accessible: false,
-      error: err?.message || 'Failed to access Google Cloud Storage bucket.',
-      errorCode: typeof err?.code === 'number' ? err.code : undefined,
+      error: friendlyError,
+      errorCode,
     };
   }
 }
@@ -112,6 +123,12 @@ export function signUploadSessionToken(payload: {
   fileSizeBytes: number;
   exp: number;
 }): string {
+  if (!serverConfig.playbackTokenSecret) {
+    throw Object.assign(
+      new Error('Upload session signing is unavailable: PLAYBACK_TOKEN_SECRET is not configured.'),
+      { statusCode: 503, code: 'PLAYBACK_SECRET_UNCONFIGURED' }
+    );
+  }
   const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const sig = crypto
     .createHmac('sha256', serverConfig.playbackTokenSecret)
@@ -128,6 +145,9 @@ export function verifyUploadSessionToken(token: string): {
   fileSizeBytes: number;
   exp: number;
 } | null {
+  if (!serverConfig.playbackTokenSecret) {
+    return null;
+  }
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -218,19 +238,42 @@ export async function createAuthorizedResumableUpload(
   const objectPath = buildStorageObjectPath(folder, uid, videoId, fileName);
   const file = bucket.file(objectPath);
 
-  const [uploadUrl] = await file.createResumableUpload({
-    origin: origin || undefined,
-    metadata: {
-      contentType,
+  let uploadUrl: string;
+  try {
+    const [createdUrl] = await file.createResumableUpload({
+      origin: origin || undefined,
       metadata: {
-        ownerId: uid,
-        videoId,
-        visibility,
-        originalFileName: fileName,
-        uploadedAt: new Date().toISOString(),
+        contentType,
+        metadata: {
+          ownerId: uid,
+          videoId,
+          visibility,
+          originalFileName: fileName,
+          uploadedAt: new Date().toISOString(),
+        },
       },
-    },
-  });
+    });
+    uploadUrl = createdUrl;
+  } catch (err: any) {
+    const gcpCode = typeof err?.code === 'number' ? err.code : undefined;
+    if (gcpCode === 404) {
+      throw Object.assign(
+        new Error(
+          `Cloud Storage bucket "${serverConfig.gcsBucketName}" has not been created or enabled in Firebase Console yet. Direct file uploads require an active Storage bucket, or you can publish via HTTPS Stream URL.`
+        ),
+        { statusCode: 503, code: 'GCS_BUCKET_NOT_FOUND' }
+      );
+    }
+    if (gcpCode === 403) {
+      throw Object.assign(
+        new Error(
+          `Cloud Storage bucket "${serverConfig.gcsBucketName}" denied upload session access for the backend service account.`
+        ),
+        { statusCode: 503, code: 'GCS_PERMISSION_DENIED' }
+      );
+    }
+    throw err;
+  }
 
   const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
   const uploadSessionToken = signUploadSessionToken({

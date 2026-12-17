@@ -123,6 +123,11 @@ export const MiniplayerDock: React.FC<MiniplayerDockProps> = ({
           }
         })
         .catch(() => {
+          if (cancelled) return;
+          if (video.visibility === 'private' || (video.url && video.url.includes('/api/media/object/'))) {
+            setSrcUrl('');
+            return;
+          }
           setSrcUrl(sanitizePlayableVideoUrl(video.url, video.id, 'video', false));
         });
     } else if (video.hlsManifestUrl && /\.m3u8(\?|$)/i.test(video.hlsManifestUrl)) {

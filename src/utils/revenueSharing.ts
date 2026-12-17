@@ -10,10 +10,13 @@ export const PLATFORM_SHARE_PERCENTAGE = 70;
 export type PayoutMethodType = 'upi' | 'bank' | 'paypal';
 export type WithdrawalStatus = 'pending_admin_review' | 'approved' | 'rejected' | 'paid_manual';
 
+export type LedgerSettlementStatus = 'available' | 'pending';
+
 export interface PayoutProfile {
   creatorUid: string;
   method: PayoutMethodType;
   account: string;
+  accountMasked?: string;
   holderName?: string;
   updatedAt: number;
 }
@@ -22,12 +25,29 @@ export interface RevenueLedgerEntry {
   id: string;
   creatorUid: string;
   sourceType: 'ad_revenue' | 'reels_bonus' | 'membership' | 'manual_adjustment';
+  settlementStatus?: LedgerSettlementStatus;
+  mediaId?: string;
+  mediaType?: 'video' | 'reel';
+  mediaTitle?: string;
   grossUsd: number;
   creatorShareUsd: number;
   platformShareUsd: number;
   note?: string;
   creditedByUid?: string;
   createdAt: number;
+}
+
+export interface MediaEarningsBreakdownItem {
+  mediaId: string;
+  mediaType: 'video' | 'reel';
+  title: string;
+  grossUsd: number;
+  creatorShareUsd: number;
+  platformShareUsd: number;
+  pendingUsd: number;
+  availableUsd: number;
+  entriesCount: number;
+  lastUpdatedAt: number;
 }
 
 export interface WithdrawalRequestRecord {
@@ -39,6 +59,11 @@ export interface WithdrawalRequestRecord {
   payoutAccountMasked: string;
   status: WithdrawalStatus;
   adminNote?: string;
+  paymentReference?: string;
+  reviewedByUid?: string;
+  approvedAt?: number;
+  paidAt?: number;
+  rejectedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -52,13 +77,50 @@ export interface MonetizationSummaryResponse {
     storageNote?: string | null;
     grossEarnedUsd: number;
     creatorNetUsd: number;
+    totalEarningsUsd?: number;
     platformShareUsd: number;
+    pendingLedgerUsd?: number;
+    pendingWithdrawalsUsd?: number;
+    pendingEarningsUsd?: number;
+    approvedAwaitingPayoutUsd?: number;
     withdrawnOrPendingUsd: number;
     availableBalanceUsd: number;
+    lifetimePaidUsd?: number;
+    videoEarningsUsd?: number;
+    reelsEarningsUsd?: number;
+    mediaBreakdown?: MediaEarningsBreakdownItem[];
     entries: RevenueLedgerEntry[];
   };
   payoutProfile: PayoutProfile | null;
   withdrawalRequests: WithdrawalRequestRecord[];
+}
+
+export interface AdminCreatorMonetizationRow {
+  creatorUid: string;
+  creatorName: string;
+  creatorHandle: string;
+  creatorEmail: string;
+  grossUsd: number;
+  creatorShareUsd: number;
+  ownerShareUsd: number;
+  pendingEarningsUsd: number;
+  availableBalanceUsd: number;
+  pendingWithdrawalsUsd: number;
+  lifetimePaidUsd: number;
+  entriesCount: number;
+  withdrawalsCount: number;
+}
+
+export interface AdminMonetizationOverview {
+  totalPlatformRevenueUsd: number;
+  totalCreatorShareUsd: number;
+  totalOwnerShareUsd: number;
+  totalPendingEarningsUsd: number;
+  totalAvailableCreatorBalancesUsd: number;
+  totalPendingWithdrawalsUsd: number;
+  totalPaidOutUsd: number;
+  creatorSummaries: AdminCreatorMonetizationRow[];
+  paymentHistory: WithdrawalRequestRecord[];
 }
 
 export interface RevenueSplitResult {

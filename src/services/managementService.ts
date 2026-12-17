@@ -1,6 +1,8 @@
 import { auth, getOptionalAppCheckToken } from '../firebase';
-import { resolveApiUrl } from '../config/apiConfig';
+import { parseSafeJsonResponse, resolveApiUrl } from '../config/apiConfig';
 import {
+  AdminMonetizationOverview,
+  LedgerSettlementStatus,
   MonetizationSummaryResponse,
   PayoutMethodType,
   PayoutProfile,
@@ -29,14 +31,7 @@ async function buildAuthHeaders(includeJson = false): Promise<Record<string, str
 }
 
 async function parseApiJson<T>(res: Response, fallbackMsg: string): Promise<T> {
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err: any = new Error(data?.error || `${fallbackMsg} (${res.status})`);
-    err.code = data?.code;
-    err.statusCode = res.status;
-    throw err;
-  }
-  return data as T;
+  return parseSafeJsonResponse<T>(res, fallbackMsg);
 }
 
 export async function fetchMonetizationSummary(): Promise<MonetizationSummaryResponse> {
@@ -59,8 +54,12 @@ export async function saveCreatorPayoutProfile(params: {
   return parseApiJson(res, 'Could not save payout method');
 }
 
-export async function submitWithdrawalRequest(amountUsd: number): Promise<{
+export async function submitWithdrawalRequest(
+  amountUsd: number,
+  idempotencyKey?: string
+): Promise<{
   success: boolean;
+  replayed?: boolean;
   withdrawalRequest: WithdrawalRequestRecord;
   availableBalanceUsd: number;
 }> {
@@ -68,7 +67,7 @@ export async function submitWithdrawalRequest(amountUsd: number): Promise<{
   const res = await fetch(resolveApiUrl('/api/monetization/withdrawals'), {
     method: 'POST',
     headers,
-    body: JSON.stringify({ amountUsd }),
+    body: JSON.stringify({ amountUsd, ...(idempotencyKey ? { idempotencyKey } : {}) }),
   });
   return parseApiJson(res, 'Could not submit withdrawal request');
 }
@@ -112,7 +111,7 @@ export async function verifyAdminSessionOnServer(): Promise<{
     const headers = await buildAuthHeaders(false);
     const res = await fetch(resolveApiUrl('/api/admin/session'), { headers });
     if (!res.ok) return { isAdmin: false };
-    return await res.json();
+    return await parseSafeJsonResponse(res, 'Admin session check');
   } catch {
     return { isAdmin: false };
   }
@@ -130,6 +129,7 @@ export interface AdminOverviewData {
     totalViews: number;
     adminLedgerAccessible: boolean;
   };
+  monetization?: AdminMonetizationOverview;
   reports: any[];
   videos: any[];
   reels: any[];
@@ -215,6 +215,10 @@ export async function adminCreditCreatorEarnings(params: {
   grossUsd: number;
   sourceType: 'ad_revenue' | 'reels_bonus' | 'membership' | 'manual_adjustment';
   note?: string;
+  mediaId?: string;
+  mediaType?: 'video' | 'reel';
+  settlementStatus?: LedgerSettlementStatus;
+  idempotencyKey?: string;
 }): Promise<{ success: boolean; entry: RevenueLedgerEntry }> {
   const headers = await buildAuthHeaders(true);
   const res = await fetch(resolveApiUrl('/api/admin/monetization/credit'), {
@@ -228,13 +232,18 @@ export async function adminCreditCreatorEarnings(params: {
 export async function adminUpdateWithdrawalStatus(
   requestId: string,
   status: WithdrawalStatus,
-  adminNote?: string
+  adminNote?: string,
+  paymentReference?: string
 ): Promise<void> {
   const headers = await buildAuthHeaders(true);
   const res = await fetch(resolveApiUrl(`/api/admin/withdrawals/${encodeURIComponent(requestId)}`), {
     method: 'PATCH',
     headers,
-    body: JSON.stringify({ status, adminNote }),
+    body: JSON.stringify({
+      status,
+      ...(adminNote !== undefined ? { adminNote } : {}),
+      ...(paymentReference !== undefined ? { paymentReference } : {}),
+    }),
   });
   await parseApiJson(res, 'Failed to update withdrawal request');
 }

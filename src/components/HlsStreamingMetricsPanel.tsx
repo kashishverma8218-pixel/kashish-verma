@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Activity,
   Signal,
@@ -11,7 +11,7 @@ import {
   Film,
 } from 'lucide-react';
 import { VideoItem } from '../types/video';
-import { resolveApiUrl } from '../config/apiConfig';
+import { ApiRequestError, fetchJsonWithTimeout } from '../config/apiConfig';
 
 interface HlsStreamingMetricsPanelProps {
   videos?: VideoItem[];
@@ -37,12 +37,42 @@ interface LiveInfraSnapshot {
   };
   cloudStorageAndHls?: {
     bucketName?: string;
+    bucketAccessible?: boolean;
+    bucketError?: string | null;
     hlsTranscoding?: {
       engine?: string;
+      apiAccessible?: boolean;
+      apiError?: string | null;
       segmentDurationSeconds?: number;
       manifestType?: string;
     };
   };
+}
+
+interface HealthEndpointFallback {
+  status?: string;
+  edgePoP?: string;
+  gcpServices?: {
+    cloudStorage?: {
+      bucketName?: string;
+      accessible?: boolean;
+      error?: string;
+    };
+    cloudTranscoder?: {
+      location?: string;
+      accessible?: boolean;
+      error?: string;
+    };
+  };
+}
+
+function isValidInfraSnapshot(payload: unknown): payload is LiveInfraSnapshot {
+  if (!payload || typeof payload !== 'object') return false;
+  const candidate = payload as Record<string, unknown>;
+  return (
+    typeof candidate.status === 'string' &&
+    ('cloudStorageAndHls' in candidate || 'region' in candidate || 'cdnGlobalDelivery' in candidate)
+  );
 }
 
 export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> = ({
@@ -57,6 +87,9 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
   const [probeLatencyMs, setProbeLatencyMs] = useState<number | null>(null);
   const [infra, setInfra] = useState<LiveInfraSnapshot | null>(null);
 
+  const activeControllerRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef<number>(0);
+
   useEffect(() => {
     if (!selectedVideoId && videos[0]?.id) {
       setSelectedVideoId(videos[0].id);
@@ -66,34 +99,119 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
   }, [videos, selectedVideoId]);
 
   const fetchLiveStats = useCallback(async () => {
-    const start = performance.now();
+    activeControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    const seq = ++requestSeqRef.current;
+
+    setLoading(true);
+
     try {
-      const res = await fetch(resolveApiUrl('/api/infrastructure/status'));
-      const elapsed = Math.round(performance.now() - start);
-      if (!res.ok) {
-        throw new Error(`Status service returned HTTP ${res.status}`);
+      let snapshot: LiveInfraSnapshot | null = null;
+      let measuredLatency = 0;
+
+      try {
+        const result = await fetchJsonWithTimeout<LiveInfraSnapshot>('/api/infrastructure/status', {
+          signal: controller.signal,
+          timeoutMs: 10_000,
+          fallbackLabel: 'HLS Infrastructure Telemetry (/api/infrastructure/status)',
+        });
+        if (!isValidInfraSnapshot(result.data)) {
+          throw new ApiRequestError(
+            'Infrastructure telemetry endpoint returned an unexpected JSON payload.',
+            { code: 'INVALID_TELEMETRY_PAYLOAD', statusCode: result.statusCode }
+          );
+        }
+        snapshot = result.data;
+        measuredLatency = result.latencyMs;
+      } catch (primaryErr: any) {
+        if (primaryErr?.name === 'AbortError' && controller.signal.aborted && !primaryErr?.isTimeout) {
+          return;
+        }
+        const shouldProbeHealthFallback =
+          primaryErr instanceof ApiRequestError &&
+          (primaryErr.statusCode === 404 || primaryErr.code === 'API_NOT_FOUND');
+
+        if (!shouldProbeHealthFallback) {
+          throw primaryErr;
+        }
+
+        const healthRes = await fetchJsonWithTimeout<HealthEndpointFallback>('/api/health', {
+          signal: controller.signal,
+          timeoutMs: 10_000,
+          fallbackLabel: 'Backend Health Check (/api/health)',
+        });
+        if (!healthRes.data || typeof healthRes.data.status !== 'string') {
+          throw primaryErr;
+        }
+
+        const cs = healthRes.data.gcpServices?.cloudStorage;
+        const ct = healthRes.data.gcpServices?.cloudTranscoder;
+        snapshot = {
+          status: healthRes.data.status,
+          region: ct?.location || healthRes.data.edgePoP || 'cloud-run',
+          cloudStorageAndHls: {
+            bucketName: cs?.bucketName,
+            bucketAccessible: Boolean(cs?.accessible),
+            bucketError: cs?.error || null,
+            hlsTranscoding: {
+              engine: 'Google Cloud Transcoder API (v1)',
+              apiAccessible: Boolean(ct?.accessible),
+              apiError: ct?.error || null,
+              manifestType: 'HLS (master.m3u8)',
+            },
+          },
+        };
+        measuredLatency = healthRes.latencyMs;
       }
-      const json = (await res.json()) as LiveInfraSnapshot;
-      setInfra(json);
-      setProbeLatencyMs(elapsed);
+
+      if (seq !== requestSeqRef.current) return;
+
+      setInfra(snapshot);
+      setProbeLatencyMs(measuredLatency);
       setStatusError(null);
       setLastRefreshed(new Date());
     } catch (err: any) {
+      if (err?.name === 'AbortError' && !(err instanceof ApiRequestError)) {
+        return;
+      }
+      if (seq !== requestSeqRef.current) return;
+
+      setInfra(null);
+      setProbeLatencyMs(null);
       setStatusError(err?.message || 'Unable to reach streaming infrastructure telemetry.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchLiveStats();
+    void fetchLiveStats();
+    return () => {
+      activeControllerRef.current?.abort();
+    };
+  }, [fetchLiveStats]);
+
+  useEffect(() => {
     if (!isLiveMonitoring) return;
-    const timer = window.setInterval(fetchLiveStats, 15000);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => {
+      void fetchLiveStats();
+    }, 15000);
+    return () => window.clearInterval(timer);
   }, [isLiveMonitoring, fetchLiveStats]);
 
   const selectedVideo = videos.find((v) => v.id === selectedVideoId) || videos[0];
   const renditions = selectedVideo?.streamQualities || [];
+
+  const hasLiveResponse = Boolean(infra && !statusError);
+  const normalizedStatus = (infra?.status || '').toLowerCase();
+  const isHealthyOperational =
+    hasLiveResponse && (normalizedStatus === 'operational' || normalizedStatus === 'online');
+  const isDegraded = hasLiveResponse && normalizedStatus === 'degraded';
+  const transcoderAccessible = Boolean(infra?.cloudStorageAndHls?.hlsTranscoding?.apiAccessible);
+  const bucketAccessible = Boolean(infra?.cloudStorageAndHls?.bucketAccessible);
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -108,15 +226,25 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
               <h3 className="text-base font-bold text-[var(--ink)]">
                 HLS Streaming & Transcoding Status
               </h3>
-              {statusError ? (
+              {loading && !hasLiveResponse ? (
+                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/25">
+                  <RefreshCw className="h-3 w-3 animate-spin" />
+                  Connecting...
+                </span>
+              ) : statusError || !hasLiveResponse ? (
                 <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
                   <AlertTriangle className="h-3 w-3" />
                   Telemetry Unavailable
                 </span>
-              ) : (
+              ) : isHealthyOperational ? (
                 <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {loading ? 'Connecting...' : 'Live Server Feed'}
+                  Live Server Feed
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25">
+                  <AlertTriangle className="h-3 w-3" />
+                  Backend Connected · Degraded
                 </span>
               )}
             </div>
@@ -146,11 +274,12 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
 
           <button
             type="button"
-            onClick={() => fetchLiveStats()}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--bg)] text-[var(--ink)] border border-[var(--ink-faint)] hover:border-[#155EEF] transition-colors cursor-pointer"
+            onClick={() => void fetchLiveStats()}
+            disabled={loading}
+            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[var(--bg)] text-[var(--ink)] border border-[var(--ink-faint)] hover:border-[#155EEF] disabled:opacity-60 transition-colors cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
           <button
@@ -170,16 +299,17 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
 
       {statusError && (
         <div className="p-4 rounded-2xl border border-rose-500/25 bg-rose-500/10 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-500">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{statusError}</span>
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span className="break-words">{statusError}</span>
           </div>
           <button
             type="button"
-            onClick={fetchLiveStats}
-            className="rounded-full bg-rose-500 px-3.5 py-1.5 text-white font-bold text-xs cursor-pointer"
+            onClick={() => void fetchLiveStats()}
+            disabled={loading}
+            className="rounded-full bg-rose-500 px-3.5 py-1.5 text-white font-bold text-xs hover:bg-rose-600 disabled:opacity-60 cursor-pointer shrink-0"
           >
-            Retry
+            {loading ? 'Retrying...' : 'Retry'}
           </button>
         </div>
       )}
@@ -193,26 +323,58 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-[var(--ink)] font-mono">
-              {probeLatencyMs !== null ? `${probeLatencyMs}ms` : '—'}
+              {hasLiveResponse && probeLatencyMs !== null ? `${probeLatencyMs}ms` : '—'}
             </span>
           </div>
           <p className="mt-2.5 text-[11px] text-[var(--ink-medium)]">
-            {infra?.region ? `Region: ${infra.region}` : 'Awaiting server response'}
+            {hasLiveResponse && infra?.region
+              ? `Region: ${infra.region}`
+              : loading
+              ? 'Probing backend endpoint...'
+              : statusError
+              ? 'Backend unreachable'
+              : 'Awaiting server response'}
           </p>
         </div>
 
         <div className="p-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">Service Status</span>
-            <ShieldCheck className="h-4 w-4 text-emerald-500" />
+            <ShieldCheck
+              className={`h-4 w-4 ${
+                isHealthyOperational
+                  ? 'text-emerald-500'
+                  : isDegraded
+                  ? 'text-amber-500'
+                  : 'text-rose-500'
+              }`}
+            />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-[var(--ink)] uppercase font-mono">
-              {infra?.status || (statusError ? 'Offline' : '—')}
+            <span
+              className={`text-2xl font-black uppercase font-mono ${
+                isHealthyOperational
+                  ? 'text-emerald-500'
+                  : isDegraded
+                  ? 'text-amber-500'
+                  : statusError || !loading
+                  ? 'text-rose-500'
+                  : 'text-[var(--ink)]'
+              }`}
+            >
+              {hasLiveResponse
+                ? infra?.status || '—'
+                : loading
+                ? 'Connecting'
+                : 'OFFLINE'}
             </span>
           </div>
           <p className="mt-2.5 text-[11px] text-[var(--ink-medium)] truncate">
-            {infra?.cloudStorageAndHls?.bucketName || 'Storage bucket status unavailable'}
+            {hasLiveResponse
+              ? `${infra?.cloudStorageAndHls?.bucketName || 'unconfigured'} · ${
+                  bucketAccessible ? 'Storage ready' : 'Bucket unavailable'
+                }`
+              : 'Storage bucket status unavailable'}
           </p>
         </div>
 
@@ -234,15 +396,25 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
         <div className="p-5 rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] shadow-xs">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">Transcoder Engine</span>
-            <Zap className="h-4 w-4 text-amber-500" />
+            <Zap className={`h-4 w-4 ${hasLiveResponse && transcoderAccessible ? 'text-emerald-500' : 'text-amber-500'}`} />
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-xl font-black text-[var(--ink)] font-mono">
-              {renditions.length} {renditions.length === 1 ? 'Stream' : 'Tiers'}
+              {!hasLiveResponse
+                ? loading
+                  ? 'Checking...'
+                  : 'Offline'
+                : transcoderAccessible
+                ? `${renditions.length} ${renditions.length === 1 ? 'Stream' : 'Tiers'}`
+                : 'API Disabled'}
             </span>
           </div>
           <p className="mt-2.5 text-[11px] text-[var(--ink-medium)] truncate">
-            {infra?.cloudStorageAndHls?.hlsTranscoding?.manifestType || 'HLS (m3u8) / Direct Source'}
+            {!hasLiveResponse
+              ? 'Backend telemetry unavailable'
+              : transcoderAccessible
+              ? infra?.cloudStorageAndHls?.hlsTranscoding?.manifestType || 'HLS (m3u8) / Direct Source'
+              : `${renditions.length} catalog ${renditions.length === 1 ? 'tier' : 'tiers'} · Cloud Transcoder disabled`}
           </p>
         </div>
       </div>
@@ -313,11 +485,17 @@ export const HlsStreamingMetricsPanel: React.FC<HlsStreamingMetricsPanelProps> =
 
         <div className="px-6 py-3 bg-[var(--bg)] border-t border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--ink-medium)] gap-2">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            {hasLiveResponse && bucketAccessible ? (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            ) : (
+              <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${hasLiveResponse ? 'text-amber-500' : 'text-rose-500'}`} />
+            )}
             <span>
-              {infra?.cdnGlobalDelivery?.network
+              {hasLiveResponse && infra?.cdnGlobalDelivery?.network
                 ? `${infra.cdnGlobalDelivery.network} · ${infra.cdnGlobalDelivery.globalCacheHitRatio || 'Warming'}`
-                : 'Closed-GOP HLS segmentation & Edge-cached Cloud Storage range streaming'}
+                : hasLiveResponse
+                ? 'Backend online · Storage/Transcoder initialization pending'
+                : 'Backend telemetry offline — waiting for valid JSON response'}
             </span>
           </div>
           <span>

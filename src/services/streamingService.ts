@@ -5,7 +5,14 @@
  */
 
 import { auth, getOptionalAppCheckToken } from '../firebase';
-import { getApiConfigStatus, resolveApiUrl, resolveMediaCdnUrl } from '../config/apiConfig';
+import {
+  ApiRequestError,
+  fetchJsonWithTimeout,
+  getApiConfigStatus,
+  parseSafeJsonResponse,
+  resolveApiUrl,
+  resolveMediaCdnUrl,
+} from '../config/apiConfig';
 import { NotificationItem, VideoStreamQuality } from '../types/video';
 
 export const DEFAULT_PLAYABLE_VIDEO_URL = '';
@@ -261,6 +268,37 @@ async function buildProtectedHeaders(base: Record<string, string> = {}): Promise
   return headers;
 }
 
+async function parseStreamingApiJson<T = any>(res: Response, fallbackLabel: string): Promise<T> {
+  try {
+    return await parseSafeJsonResponse<T>(res, fallbackLabel);
+  } catch (err: any) {
+    if (err instanceof ApiRequestError) {
+      throw new StreamingServiceError(err.message, err.code, err.statusCode);
+    }
+    throw new StreamingServiceError(err?.message || `${fallbackLabel} failed.`, undefined, res.status);
+  }
+}
+
+async function parseChunk308Range(res: Response): Promise<string | null> {
+  const headerRange = res.headers?.get?.('Range') || null;
+  const raw = await res.text().catch(() => '');
+  const trimmed = raw.trim();
+  if (!trimmed) return headerRange;
+  if (trimmed.startsWith('<')) {
+    throw new StreamingServiceError(
+      'Received HTML instead of JSON from chunk upload proxy.',
+      'HTML_INSTEAD_OF_JSON',
+      res.status
+    );
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed?.range || headerRange;
+  } catch {
+    return headerRange;
+  }
+}
+
 /**
  * Validates Firebase Auth permissions and queries backend GCP readiness
  * (bucket access & Transcoder API availability) before upload starts.
@@ -303,18 +341,10 @@ export async function checkUploadPermissions(): Promise<UploadPermissionCheck> {
   }
 
   try {
-    const res = await fetch(resolveApiUrl('/api/health'));
-    if (!res.ok) {
-      return {
-        authorized: true,
-        uid: user.uid,
-        email: user.email,
-        storageReady: false,
-        transcoderReady: false,
-        message: `Media server health check returned HTTP ${res.status}.`,
-      };
-    }
-    const data = await res.json();
+    const { data } = await fetchJsonWithTimeout<any>('/api/health', {
+      timeoutMs: 10_000,
+      fallbackLabel: 'Backend Health Check (/api/health)',
+    });
     const cs = data?.gcpServices?.cloudStorage || {};
     const ct = data?.gcpServices?.cloudTranscoder || {};
     const storageReady = Boolean(cs.accessible);
@@ -370,15 +400,7 @@ export async function requestResumableUploadSession(params: {
     body: JSON.stringify(params),
   });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new StreamingServiceError(
-      data.error || `Upload authorization failed (${res.status}).`,
-      data.code,
-      res.status
-    );
-  }
-  return data as UploadSessionResponse;
+  return parseStreamingApiJson<UploadSessionResponse>(res, 'Upload authorization');
 }
 
 export async function verifyUploadedStorageObject(objectPath: string): Promise<{
@@ -394,15 +416,7 @@ export async function verifyUploadedStorageObject(objectPath: string): Promise<{
   const res = await fetch(resolveApiUrl(`/api/uploads/verify?objectPath=${encodeURIComponent(objectPath)}`), {
     headers,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new StreamingServiceError(
-      data.error || `Could not verify uploaded object (${res.status}).`,
-      data.code,
-      res.status
-    );
-  }
-  return data;
+  return parseStreamingApiJson(res, 'Uploaded object verification');
 }
 
 function parseCommittedByteOffset(rangeHeader: string | null): number {
@@ -544,8 +558,8 @@ export class ResumableUploadController {
     });
 
     if (proxyRes.status === 308) {
-      const body = await proxyRes.json().catch(() => ({}));
-      return parseCommittedByteOffset(body.range || proxyRes.headers.get('Range'));
+      const range = await parseChunk308Range(proxyRes);
+      return parseCommittedByteOffset(range);
     }
     if (proxyRes.ok) {
       return totalSize;
@@ -697,32 +711,39 @@ export class ResumableUploadController {
             });
 
             if (proxyRes.status === 308) {
-              const body = await proxyRes.json().catch(() => ({}));
-              const committed = parseCommittedByteOffset(body.range || proxyRes.headers.get('Range'));
+              const range = await parseChunk308Range(proxyRes);
+              const committed = parseCommittedByteOffset(range);
               this.committedOffset = committed > this.committedOffset ? committed : end;
               chunkSuccess = true;
               break;
             }
             if (proxyRes.ok) {
+              const contentType = proxyRes.headers?.get?.('content-type') || '';
+              if (contentType.toLowerCase().includes('text/html')) {
+                await parseStreamingApiJson(proxyRes, 'Resumable chunk upload');
+              }
               this.committedOffset = totalSize;
               chunkSuccess = true;
               break;
             }
-            const errJson = await proxyRes.json().catch(() => ({}));
-            if (proxyRes.status === 404 || proxyRes.status === 410 || errJson.code === 'UPLOAD_SESSION_EXPIRED') {
-              this.session = null;
-              this.committedOffset = 0;
-              throw new StreamingServiceError(
-                errJson.error || 'Upload session expired. Click Retry Upload to restart.',
-                'UPLOAD_SESSION_EXPIRED',
-                410
-              );
+            try {
+              await parseStreamingApiJson(proxyRes, 'Resumable chunk upload');
+            } catch (chunkErr: any) {
+              if (
+                proxyRes.status === 404 ||
+                proxyRes.status === 410 ||
+                chunkErr?.code === 'UPLOAD_SESSION_EXPIRED'
+              ) {
+                this.session = null;
+                this.committedOffset = 0;
+                throw new StreamingServiceError(
+                  chunkErr?.message || 'Upload session expired. Click Retry Upload to restart.',
+                  'UPLOAD_SESSION_EXPIRED',
+                  410
+                );
+              }
+              throw chunkErr;
             }
-            throw new StreamingServiceError(
-              errJson.error || `Resumable chunk upload failed (${proxyRes.status})`,
-              errJson.code,
-              proxyRes.status
-            );
           }
         } catch (err: any) {
           this.abortController = null;
@@ -827,15 +848,7 @@ export async function startVideoProcessing(params: {
     }),
   });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new StreamingServiceError(
-      data.error || `Failed to start Cloud Transcoder job (${res.status}).`,
-      data.code,
-      res.status
-    );
-  }
-  return data;
+  return parseStreamingApiJson(res, 'Cloud Transcoder start');
 }
 
 export async function getVideoProcessingStatus(videoId: string): Promise<{
@@ -855,15 +868,7 @@ export async function getVideoProcessingStatus(videoId: string): Promise<{
   }
   const headers = await buildProtectedHeaders(baseHeaders);
   const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(videoId)}/status`), { headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new StreamingServiceError(
-      data.error || `Failed to check transcode status (${res.status}).`,
-      data.code,
-      res.status
-    );
-  }
-  return data;
+  return parseStreamingApiJson(res, 'Transcode status check');
 }
 
 export async function fetchPlaybackSession(videoId: string): Promise<{
@@ -887,14 +892,7 @@ export async function fetchPlaybackSession(videoId: string): Promise<{
   }
   const headers = await buildProtectedHeaders(baseHeaders);
   const res = await fetch(resolveApiUrl(`/api/videos/${encodeURIComponent(videoId)}/playback`), { headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new StreamingServiceError(
-      data.error || `Playback authorization failed (${res.status}).`,
-      data.code,
-      res.status
-    );
-  }
+  const data = await parseStreamingApiJson(res, 'Playback authorization');
   const isPrivate = data.visibility === 'private';
   const resolveSessionMedia = (u: string | null | undefined, preferOrigin: boolean): string | null => {
     if (!u || typeof u !== 'string') return null;
@@ -943,18 +941,12 @@ export async function recordVideoViewOnServer(videoId: string): Promise<{
       method: 'POST',
       headers,
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-      return {
-        success: Boolean(data.success),
-        counted: Boolean(data.counted),
-        deduplicated: Boolean(data.deduplicated),
-        mode: data.mode,
-      };
-    }
+    const data = await parseSafeJsonResponse<any>(res, 'Record video view');
     return {
-      success: false,
-      counted: false,
+      success: Boolean(data.success),
+      counted: Boolean(data.counted),
+      deduplicated: Boolean(data.deduplicated),
+      mode: data.mode,
     };
   } catch {
     return {
@@ -993,26 +985,27 @@ export async function createNotificationOnServer(notification: {
       headers,
       body: JSON.stringify(notification),
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
+    try {
+      const data = await parseSafeJsonResponse<any>(res, 'Create notification');
       return {
         success: true,
         id: data.id,
         mode: data.mode,
       };
+    } catch (parseErr: any) {
+      const isSelfNotification = notification.userId === auth.currentUser?.uid;
+      if (res.status >= 500 || parseErr?.code === 'FIRESTORE_ADMIN_PERMISSION_DENIED') {
+        return {
+          success: false,
+          fallbackToClient: isSelfNotification,
+        };
+      }
+      throw new StreamingServiceError(
+        parseErr?.message || `Failed to create notification (${res.status}).`,
+        parseErr?.code,
+        res.status
+      );
     }
-    const isSelfNotification = notification.userId === auth.currentUser?.uid;
-    if (res.status >= 500 || data.code === 'FIRESTORE_ADMIN_PERMISSION_DENIED') {
-      return {
-        success: false,
-        fallbackToClient: isSelfNotification,
-      };
-    }
-    throw new StreamingServiceError(
-      data.error || `Failed to create notification (${res.status}).`,
-      data.code,
-      res.status
-    );
   } catch (err) {
     if (err instanceof StreamingServiceError) {
       throw err;
@@ -1033,12 +1026,12 @@ export async function checkStreamingServerHealth(): Promise<{
   latencyMs: number;
   gcpReady?: boolean;
 }> {
-  const start = performance.now();
   try {
-    const res = await fetch(resolveApiUrl('/api/health'));
-    const latencyMs = Math.round(performance.now() - start);
-    if (res.ok) {
-      const data = await res.json();
+    const { data, latencyMs } = await fetchJsonWithTimeout<any>('/api/health', {
+      timeoutMs: 8_000,
+      fallbackLabel: 'Backend Health Check (/api/health)',
+    });
+    if (data && typeof data.status === 'string') {
       return {
         online: true,
         edgeRegion: data.edgePoP || 'Google Cloud Run',

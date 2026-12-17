@@ -1,10 +1,14 @@
 import crypto from 'crypto';
 import path from 'path';
 import { Request, Response } from 'express';
-import { serverConfig } from './config';
+import {
+  isValidFirestoreDatabaseId,
+  serverConfig,
+  VERIFIED_FIRESTORE_DATABASE_ID,
+} from './config';
 import { adminDb, AuthenticatedRequest, extractBearerToken } from './firebaseAdmin';
 import { isVerifiedOwnerOrClaimAdmin } from './monetizationHelpers';
-import { isValidResourceId } from './securityHelpers';
+import { isFirestoreAdminFallbackError, isValidResourceId } from './securityHelpers';
 import { getMediaBucket } from './storageService';
 import {
   applyCacheHeaders,
@@ -32,8 +36,17 @@ export function createPlaybackToken(
   videoId: string,
   uid: string,
   ttlSeconds: number = 3600,
-  record?: Partial<MediaRecord>
+  record?: Partial<MediaRecord>,
+  secretOverride?: string
 ): string {
+  const signingSecret = secretOverride ?? serverConfig.playbackTokenSecret;
+  if (!signingSecret) {
+    throw Object.assign(
+      new Error('Playback token signing is unavailable: PLAYBACK_TOKEN_SECRET is not configured.'),
+      { statusCode: 503, code: 'PLAYBACK_SECRET_UNCONFIGURED' }
+    );
+  }
+
   const isPrivate = record?.visibility === 'private';
   // Quantize positive public/unlisted token timestamps into 30-min UTC windows so all viewers
   // share identical CDN cache keys (?pt=...) while still enforcing HMAC + expiry.
@@ -55,18 +68,27 @@ export function createPlaybackToken(
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', serverConfig.playbackTokenSecret)
+    .createHmac('sha256', signingSecret)
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-export function verifyPlaybackToken(token: string, expectedVideoId: string): PlaybackTokenPayload | null {
+export function verifyPlaybackToken(
+  token: string,
+  expectedVideoId: string,
+  secretOverride?: string
+): PlaybackTokenPayload | null {
+  const signingSecret = secretOverride ?? serverConfig.playbackTokenSecret;
+  if (!signingSecret) {
+    return null;
+  }
+
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
   const expectedSig = crypto
-    .createHmac('sha256', serverConfig.playbackTokenSecret)
+    .createHmac('sha256', signingSecret)
     .update(encoded)
     .digest('base64url');
 
@@ -150,7 +172,10 @@ export async function fetchFirestoreDocViaRest(
   idToken?: string | null
 ): Promise<Record<string, any> | null | 'FORBIDDEN'> {
   if (!serverConfig.firebaseProjectId) return null;
-  const dbId = encodeURIComponent(serverConfig.firestoreDatabaseId || '(default)');
+  const safeDbId = isValidFirestoreDatabaseId(serverConfig.firestoreDatabaseId)
+    ? serverConfig.firestoreDatabaseId
+    : VERIFIED_FIRESTORE_DATABASE_ID;
+  const dbId = encodeURIComponent(safeDbId);
   const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(serverConfig.firebaseProjectId)}/databases/${dbId}/documents/${collectionName}/${encodeURIComponent(videoId)}`;
   const url = serverConfig.firebaseApiKey ? `${base}?key=${encodeURIComponent(serverConfig.firebaseApiKey)}` : base;
   const headers: Record<string, string> = {};
@@ -162,8 +187,10 @@ export async function fetchFirestoreDocViaRest(
   if (res.status === 401 || res.status === 403) return 'FORBIDDEN';
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
+    const statusCode = res.status === 400 ? 503 : res.status;
     throw Object.assign(new Error(errText || `Firestore REST lookup failed (${res.status})`), {
-      statusCode: res.status,
+      statusCode,
+      code: res.status === 400 ? 'FIRESTORE_CONFIG_ERROR' : 'FIRESTORE_REST_ERROR',
     });
   }
   const json = (await res.json()) as { fields?: Record<string, any> };
@@ -191,33 +218,35 @@ function mapDocToMediaRecord(
 
 export async function lookupMediaRecord(
   videoId: string,
-  idToken?: string | null
+  idToken?: string | null,
+  deps?: {
+    adminDbRef?: Pick<typeof adminDb, 'collection'>;
+    restFetcher?: typeof fetchFirestoreDocViaRest;
+  }
 ): Promise<MediaRecord | null> {
+  const dbRef = deps?.adminDbRef ?? adminDb;
+  const restFetcher = deps?.restFetcher ?? fetchFirestoreDocViaRest;
+
   try {
-    const videoSnap = await adminDb.collection('videos').doc(videoId).get();
+    const videoSnap = await dbRef.collection('videos').doc(videoId).get();
     if (videoSnap.exists) {
       return mapDocToMediaRecord(videoId, 'videos', videoSnap.data() || {});
     }
 
-    const reelSnap = await adminDb.collection('reels').doc(videoId).get();
+    const reelSnap = await dbRef.collection('reels').doc(videoId).get();
     if (reelSnap.exists) {
       return mapDocToMediaRecord(videoId, 'reels', reelSnap.data() || {});
     }
     return null;
   } catch (err: any) {
-    const isPermDenied =
-      err?.code === 7 ||
-      String(err?.message || '').includes('PERMISSION_DENIED') ||
-      String(err?.details || '').includes('Missing or insufficient permissions');
-
-    if (!isPermDenied) {
+    if (!isFirestoreAdminFallbackError(err)) {
       throw err;
     }
 
     // Fallback to Firestore REST API (governed by firestore.rules + caller ID token)
     let sawForbidden = false;
     for (const col of ['videos', 'reels'] as const) {
-      const restDoc = await fetchFirestoreDocViaRest(col, videoId, idToken);
+      const restDoc = await restFetcher(col, videoId, idToken);
       if (restDoc === 'FORBIDDEN') {
         sawForbidden = true;
         continue;
