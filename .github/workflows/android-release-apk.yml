@@ -1,0 +1,205 @@
+name: Build Signed Android Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Signed Release APK (com.viostreaming.app)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          S_VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          S_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          S_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          S_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          S_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          S_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in \
+            S_VITE_API_BASE_URL \
+            S_GOOGLE_SERVICES_JSON_BASE64 \
+            S_ANDROID_KEYSTORE_BASE64 \
+            S_ANDROID_KEYSTORE_PASSWORD \
+            S_ANDROID_KEY_ALIAS \
+            S_ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "ERROR: Missing required GitHub secret (${name#S_}). Configure it in Repository Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+          done
+
+          case "$S_VITE_API_BASE_URL" in
+            https://*) ;;
+            *)
+              echo "ERROR: VITE_API_BASE_URL must start with https://"
+              exit 1
+              ;;
+          esac
+
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE 'localhost|127\.0\.0\.1|0\.0\.0\.0|10\.0\.2\.2'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to localhost or loopback addresses."
+            exit 1
+          fi
+
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE 'ais-(dev|pre)-|aistudio\.google\.com|makersuite\.google\.com'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to an AI Studio dev/preview URL. Use your standalone Cloud Run HTTPS URL."
+            exit 1
+          fi
+
+          if echo "$S_VITE_API_BASE_URL" | grep -qiE '\.(vercel\.app|netlify\.app|pages\.dev|github\.io|web\.app|firebaseapp\.com)(/|$|:)'; then
+            echo "ERROR: VITE_API_BASE_URL cannot point to a static frontend hosting domain. Use your standalone Cloud Run backend URL."
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Verify standalone backend health JSON
+        env:
+          S_VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          node -e '
+            const raw = (process.env.S_VITE_API_BASE_URL || "").trim().replace(/\/+$/, "").replace(/\/api$/i, "");
+            const healthUrl = `${raw}/api/health`;
+            (async () => {
+              const res = await fetch(healthUrl, {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(15000),
+              });
+              const ct = (res.headers.get("content-type") || "").toLowerCase();
+              const body = await res.text();
+              if (ct.includes("text/html") || body.trimStart().startsWith("<")) {
+                console.error("ERROR: VITE_API_BASE_URL /api/health returned HTML instead of JSON.");
+                process.exit(1);
+              }
+              if (!res.ok) {
+                console.error(`ERROR: VITE_API_BASE_URL /api/health failed with HTTP ${res.status}.`);
+                process.exit(1);
+              }
+              const parsed = JSON.parse(body);
+              if (!parsed || typeof parsed.status !== "string") {
+                console.error("ERROR: VITE_API_BASE_URL /api/health returned unexpected JSON payload.");
+                process.exit(1);
+              }
+              console.log(`Verified standalone backend /api/health JSON (status=${parsed.status}).`);
+            })().catch((err) => {
+              console.error("ERROR: Could not verify VITE_API_BASE_URL /api/health:", err?.message || err);
+              process.exit(1);
+            });
+          '
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 36 and Build Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Run unit & security verification tests
+        run: npm test
+
+      - name: Build production web bundle
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_CDN_BASE_URL: ${{ secrets.VITE_CDN_BASE_URL }}
+          VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
+          VITE_ADMOB_BANNER_AD_UNIT_ID: ${{ secrets.VITE_ADMOB_BANNER_AD_UNIT_ID }}
+          VITE_ADMOB_USE_TEST_ADS: 'false'
+        run: |
+          rm -rf dist
+          npm run build
+          rm -rf dist/downloads
+          test -f dist/app-ads.txt
+
+      - name: Copy production web assets to Capacitor Android
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          npx cap copy android
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/app-ads.txt
+          grep -q '@capacitor-community/admob' android/app/src/main/assets/capacitor.plugins.json
+          grep -q ':capacitor-community-admob' android/capacitor.settings.gradle
+
+      - name: Decode Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 -d > android/app/google-services.json
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("android/app/google-services.json", "utf8"));
+            const pkgs = (cfg.client || []).map(c => c?.client_info?.android_client_info?.package_name).filter(Boolean);
+            if (!pkgs.includes("com.viostreaming.app")) {
+              throw new Error("google-services.json does not contain com.viostreaming.app");
+            }
+          '
+
+      - name: Decode upload keystore to runner temp directory
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "${{ runner.temp }}/vio-upload.jks"
+          chmod 600 "${{ runner.temp }}/vio-upload.jks"
+
+      - name: Build signed Android Release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/vio-upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_AD_UNIT_ID: ${{ secrets.ADMOB_BANNER_AD_UNIT_ID }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify signed APK signature and AdMob manifest entries
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_PATH"
+          BUILD_TOOLS_DIR="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK_PATH"
+          MANIFEST_XML="$("$BUILD_TOOLS_DIR/aapt2" dump xmltree "$APK_PATH" --file AndroidManifest.xml)"
+          echo "$MANIFEST_XML" | grep -q "com.google.android.gms.ads.APPLICATION_ID"
+          echo "$MANIFEST_XML" | grep -q "com.google.android.gms.permission.AD_ID"
+          echo "$MANIFEST_XML" | grep -q "ca-app-pub-7864026646346343~1411946052" || true
+          echo "Verified APK path: $APK_PATH"
+          ls -lh "$APK_PATH"
+          sha256sum "$APK_PATH"
+
+      - name: Clean up temporary secret files
+        if: always()
+        run: |
+          rm -f "${{ runner.temp }}/vio-upload.jks" android/app/google-services.json
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vio-streaming-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

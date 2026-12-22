@@ -81,6 +81,12 @@ import {
 } from './services/firebaseDatabaseService';
 import { deleteOwnAccountFromServer } from './services/managementService';
 import { sanitizePlayableVideoUrl } from './services/streamingService';
+import {
+  hideHomeBanner,
+  removeHomeBanner,
+  showHomeBanner,
+  subscribeBannerHeight,
+} from './services/admobService';
 import { DEFAULT_AVATAR_URL, DEFAULT_BANNER_URL } from './utils/defaultAssets';
 import {
   VideoItem,
@@ -318,6 +324,7 @@ function MainApp() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [mobileCreateSheetOpen, setMobileCreateSheetOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'account' | 'playback' | 'notifications' | 'privacy' | 'appearance'>('account');
 
   const [saveHistoryPref, setSaveHistoryPref] = useState<boolean>(() => {
@@ -337,6 +344,58 @@ function MainApp() {
   }, []);
 
   const deepLinkResolvedRef = useRef(false);
+
+  // Sync native AdMob Home Banner height into a CSS variable so feed content never overlaps ads or navigation
+  useEffect(() => {
+    const unsubscribe = subscribeBannerHeight((heightDp) => {
+      document.documentElement.style.setProperty('--vio-ad-banner-height', `${heightDp}px`);
+    });
+    return () => {
+      unsubscribe();
+      document.documentElement.style.setProperty('--vio-ad-banner-height', '0px');
+      void removeHomeBanner();
+    };
+  }, []);
+
+  // Show adaptive AdMob banner strictly on Home screen when no player, sheet, or modal is obstructing
+  const shouldShowHomeAdBanner =
+    currentPage === 'home' &&
+    !showSplash &&
+    !miniplayerVideo &&
+    !mobileMenuOpen &&
+    !mobileCreateSheetOpen &&
+    !isCreateOpen &&
+    !isAuthOpen &&
+    !isProfileOpen &&
+    !isFiltersOpen &&
+    !isInfoOpen &&
+    !isShortcutsOpen &&
+    !isSettingsOpen;
+
+  useEffect(() => {
+    if (!shouldShowHomeAdBanner) {
+      void hideHomeBanner();
+      return;
+    }
+
+    const measureAndShow = () => {
+      const mobileNav = document.querySelector<HTMLElement>('nav[aria-label="Mobile Navigation"]');
+      const navStyle = mobileNav ? window.getComputedStyle(mobileNav) : null;
+      const bottomNavHeight =
+        mobileNav && navStyle && navStyle.display !== 'none' && navStyle.visibility !== 'hidden'
+          ? Math.ceil(mobileNav.getBoundingClientRect().height)
+          : 0;
+      void showHomeBanner(bottomNavHeight);
+    };
+
+    measureAndShow();
+    window.addEventListener('resize', measureAndShow);
+    window.addEventListener('orientationchange', measureAndShow);
+    return () => {
+      window.removeEventListener('resize', measureAndShow);
+      window.removeEventListener('orientationchange', measureAndShow);
+    };
+  }, [shouldShowHomeAdBanner]);
   const [pendingDeepLink, setPendingDeepLink] = useState<{
     videoId?: string;
     reelId?: string;
@@ -2164,6 +2223,8 @@ function MainApp() {
           className={
             currentPage === 'reels'
               ? 'flex-1 min-w-0 h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-3.5rem)] overflow-hidden'
+              : currentPage === 'home'
+              ? 'flex-1 min-w-0 pb-[calc(4.5rem+var(--vio-ad-banner-height,0px)+env(safe-area-inset-bottom))] md:pb-[var(--vio-ad-banner-height,0px)]'
               : 'flex-1 min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0'
           }
         >
@@ -2757,6 +2818,7 @@ function MainApp() {
           setCreateTarget(target);
           setIsCreateOpen(true);
         }}
+        onCreateSheetOpenChange={setMobileCreateSheetOpen}
       />
 
       {/* Modals & Dialogs */}

@@ -20,17 +20,37 @@ android {
         buildConfig = true
     }
 
-    def releaseKeystorePath = (System.getenv("ANDROID_KEYSTORE_PATH") ?: (project.findProperty("VIO_KEYSTORE_PATH") ?: "")).toString().trim()
-    def releaseKeystorePassword = (System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: (project.findProperty("VIO_KEYSTORE_PASSWORD") ?: "")).toString()
-    def releaseKeyAlias = (System.getenv("ANDROID_KEY_ALIAS") ?: (project.findProperty("VIO_KEY_ALIAS") ?: "")).toString().trim()
-    def releaseKeyPassword = (System.getenv("ANDROID_KEY_PASSWORD") ?: (project.findProperty("VIO_KEY_PASSWORD") ?: "")).toString()
+    def keystoreProps = new Properties()
+    def keystorePropsFile = rootProject.file("keystore.properties")
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.withInputStream { stream ->
+            keystoreProps.load(stream)
+        }
+    }
 
-    def hasReleaseSigning = releaseKeystorePath && file(releaseKeystorePath).exists() && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+    def releaseKeystorePath = (System.getenv("ANDROID_KEYSTORE_PATH") ?: (project.findProperty("VIO_KEYSTORE_PATH") ?: (keystoreProps.getProperty("storeFile") ?: ""))).toString().trim()
+    def releaseKeystorePassword = (System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: (project.findProperty("VIO_KEYSTORE_PASSWORD") ?: (keystoreProps.getProperty("storePassword") ?: ""))).toString()
+    def releaseKeyAlias = (System.getenv("ANDROID_KEY_ALIAS") ?: (project.findProperty("VIO_KEY_ALIAS") ?: (keystoreProps.getProperty("keyAlias") ?: ""))).toString().trim()
+    def releaseKeyPassword = (System.getenv("ANDROID_KEY_PASSWORD") ?: (project.findProperty("VIO_KEY_PASSWORD") ?: (keystoreProps.getProperty("keyPassword") ?: ""))).toString()
+
+    def resolvedKeystoreFile = null
+    if (releaseKeystorePath) {
+        def candidate = new File(releaseKeystorePath)
+        if (candidate.isAbsolute()) {
+            resolvedKeystoreFile = candidate
+        } else {
+            def fromRoot = rootProject.file(releaseKeystorePath)
+            resolvedKeystoreFile = fromRoot.exists() ? fromRoot : file(releaseKeystorePath)
+        }
+    }
+
+    def hasReleaseSigning = resolvedKeystoreFile != null && resolvedKeystoreFile.exists() && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
+    def hasGoogleServicesJson = file("google-services.json").exists()
 
     signingConfigs {
         release {
             if (hasReleaseSigning) {
-                storeFile file(releaseKeystorePath)
+                storeFile resolvedKeystoreFile
                 storePassword releaseKeystorePassword
                 keyAlias releaseKeyAlias
                 keyPassword releaseKeyPassword
@@ -38,10 +58,23 @@ android {
         }
     }
 
+    def defaultProdAdmobAppId = "ca-app-pub-7864026646346343~1411946052"
+    def prodAdmobAppId = (System.getenv("ADMOB_APP_ID") ?: (project.findProperty("ADMOB_APP_ID") ?: defaultProdAdmobAppId)).toString().trim()
+    def testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+    def defaultProdBannerAdUnitId = "ca-app-pub-7864026646346343/1143034469"
+    def prodBannerAdUnitId = (System.getenv("ADMOB_BANNER_AD_UNIT_ID") ?: (project.findProperty("ADMOB_BANNER_AD_UNIT_ID") ?: defaultProdBannerAdUnitId)).toString().trim()
+    def testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+
     buildTypes {
         debug {
+            manifestPlaceholders = [admobAppId: testAdmobAppId]
+            buildConfigField "String", "ADMOB_BANNER_AD_UNIT_ID", "\"${testBannerAdUnitId}\""
+            buildConfigField "boolean", "ADMOB_USE_TEST_ADS", "true"
         }
         release {
+            manifestPlaceholders = [admobAppId: prodAdmobAppId]
+            buildConfigField "String", "ADMOB_BANNER_AD_UNIT_ID", "\"${prodBannerAdUnitId}\""
+            buildConfigField "boolean", "ADMOB_USE_TEST_ADS", "false"
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }
@@ -61,8 +94,11 @@ android {
             )
         }
         if (isReleaseTask) {
+            if (!hasGoogleServicesJson) {
+                throw new GradleException("Production release blocked: place the real Firebase android/app/google-services.json for com.viostreaming.app before building release APK/AAB.")
+            }
             if (!hasReleaseSigning) {
-                throw new GradleException("Production release blocked: configure ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD env vars (or VIO_KEYSTORE_* Gradle properties).")
+                throw new GradleException("Production release blocked: configure ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD env vars (or VIO_KEYSTORE_* Gradle properties or android/keystore.properties).")
             }
         }
     }

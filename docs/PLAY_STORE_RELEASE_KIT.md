@@ -2,7 +2,7 @@
 
 - **App Name:** VIO Streaming (`Vio streaming`)
 - **Android Package Name:** `com.viostreaming.app`
-- **Target API / Stack:** Capacitor Android 8.6.0 (`compileSdk 36`, `targetSdk 36`), Java 21, `androidx.appcompat`, `@capawesome/capacitor-google-sign-in` (Ad-Free v1.0)
+- **Target API / Stack:** Capacitor Android 8.6.0 (`compileSdk 36`, `targetSdk 36`), Java 21, `androidx.appcompat`, `@capawesome/capacitor-google-sign-in`, `@capacitor-community/admob@8.5.1`
 - **Primary Brand Colors:** Royal Blue `#155EEF`, Electric Purple `#713BFF`, Cyan `#00CFE8`, Dark Navy `#080D1C`, White `#FFFFFF`
 
 ---
@@ -78,7 +78,7 @@
       - *Personal Info:* Name, Email address, User IDs (Firebase UID) — Purpose: Account management, App functionality (Authentication, Creator Profile, Payout Requests if creator opts in).
       - *Photos & Videos / Files:* User-uploaded videos, Reels, thumbnails, profile images — Purpose: App functionality (Media hosting & streaming).
       - *User Activity / Interactions:* Watch history, playlists, likes, comments, subscriptions/follows, search history — Purpose: App functionality, Personalization.
-      - *Device / Ad Identifiers:* None for v1.0 (Ad-Free release; no third-party mobile ad SDK included).
+      - *Device / Ad Identifiers:* Android Advertising ID (`com.google.android.gms.permission.AD_ID`), IP address, approximate diagnostics, and ad interaction signals via Google Mobile Ads SDK (AdMob) — Purpose: Advertising, analytics, fraud prevention.
     - **Is data encrypted in transit?** Yes (TLS 1.3 / HTTPS enforced via `network_security_config.xml` and `allowMixedContent: false`).
     - **Can users request data deletion?** Yes (self-service inside Settings and via Privacy Policy deletion steps).
 
@@ -88,7 +88,7 @@
     - Age Rating Target: **Teen / 12+** (due to UGC video & comment capabilities + Restricted Mode toggle + moderation/reporting tools).
 
 12. **Ads Declaration:**
-    - **Does your app contain ads?** **No** (for Ad-Free v1.0: `play-services-ads` SDK and AdMob meta-data are removed).
+    - **Does your app contain ads?** **Yes** (Google AdMob responsive banner on Home screen; App ID `ca-app-pub-7864026646346343~1411946052`, Banner Unit `ca-app-pub-7864026646346343/1143034469`). Host `app-ads.txt` at `https://<developer-website>/app-ads.txt` and configure UMP consent messaging in AdMob Console.
 
 13. **Target Audience Declaration:**
     - Target Age Group: **13+ / 16+ and 18+** (Do NOT target children under 13 unless COPPA/Families Policy compliance is explicitly implemented).
@@ -96,6 +96,7 @@
 14. **Permissions Justification:**
     - `android.permission.INTERNET`: Required for video streaming, Firebase Auth, Firestore sync, and uploads.
     - `android.permission.ACCESS_NETWORK_STATE`: Required to detect offline/online transitions for Firestore and player buffering.
+    - `com.google.android.gms.permission.AD_ID`: Required for Google AdMob advertising on Android 13+ (must be declared in Play Console Advertising ID declaration).
     - **Media Picker Privacy:** Uses Android system document/photo picker via WebView `<input type="file">`; broad `READ_MEDIA_VIDEO` / `READ_EXTERNAL_STORAGE` permissions are intentionally NOT declared, avoiding Play Console media permission audits.
 
 15. **User-Generated Content (UGC) Policy Compliance:**
@@ -123,19 +124,25 @@
 
 ## 3. Release Track Rollout Plan
 
-19. **Release Build Prerequisites (Use Local JDK 21/Android SDK or `.github/workflows/android-release-aab.yml`):**
-    - Install JDK 21 & Android SDK (Platform 36 + Build Tools).
+19. **Release Build Prerequisites (Use Local JDK 21/Android SDK, `.github/workflows/android-release-apk.yml`, or `.github/workflows/android-release-aab.yml`):**
+    - Install JDK 21 & Android SDK (Platform 36 + Build Tools 35.0.0).
     - Place real `android/app/google-services.json` for `com.viostreaming.app`.
-    - Set environment variables / GitHub Encrypted Secrets:
+    - Provide signing credentials via environment variables (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), Gradle properties (`VIO_KEYSTORE_*`), or local untracked `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
+    - Set GitHub Encrypted Secrets for manual workflows:
       - `VITE_API_BASE_URL` (HTTPS Cloud Run backend URL)
-      - `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
-    - Run:
+      - `GOOGLE_SERVICES_JSON_BASE64`
+      - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+      - Optional: `VITE_FIREBASE_APP_CHECK_SITE_KEY` (valid `6L...` reCAPTCHA v3 key), `VITE_CDN_BASE_URL`, `ADMOB_APP_ID`, `ADMOB_BANNER_AD_UNIT_ID`, `VITE_ADMOB_BANNER_AD_UNIT_ID`
+    - Run locally:
       ```bash
       npm run build
       npx cap copy android
-      cd android && ./gradlew bundleRelease
+      cd android && ./gradlew assembleRelease   # Signed APK
+      cd android && ./gradlew bundleRelease     # Signed Play Store AAB
       ```
-    - Output artifact: `android/app/build/outputs/bundle/release/app-release.aab`.
+    - Output artifacts:
+      - Signed APK: `android/app/build/outputs/apk/release/app-release.apk`
+      - Signed AAB: `android/app/build/outputs/bundle/release/app-release.aab`
 
 20. **Internal Testing -> Closed Testing -> Production Checklist:**
     - **Internal Track:** Upload `app-release.aab`, install via Play Internal Testing link on physical Android 12/13/14/15 devices, test Google Sign-In, Email Sign-In/Sign-Up/Reset, Video & Reel upload/playback, Back button navigation, and deep links (`com.viostreaming.app://` / `viostreaming://`).

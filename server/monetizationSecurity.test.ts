@@ -23,6 +23,14 @@ import {
   updateWithdrawalStatusTransaction,
 } from './monetizationService';
 import {
+  ADMOB_PRODUCTION_APP_ID_ANDROID,
+  ADMOB_PRODUCTION_BANNER_AD_UNIT_ID,
+  ADMOB_TEST_APP_ID_ANDROID,
+  ADMOB_TEST_BANNER_AD_UNIT_ID,
+  isValidAdMobBannerUnitId,
+  resolveAdMobBannerConfig,
+} from '../src/config/admobConfig';
+import {
   AccountDeletionDbLike,
   USER_OWNED_DELETION_COLLECTIONS,
   createRequireAdminAuth,
@@ -336,14 +344,81 @@ assert.equal(dupPaidCheck.valid, false);
 assert.equal(dupPaidCheck.code, 'DUPLICATE_PAYOUT_BLOCKED');
 
 const privacyHtml = fs.readFileSync(path.resolve(process.cwd(), 'public/privacy-policy.html'), 'utf8');
-assert.ok(privacyHtml.includes('ad-free release'), 'Privacy policy must accurately describe Ad-Free v1.0');
+assert.ok(!privacyHtml.includes('ad-free release'), 'Privacy policy must not claim ad-free release once AdMob is integrated');
+assert.ok(privacyHtml.includes('Google AdMob'), 'Privacy policy must disclose Google AdMob advertising');
+assert.ok(privacyHtml.includes('Advertising ID'), 'Privacy policy must disclose Android Advertising ID usage');
+assert.ok(privacyHtml.includes('User Messaging Platform'), 'Privacy policy must disclose UMP consent management');
 assert.ok(privacyHtml.includes('/delete-account'), 'Privacy policy must document /delete-account path');
 
+const appAdsTxt = fs.readFileSync(path.resolve(process.cwd(), 'public/app-ads.txt'), 'utf8').trim();
+assert.equal(
+  appAdsTxt,
+  'google.com, pub-7864026646346343, DIRECT, f08c47fec0942fa0',
+  'public/app-ads.txt must match the verified AdMob publisher record'
+);
+
 const buildGradleSrc = fs.readFileSync(path.resolve(process.cwd(), 'android/app/build.gradle'), 'utf8');
-assert.ok(!buildGradleSrc.includes('play-services-ads'), 'Ad-Free v1.0 must not depend on play-services-ads');
-assert.ok(!buildGradleSrc.includes('ADMOB_APP_ID'), 'Ad-Free v1.0 must not require ADMOB_APP_ID');
+assert.ok(buildGradleSrc.includes(ADMOB_TEST_APP_ID_ANDROID), 'build.gradle debug build must use Google test AdMob App ID');
+assert.ok(buildGradleSrc.includes(ADMOB_PRODUCTION_APP_ID_ANDROID), 'build.gradle release build must use production AdMob App ID');
+assert.ok(buildGradleSrc.includes(ADMOB_TEST_BANNER_AD_UNIT_ID), 'build.gradle debug build must use Google test Banner Ad Unit ID');
+assert.ok(buildGradleSrc.includes(ADMOB_PRODUCTION_BANNER_AD_UNIT_ID), 'build.gradle release build must use production Banner Ad Unit ID');
+assert.ok(buildGradleSrc.includes('buildConfigField "boolean", "ADMOB_USE_TEST_ADS", "true"'), 'debug build must force ADMOB_USE_TEST_ADS=true');
+assert.ok(buildGradleSrc.includes('buildConfigField "boolean", "ADMOB_USE_TEST_ADS", "false"'), 'release build must set ADMOB_USE_TEST_ADS=false');
+assert.ok(buildGradleSrc.includes('manifestPlaceholders = [admobAppId: testAdmobAppId]'), 'debug manifest placeholder must use test App ID');
+assert.ok(buildGradleSrc.includes('manifestPlaceholders = [admobAppId: prodAdmobAppId]'), 'release manifest placeholder must use production App ID');
 assert.ok(buildGradleSrc.includes('!hasReleaseSigning'), 'Release signing guard must remain enforced');
-assert.ok(!androidManifestXml.includes('com.google.android.gms.ads.APPLICATION_ID'), 'Ad-Free v1.0 must not embed AdMob APPLICATION_ID');
+
+assert.ok(
+  androidManifestXml.includes('com.google.android.gms.ads.APPLICATION_ID'),
+  'AndroidManifest.xml must declare AdMob APPLICATION_ID meta-data'
+);
+assert.ok(
+  androidManifestXml.includes('android:value="${admobAppId}"'),
+  'AndroidManifest.xml must inject APPLICATION_ID from buildType manifest placeholder'
+);
+assert.ok(
+  androidManifestXml.includes('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT'),
+  'AndroidManifest.xml must delay automatic ad measurement until SDK init & consent'
+);
+assert.ok(
+  androidManifestXml.includes('com.google.android.gms.permission.AD_ID'),
+  'AndroidManifest.xml must declare AD_ID permission for Android 13+ AdMob compliance'
+);
+
+// AdMob banner unit ID resolution fail-safe tests
+assert.equal(isValidAdMobBannerUnitId(ADMOB_PRODUCTION_BANNER_AD_UNIT_ID), true);
+assert.equal(isValidAdMobBannerUnitId('ca-app-pub-invalid/123'), false);
+assert.equal(
+  resolveAdMobBannerConfig({ isProdBuild: false, isNativePlatform: true, nativeBuild: { isDebug: false, admobUseTestAds: false } }).adUnitId,
+  ADMOB_TEST_BANNER_AD_UNIT_ID,
+  'Dev build must always use test Banner Ad Unit ID'
+);
+assert.equal(
+  resolveAdMobBannerConfig({ isProdBuild: true, isNativePlatform: true, nativeBuild: null }).isTesting,
+  true,
+  'Native platform without verified build metadata must fail safe to test ads'
+);
+assert.equal(
+  resolveAdMobBannerConfig({ isProdBuild: true, isNativePlatform: true, nativeBuild: { isDebug: true, admobUseTestAds: false } }).adUnitId,
+  ADMOB_TEST_BANNER_AD_UNIT_ID,
+  'Debug native APK must always use test Banner Ad Unit ID even with prod web bundle'
+);
+assert.equal(
+  resolveAdMobBannerConfig({ isProdBuild: true, isNativePlatform: true, forceTestAds: true, nativeBuild: { isDebug: false, admobUseTestAds: false } }).isTesting,
+  true,
+  'Explicit VITE_ADMOB_USE_TEST_ADS=true override must force test ads'
+);
+const prodResolved = resolveAdMobBannerConfig({
+  isProdBuild: true,
+  isNativePlatform: true,
+  nativeBuild: { isDebug: false, admobUseTestAds: false, admobBannerAdUnitId: ADMOB_PRODUCTION_BANNER_AD_UNIT_ID },
+});
+assert.equal(prodResolved.adUnitId, ADMOB_PRODUCTION_BANNER_AD_UNIT_ID, 'Verified release build must use production Banner Ad Unit ID');
+assert.equal(prodResolved.isTesting, false, 'Verified release build must disable isTesting');
+assert.equal(prodResolved.mode, 'production');
+
+assert.ok(mainActivityJava.includes('injectNativeBuildFlags'), 'MainActivity must inject native build flags for debug/release AdMob separation');
+assert.ok(mainActivityJava.includes('FLAG_DEBUGGABLE'), 'MainActivity must check FLAG_DEBUGGABLE');
 
 const gitignoreSrc = fs.readFileSync(path.resolve(process.cwd(), '.gitignore'), 'utf8');
 for (const pattern of ['*.jks', '*.keystore', '*.aab', '*.apk', 'keystore.properties', 'android/app/google-services.json']) {

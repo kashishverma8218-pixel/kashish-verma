@@ -8,6 +8,7 @@ interface MobileBottomNavProps {
   onNavigate: (page: NavigationPage) => void;
   onOpenStudio: () => void;
   onOpenCreate: (target?: 'video' | 'reel') => void;
+  onCreateSheetOpenChange?: (open: boolean) => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
@@ -15,16 +16,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onNavigate,
   onOpenStudio,
   onOpenCreate,
+  onCreateSheetOpenChange,
 }) => {
   const { t } = useLanguage();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
+
+  const updateCreateSheetOpen = (next: boolean) => {
+    setCreateSheetOpen(next);
+    onCreateSheetOpenChange?.(next);
+  };
 
   return (
     <>
       {/* Mobile + Create Bottom Sheet */}
       {createSheetOpen && (
         <div
-          onClick={() => setCreateSheetOpen(false)}
+          onClick={() => updateCreateSheetOpen(false)}
           className="fixed inset-0 z-50 md:hidden flex items-end bg-[#080D1C]/70 backdrop-blur-xs animate-in fade-in duration-150"
         >
           <div
@@ -39,7 +46,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               </h3>
               <button
                 type="button"
-                onClick={() => setCreateSheetOpen(false)}
+                onClick={() => updateCreateSheetOpen(false)}
                 aria-label="Close create options"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]"
               >
@@ -51,7 +58,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setCreateSheetOpen(false);
+                  updateCreateSheetOpen(false);
                   onOpenCreate('video');
                 }}
                 className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#155EEF]/20 bg-[#155EEF]/[0.06] dark:bg-[#155EEF]/12 px-4 py-3 text-left active:scale-[0.99] transition-all"
@@ -70,7 +77,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setCreateSheetOpen(false);
+                  updateCreateSheetOpen(false);
                   onOpenCreate('reel');
                 }}
                 className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#713BFF]/25 bg-gradient-to-r from-[#713BFF]/10 to-[#00CFE8]/10 px-4 py-3 text-left active:scale-[0.99] transition-all"
@@ -127,7 +134,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           {/* 3. Center + Create Action */}
           <button
-            onClick={() => setCreateSheetOpen(true)}
+            onClick={() => updateCreateSheetOpen(true)}
             aria-label={t('nav.create', 'Create')}
             title={t('nav.create', 'Create')}
             className="flex flex-col items-center justify-center active:scale-92 transition-transform px-2 py-0.5 min-w-[56px] min-h-[46px]"

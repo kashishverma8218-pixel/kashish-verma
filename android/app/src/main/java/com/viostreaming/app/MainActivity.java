@@ -53,6 +53,7 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void onPageLoaded(WebView webView) {
                     pageLoaded = true;
+                    injectNativeBuildFlags(webView);
                     flushPendingDeepLink(webView);
                 }
             });
@@ -77,6 +78,22 @@ public class MainActivity extends BridgeActivity {
         if (webView != null && pageLoaded) {
             flushPendingDeepLink(webView);
         }
+    }
+
+    private void injectNativeBuildFlags(WebView webView) {
+        if (webView == null) return;
+        boolean isDebuggable = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        boolean isDebug = BuildConfig.DEBUG || isDebuggable;
+        boolean useTestAds = isDebug || BuildConfig.ADMOB_USE_TEST_ADS;
+        String quotedBannerId = JSONObject.quote(BuildConfig.ADMOB_BANNER_AD_UNIT_ID != null ? BuildConfig.ADMOB_BANNER_AD_UNIT_ID : "");
+        String script = "(function(){window.__VIO_NATIVE_BUILD__={isDebug:"
+            + isDebug
+            + ",admobUseTestAds:"
+            + useTestAds
+            + ",admobBannerAdUnitId:"
+            + quotedBannerId
+            + "};window.dispatchEvent(new CustomEvent('vio-native-build-ready',{detail:window.__VIO_NATIVE_BUILD__}));})();";
+        webView.post(() -> webView.evaluateJavascript(script, null));
     }
 
     private void flushPendingDeepLink(WebView webView) {

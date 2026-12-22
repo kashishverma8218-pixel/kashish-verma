@@ -12,6 +12,7 @@ coverage/
 *.apk
 keystore.properties
 android/app/google-services.json
+android/local.properties
 android/.gradle/
 android/build/
 android/app/build/

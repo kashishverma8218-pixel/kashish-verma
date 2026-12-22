@@ -31,6 +31,13 @@
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 -dontwarn androidx.credentials.**
 
+# Google AdMob (@capacitor-community/admob) & User Messaging Platform (UMP)
+-keep class com.getcapacitor.community.admob.** { *; }
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.android.ump.**
+
 # Keep Parcelable & Serialization signatures used by Play Services / AndroidX
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;

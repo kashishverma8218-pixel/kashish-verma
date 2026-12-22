@@ -22,6 +22,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage, APP_LANGUAGES, filterLanguages, detectBrowserLanguage } from '../context/LanguageContext';
 import { CloudInfrastructureModal } from './CloudInfrastructureModal';
 import { Channel } from '../types/video';
+import {
+  showAdPrivacyOptionsForm,
+  subscribePrivacyOptionsRequired,
+} from '../services/admobService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -63,6 +67,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [adPrivacyOptionsRequired, setAdPrivacyOptionsRequired] = useState(false);
+
+  useEffect(() => {
+    return subscribePrivacyOptionsRequired(setAdPrivacyOptionsRequired);
+  }, []);
 
   // Playback settings
   const [autoplayNext, setAutoplayNext] = useState<boolean>(() => {
@@ -760,6 +769,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </a>
                 </div>
               </div>
+
+              {/* Google UMP Ad Privacy Choices (shown only when required on native Android/iOS) */}
+              {adPrivacyOptionsRequired && (
+                <div className="p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                      <Shield className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                      <span>Ad Privacy Choices</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-medium)]">
+                      Review or update your Google advertising consent preferences at any time.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const opened = await showAdPrivacyOptionsForm();
+                      if (opened) showSavedBadge('Ad privacy choices updated');
+                    }}
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-[#155EEF]/40 text-xs font-bold text-[#155EEF] dark:text-[#00CFE8] hover:bg-[#155EEF]/10 shrink-0 cursor-pointer"
+                  >
+                    Manage Consent
+                  </button>
+                </div>
+              )}
 
               {/* Account Deletion */}
               {currentUser && onDeleteAccount ? (

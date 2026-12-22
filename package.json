@@ -13,6 +13,7 @@
     "test": "tsx src/utils/formatters.test.ts && tsx server/monetizationSecurity.test.ts"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "@capawesome/capacitor-google-sign-in": "^0.1.4",
