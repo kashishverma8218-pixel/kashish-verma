@@ -303,6 +303,45 @@ async function startServer() {
   // 1. Safe Unauthenticated Liveness & Readiness Endpoint
   app.get('/api/health', createHealthHandler());
 
+  // 1a. Versioned API v1 Compatibility Endpoints (keeps legacy /api/* routes intact)
+  app.get('/api/v1/health', createHealthHandler());
+  app.get('/api/v1/meta', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return res.status(200).json({
+      service: 'vio-streaming-api',
+      apiVersion: 'v1',
+      supportedApiVersions: ['v1'],
+      minClientSchemaVersion: 1,
+      activeMediaLadder: ['360p', '480p', '720p', '1080p'],
+      capabilities: {
+        implemented: [
+          'adaptive-hls',
+          'offline-cache',
+          'direct-messaging',
+          'webrtc-calling',
+          'call-effects',
+          'vio-sound-identity',
+          'multilingual-ui',
+        ],
+        architectureReady: [
+          'uhd-4k-8k',
+          'ai-captions-translation',
+          'ai-recommendations',
+          'ai-moderation',
+          'creator-sponsorships',
+          'next-gen-codecs',
+        ],
+        plannedFuture: [
+          'ultra-low-latency-live',
+          'spatial-xr-media',
+          'voice-navigation',
+          'tv-wearable-shells',
+        ],
+      },
+      realPaymentsEnabled: false,
+    });
+  });
+
   // 1b. Authenticated Infrastructure Telemetry (Full diagnostics for verified owner/admin only)
   app.get(
     '/api/infrastructure/status',

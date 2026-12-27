@@ -3,6 +3,10 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  memoryLocalCache,
+  enableNetwork,
   doc,
   getDocFromServer,
   Firestore
@@ -24,23 +28,54 @@ export const googleWebClientId = (
 
 function createFirestoreInstance(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId || undefined;
+  if (typeof window === 'undefined') {
+    try {
+      return initializeFirestore(app, {}, databaseId);
+    } catch {
+      return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+    }
+  }
   try {
-    // Prefer standard WebChannel streaming with automatic long-polling fallback
-    // (instead of forcing long-polling with a 20s timeout, which stalls behind
-    // proxies/iframes and triggers Firestore's 10s "Could not reach backend" timer).
-    const settings =
-      typeof window !== 'undefined'
-        ? {
-            experimentalAutoDetectLongPolling: true,
-          }
-        : {};
-    return initializeFirestore(app, settings, databaseId);
+    // Use WebChannel with automatic buffering-proxy long-polling fallback and
+    // persistent multi-tab IndexedDB cache so transient 10s backend timeouts
+    // keep the app responsive with cached data instead of starting empty.
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      databaseId
+    );
   } catch {
-    return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalAutoDetectLongPolling: true,
+          localCache: memoryLocalCache(),
+        },
+        databaseId
+      );
+    } catch {
+      return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+    }
   }
 }
 
 export const db = createFirestoreInstance();
+
+if (typeof window !== 'undefined') {
+  const globalWindow = window as Window & { __vioFirestoreOnlineBound?: boolean };
+  if (!globalWindow.__vioFirestoreOnlineBound) {
+    globalWindow.__vioFirestoreOnlineBound = true;
+    window.addEventListener('online', () => {
+      enableNetwork(db).catch(() => {});
+    });
+  }
+}
 
 export const storage = getStorage(app);
 
@@ -85,25 +120,35 @@ export async function getOptionalAppCheckToken(forceRefresh = false): Promise<st
   }
 }
 
+let pendingConnectionCheck: Promise<boolean> | null = null;
+
 export async function testFirestoreConnection(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return false;
   }
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    const code = (error as { code?: string } | null)?.code;
-    const message = error instanceof Error ? error.message : '';
-    if (
-      message.includes('the client is offline') ||
-      code === 'unavailable' ||
-      code === 'deadline-exceeded'
-    ) {
-      console.warn('Firestore appears offline or unreachable; continuing with local cache.');
-    }
-    return false;
+  if (pendingConnectionCheck) {
+    return pendingConnectionCheck;
   }
+  pendingConnectionCheck = (async () => {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return true;
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      const message = error instanceof Error ? error.message : '';
+      if (
+        message.includes('the client is offline') ||
+        code === 'unavailable' ||
+        code === 'deadline-exceeded'
+      ) {
+        console.warn('Firestore appears offline or unreachable; continuing with local cache.');
+      }
+      return false;
+    } finally {
+      pendingConnectionCheck = null;
+    }
+  })();
+  return pendingConnectionCheck;
 }
 
 export default app;

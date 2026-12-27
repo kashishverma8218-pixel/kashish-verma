@@ -47,6 +47,7 @@ import {
 } from './services/dmService';
 import { deleteUser } from 'firebase/auth';
 import { auth, testFirestoreConnection } from './firebase';
+import { playVioAppOpeningOnce, playVioSound } from './services/vioSoundService';
 import {
   subscribeChannels,
   upsertChannelDoc,
@@ -178,9 +179,15 @@ function MainApp() {
   const [dmToast, setDmToast] = useState<DmIncomingNotification | null>(null);
   const seenDmMessageIdsRef = useRef<Set<string>>(new Set());
   const dmInitializedRef = useRef<boolean>(false);
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
+  const notifInitializedRef = useRef<boolean>(false);
   const dmBlockedUserIdsRef = useRef<Set<string>>(new Set());
   const dmMyPresenceRef = useRef<DmPresenceSettings | null>(null);
   const currentPageRef = useRef(currentPage);
+
+  useEffect(() => {
+    playVioAppOpeningOnce();
+  }, []);
 
   useEffect(() => {
     dmBlockedUserIdsRef.current = dmBlockedUserIds;
@@ -255,6 +262,7 @@ function MainApp() {
           if (other && dmBlockedUserIdsRef.current.has(other.uid)) continue;
           if (dmMyPresenceRef.current?.dmNotificationsEnabled === false) continue;
           if (currentPageRef.current === 'messages') continue;
+          playVioSound('new-message');
           setDmToast({
             id: msgId,
             conversationId: conv.id,
@@ -914,8 +922,30 @@ function MainApp() {
   // Firestore User Subscriptions, Likes/Dislikes, Playlists, and Notifications
   useEffect(() => {
     if (currentUser?.uid && auth.currentUser && auth.currentUser.uid === currentUser.uid) {
+      seenNotificationIdsRef.current.clear();
+      notifInitializedRef.current = false;
       const unsubNotifs = subscribeNotifications(currentUser.uid, (userNotifs) => {
-        setNotifications(Array.isArray(userNotifs) ? userNotifs : []);
+        const list = Array.isArray(userNotifs) ? userNotifs : [];
+        setNotifications(list);
+        if (!notifInitializedRef.current) {
+          for (const n of list) {
+            if (n.id) seenNotificationIdsRef.current.add(n.id);
+          }
+          notifInitializedRef.current = true;
+          return;
+        }
+        for (const n of list) {
+          if (!n.id || seenNotificationIdsRef.current.has(n.id)) continue;
+          seenNotificationIdsRef.current.add(n.id);
+          if (n.read) continue;
+          if (n.type === 'subscription') {
+            playVioSound('new-subscriber');
+          } else if (n.type === 'upload') {
+            playVioSound('new-video');
+          } else if (n.type === 'reply') {
+            playVioSound('new-message');
+          }
+        }
       });
 
       const unsubPlaylists = subscribeUserPlaylists(currentUser.uid, (userPlaylists) => {

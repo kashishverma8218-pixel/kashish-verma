@@ -16,7 +16,11 @@ import {
   Globe,
   Ban,
   FileText,
-  AlertTriangle
+  AlertTriangle,
+  Volume2,
+  VolumeX,
+  Square,
+  Music
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, APP_LANGUAGES, filterLanguages, detectBrowserLanguage } from '../context/LanguageContext';
@@ -26,6 +30,15 @@ import {
   showAdPrivacyOptionsForm,
   subscribePrivacyOptionsRequired,
 } from '../services/admobService';
+import {
+  VIO_SOUND_CATALOG,
+  VioSoundId,
+  VioSoundPreferences,
+  getVioSoundPreferences,
+  previewVioSound,
+  saveVioSoundPreference,
+  stopVioSoundPreview,
+} from '../services/vioSoundService';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -102,8 +115,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return localStorage.getItem('vio_pref_notify_milestones') !== 'false';
   });
   const [notifySound, setNotifySound] = useState<boolean>(() => {
-    return localStorage.getItem('vio_pref_notify_sound') !== 'false';
+    return getVioSoundPreferences().notificationsEnabled;
   });
+  const [soundPrefs, setSoundPrefs] = useState<VioSoundPreferences>(() => getVioSoundPreferences());
+  const [previewingSoundId, setPreviewingSoundId] = useState<VioSoundId | null>(null);
+  const [soundNotice, setSoundNotice] = useState<string | null>(null);
 
   // Privacy settings
   const [saveHistory, setSaveHistory] = useState<boolean>(() => {
@@ -117,9 +133,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [avatarFailed, setAvatarFailed] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      stopVioSoundPreview();
+      setPreviewingSoundId(null);
+      return;
+    }
     setActiveTab(initialTab);
+    const fresh = getVioSoundPreferences();
+    setSoundPrefs(fresh);
+    setNotifySound(fresh.notificationsEnabled);
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    return () => {
+      stopVioSoundPreview();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -133,6 +162,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [isOpen, showInfra, onClose]);
 
   if (!isOpen) return null;
+
+  const updateSoundPref = <K extends keyof VioSoundPreferences>(
+    key: K,
+    value: VioSoundPreferences[K],
+    label?: string
+  ) => {
+    saveVioSoundPreference(key, value);
+    setSoundPrefs((prev) => ({ ...prev, [key]: value }));
+    if (key === 'notificationsEnabled') {
+      setNotifySound(Boolean(value));
+    }
+    showSavedBadge(label || 'Sound preference updated');
+  };
+
+  const handleTogglePreview = (id: VioSoundId) => {
+    setSoundNotice(null);
+    const result = previewVioSound(id, () => {
+      setPreviewingSoundId((curr) => (curr === id ? null : curr));
+    });
+    if (result === 'playing') {
+      setPreviewingSoundId(id);
+    } else if (result === 'stopped') {
+      setPreviewingSoundId(null);
+    } else if (result === 'blocked-by-call') {
+      setPreviewingSoundId(null);
+      setSoundNotice('Sound previews are paused during an active call.');
+    } else {
+      setPreviewingSoundId(null);
+      setSoundNotice('Unable to play audio preview on this device.');
+    }
+  };
 
   const showSavedBadge = (msg = 'Preference saved') => {
     setSavedFeedback(msg);
@@ -601,29 +661,167 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-[var(--bg)] border border-[var(--ink-faint)]">
-                <div>
-                  <div className="text-xs font-bold text-[var(--ink)]">Notification Chimes & Sounds</div>
-                  <div className="text-[11px] text-[var(--ink-medium)]">Play subtle audio alert on new desktop push notification</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !notifySound;
-                    setNotifySound(next);
-                    localStorage.setItem('vio_pref_notify_sound', String(next));
-                    showSavedBadge();
-                  }}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                    notifySound ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      notifySound ? 'translate-x-6' : 'translate-x-1'
+              <div className="p-4 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    {notifySound ? (
+                      <Volume2 className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0 mt-0.5" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 text-[var(--ink-medium)] shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <div className="text-xs font-bold text-[var(--ink)]">Notification Chimes &amp; Sounds</div>
+                      <div className="text-[11px] text-[var(--ink-medium)]">
+                        Play VIO audio alerts for messages, subscribers, and uploads. Automatically paused during active calls.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Toggle notification sounds"
+                    onClick={() => updateSoundPref('notificationsEnabled', !notifySound, !notifySound ? 'Notification sounds enabled' : 'Notification sounds muted')}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
+                      notifySound ? 'bg-[#155EEF]' : 'bg-[var(--ink-faint)]'
                     }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        notifySound ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Volume slider */}
+                <div className="space-y-1.5 pt-2 border-t border-[var(--ink-faint)]">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[var(--ink)]">App Sound Volume</span>
+                    <span className="font-mono text-[var(--ink-medium)]">{Math.round(soundPrefs.volume * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(soundPrefs.volume * 100)}
+                    onChange={(e) => updateSoundPref('volume', Number(e.target.value) / 100, `Volume set to ${e.target.value}%`)}
+                    className="w-full accent-[#155EEF] cursor-pointer"
+                    aria-label="App sound volume"
                   />
-                </button>
+                </div>
+
+                {/* Individual event sound toggles */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[var(--ink-faint)]">
+                  {[
+                    { key: 'appOpeningEnabled' as const, label: 'App Opening Sound' },
+                    { key: 'callSoundsEnabled' as const, label: 'Call Ringtone & Cues' },
+                    { key: 'messageSoundEnabled' as const, label: 'New Message Chime' },
+                    { key: 'subscriberSoundEnabled' as const, label: 'New Subscriber Alert' },
+                    { key: 'videoSoundEnabled' as const, label: 'New Video Alert' },
+                  ].map((item) => {
+                    const checked = soundPrefs[item.key];
+                    const disabledByMaster =
+                      !notifySound &&
+                      (item.key === 'messageSoundEnabled' ||
+                        item.key === 'subscriberSoundEnabled' ||
+                        item.key === 'videoSoundEnabled');
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        disabled={disabledByMaster}
+                        onClick={() => updateSoundPref(item.key, !checked)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-[11px] font-semibold transition-colors ${
+                          disabledByMaster
+                            ? 'opacity-45 border-[var(--ink-faint)] cursor-not-allowed'
+                            : checked
+                              ? 'border-[#155EEF]/40 bg-[#155EEF]/8 text-[var(--ink)] cursor-pointer'
+                              : 'border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink-medium)] cursor-pointer hover:bg-[var(--card-hover)]'
+                        }`}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        <span
+                          className={`h-2 w-2 rounded-full shrink-0 ${
+                            checked && !disabledByMaster ? 'bg-[#155EEF] dark:bg-[#00CFE8]' : 'bg-[var(--ink-faint)]'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* VIO Original Sound Library & Interactive Previews */}
+              <div className="p-4 rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Music className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                    <div>
+                      <div className="text-xs font-bold text-[var(--ink)]">VIO Original Sound Identity</div>
+                      <div className="text-[11px] text-[var(--ink-medium)]">
+                        Preview every original synthesized audio file (44.1 kHz stereo)
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {soundNotice && (
+                  <div className="text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 px-3 py-2 rounded-xl">
+                    {soundNotice}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {VIO_SOUND_CATALOG.map((asset) => {
+                    const isPlaying = previewingSoundId === asset.id;
+                    const isHero = asset.id === 'signature-logo';
+                    return (
+                      <div
+                        key={asset.id}
+                        className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors ${
+                          isHero
+                            ? 'border-[#155EEF]/45 bg-[#155EEF]/8'
+                            : 'border-[var(--ink-faint)] bg-[var(--surface)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-[var(--ink)] truncate">{asset.label}</span>
+                            <span className="text-[10px] font-mono text-[var(--ink-medium)] shrink-0">
+                              {asset.durationLabel}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-medium)] truncate">{asset.description}</div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePreview(asset.id)}
+                          aria-label={isPlaying ? `Stop ${asset.label}` : `Preview ${asset.label}`}
+                          className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                            isPlaying
+                              ? 'bg-rose-500 text-white hover:bg-rose-600'
+                              : isHero
+                                ? 'bg-[#155EEF] text-white hover:bg-[#0F4ACC]'
+                                : 'border border-[var(--ink-faint)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
+                          }`}
+                        >
+                          {isPlaying ? (
+                            <>
+                              <Square className="h-3 w-3 fill-current" />
+                              <span>Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-3 w-3 fill-current" />
+                              <span>Play</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

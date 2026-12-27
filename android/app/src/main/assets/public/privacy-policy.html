@@ -93,7 +93,17 @@
       </section>
 
       <section>
-        <h2>5. Advertising &amp; Mobile SDKs (Google AdMob)</h2>
+        <h2>5. Direct Messaging, Audio &amp; Video Calling (Camera &amp; Microphone)</h2>
+        <p>
+          When you choose to use Direct Messages, messages and conversation metadata are stored in Cloud Firestore strictly accessible to conversation participants and protected by blocking and reporting controls.
+        </p>
+        <p>
+          When you place or answer an Audio or Video Call, VIO Streaming requests Android runtime permissions for <strong>Camera</strong> (<code>CAMERA</code>), <strong>Microphone</strong> (<code>RECORD_AUDIO</code>), and <strong>Audio Settings</strong> (<code>MODIFY_AUDIO_SETTINGS</code>). Live audio and video streams are transmitted using peer-to-peer WebRTC (or encrypted TURN relay when configured); call signaling state (caller/callee IDs, call status, and connection candidates) is stored temporarily in Cloud Firestore only to connect and manage the call. Camera and microphone are never accessed in the background without an active call or user-initiated recording.
+        </p>
+      </section>
+
+      <section>
+        <h2>6. Advertising &amp; Mobile SDKs (Google AdMob)</h2>
         <p>
           The VIO Streaming Android app (<code>com.viostreaming.app</code>) integrates Google AdMob to display responsive banner advertisements on the Home screen. Google Mobile Ads SDK and its authorized partners may use device identifiers (including the Android Advertising ID), IP address, approximate diagnostic data, and ad interaction signals to serve, measure, and protect advertisements from invalid traffic.
         </p>
@@ -109,7 +119,7 @@
       </section>
 
       <section>
-        <h2>6. Contact</h2>
+        <h2>7. Contact</h2>
         <p>
           For privacy requests or Google Play data inquiries, contact: <a href="mailto:kashishverma8218@gmail.com">kashishverma8218@gmail.com</a>.
         </p>

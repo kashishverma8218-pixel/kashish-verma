@@ -25,6 +25,12 @@ import {
   updateCallStatusDoc,
   WebRtcCallController,
 } from '../services/callService';
+import {
+  playVioSound,
+  setCallActiveForSounds,
+  startIncomingCallRingtone,
+  stopIncomingCallRingtone,
+} from '../services/vioSoundService';
 
 export interface ActiveCallSnapshot {
   callId: string;
@@ -122,6 +128,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
 
   const finishCallUi = useCallback(
     (statusText: string, errorText: string | null = null) => {
+      stopIncomingCallRingtone();
+      playVioSound('call-ended', { forceBypassGap: true });
       cleanupTransport();
       incomingDocRef.current = null;
       setActiveCall((prev) =>
@@ -202,6 +210,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
               remoteStream: null,
             });
 
+            startIncomingCallRingtone();
+
             // Subscribe to cancel/missed updates while ringing
             if (callDocUnsubRef.current) callDocUnsubRef.current();
             callDocUnsubRef.current = subscribeCallDoc(call.id, (updated) => {
@@ -225,9 +235,21 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     };
   }, [currentUser?.uid, cleanupTransport, finishCallUi]);
 
+  // Keep global sound service aware of active/incoming calls so alerts never interrupt calls
+  useEffect(() => {
+    const busy = Boolean(activeCall && activeCall.phase !== 'ended');
+    setCallActiveForSounds(busy);
+    return () => {
+      if (!busy) return;
+      setCallActiveForSounds(false);
+    };
+  }, [activeCall]);
+
   // Clean up media & listeners on app unmount
   useEffect(() => {
     return () => {
+      stopIncomingCallRingtone();
+      setCallActiveForSounds(false);
       cleanupTransport();
     };
   }, [cleanupTransport]);
@@ -293,6 +315,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           onConnectionState: (state) => {
             if (activeCallIdRef.current !== callId) return;
             if (state === 'connected') {
+              stopIncomingCallRingtone();
+              playVioSound('call-connected', { forceBypassGap: true });
               startDurationTimer();
               setActiveCall((prev) =>
                 prev ? { ...prev, phase: 'connected', statusText: 'Connected' } : prev
@@ -385,6 +409,7 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
   const acceptIncomingCall = useCallback(async () => {
     const incoming = incomingDocRef.current;
     if (!incoming || activeCallIdRef.current !== incoming.id) return;
+    stopIncomingCallRingtone();
 
     setActiveCall((prev) =>
       prev && prev.callId === incoming.id
@@ -414,6 +439,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
         onConnectionState: (state) => {
           if (activeCallIdRef.current !== incoming.id) return;
           if (state === 'connected') {
+            stopIncomingCallRingtone();
+            playVioSound('call-connected', { forceBypassGap: true });
             startDurationTimer();
             setActiveCall((prev) =>
               prev ? { ...prev, phase: 'connected', statusText: 'Connected' } : prev
@@ -518,6 +545,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
   }, []);
 
   const dismissCallOverlay = useCallback(() => {
+    stopIncomingCallRingtone();
+    setCallActiveForSounds(false);
     cleanupTransport();
     activeCallIdRef.current = null;
     incomingDocRef.current = null;

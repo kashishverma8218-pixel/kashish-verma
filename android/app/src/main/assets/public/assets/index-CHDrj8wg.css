@@ -2678,6 +2678,10 @@
     border-color: oklab(53.6741% -.03113 -.226476 / .4);
   }
 
+  .border-\[\#155EEF\]\/45 {
+    border-color: oklab(53.6741% -.03113 -.226476 / .45);
+  }
+
   .border-\[\#155EEF\]\/50 {
     border-color: oklab(53.6741% -.03113 -.226476 / .5);
   }
@@ -5434,6 +5438,10 @@
 
   .opacity-40 {
     opacity: .4;
+  }
+
+  .opacity-45 {
+    opacity: .45;
   }
 
   .opacity-50 {
