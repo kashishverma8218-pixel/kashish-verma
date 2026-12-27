@@ -51,6 +51,10 @@
         && !isBlockedPair(d.calleeId, d.callerId)
         && d.mode in ['audio', 'video']
         && d.status == 'ringing'
+        && d.callerProfile is map
+        && d.calleeProfile is map
+        && d.callerProfile.uid == d.callerId
+        && d.calleeProfile.uid == d.calleeId
         && d.offer is map
         && d.offer.type == 'offer'
         && d.offer.sdp is string
@@ -59,7 +63,8 @@
         && d.createdAt is int
         && d.updatedAt is int
         && d.expiresAt is int
-        && d.expiresAt > d.createdAt;
+        && d.expiresAt > d.createdAt
+        && d.expiresAt <= d.createdAt + 120000;
     }
 
     function isValidIceCandidateCreate(candidateId) {
@@ -105,7 +110,10 @@
           // Either participant ending / rejecting / missing / failing a non-terminal call
           || (resource.data.status in ['ringing', 'accepted']
             && request.resource.data.status in ['rejected', 'missed', 'ended', 'failed']
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endReason', 'endedAt', 'updatedAt']))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endReason', 'endedAt', 'updatedAt'])
+            && (!('endReason' in request.resource.data)
+              || request.resource.data.endReason == null
+              || request.resource.data.endReason in ['completed', 'rejected', 'missed', 'cancelled', 'busy', 'network_error', 'permission_denied']))
         );
       allow delete: if false;
 
