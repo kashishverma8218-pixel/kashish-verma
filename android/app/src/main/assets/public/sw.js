@@ -18,6 +18,15 @@ const isBypassedRequest = (request, url) => {
   if (request.headers.has('range')) return true;
   if (url.pathname.startsWith('/api/')) return true;
   if (
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@vite/') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/src/')
+  ) {
+    return true;
+  }
+  if (
     url.hostname.includes('googleapis.com') ||
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||

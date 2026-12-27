@@ -324,10 +324,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="font-bold text-sm text-[var(--ink)] truncate">
-                        {userProfile?.displayName || currentUser.displayName || 'Vio Creator'}
+                        {userProfile?.displayName || currentUser.displayName || 'Creator'}
                       </div>
                       <div className="text-xs text-[var(--ink-medium)] truncate">
-                        {userProfile?.handle || '@creator'} · {currentUser.email}
+                        {userProfile?.handle ? `${userProfile.handle} · ${currentUser.email}` : currentUser.email}
                       </div>
                       {isChannelVerified ? (
                         <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md">

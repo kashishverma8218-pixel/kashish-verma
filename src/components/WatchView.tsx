@@ -117,6 +117,7 @@ interface WatchViewProps {
   onToggleQueueShuffle?: () => void;
   onToggleQueueLoop?: () => void;
   onCloseQueue?: () => void;
+  onShareVideoToDm?: (video: VideoItem) => void;
 }
 
 export const WatchView: React.FC<WatchViewProps> = ({
@@ -179,6 +180,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
   onToggleQueueShuffle,
   onToggleQueueLoop,
   onCloseQueue,
+  onShareVideoToDm,
 }) => {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [bellDropdownOpen, setBellDropdownOpen] = useState(false);
@@ -1542,6 +1544,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
         onClose={() => setIsShareModalOpen(false)}
         video={video}
         currentTime={liveTime}
+        onShareToDm={onShareVideoToDm}
       />
 
       {/* Save to Playlist Dialog */}

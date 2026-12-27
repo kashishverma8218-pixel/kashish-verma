@@ -72,6 +72,7 @@ interface ReelsViewProps {
   onNavigateHome: () => void;
   onOpenUpload?: () => void;
   initialReelId?: string;
+  onShareReelToDm?: (reel: ReelItem) => void;
 }
 
 const FALLBACK_AVATAR = DEFAULT_AVATAR_URL;
@@ -92,6 +93,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
   onNavigateHome,
   onOpenUpload,
   initialReelId,
+  onShareReelToDm,
 }) => {
   const { t } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(() => {
@@ -982,7 +984,7 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
                           <div className="min-w-0">
                             <div className="flex items-center gap-1">
                               <span className="font-bold text-sm text-white truncate drop-shadow-sm group-hover:underline">
-                                {slideChannel?.handle || slideChannel?.name || '@creator'}
+                                {slideChannel?.handle || slideChannel?.name || ''}
                               </span>
                               {slideChannel?.verified && (
                                 <CheckCircle2 className="h-3.5 w-3.5 text-white/90 shrink-0" />
@@ -1222,6 +1224,21 @@ export const ReelsView: React.FC<ReelsViewProps> = ({
             </button>
             <span className="text-xs font-semibold text-[var(--ink-medium)]">Share</span>
           </div>
+
+          {onShareReelToDm && (
+            <div className="flex flex-col items-center gap-1">
+              <button
+                type="button"
+                onClick={() => activeReel && onShareReelToDm(activeReel)}
+                aria-label="Send reel in DM"
+                title="Send in Direct Messages"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF]/15 to-[#713BFF]/20 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/30 hover:brightness-110 transition-all active:scale-90 cursor-pointer"
+              >
+                <Send className="h-5 w-5" />
+              </button>
+              <span className="text-xs font-semibold text-[var(--ink-medium)]">DM</span>
+            </div>
+          )}
 
           <button
             type="button"

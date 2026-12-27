@@ -1328,7 +1328,7 @@ service cloud.firestore {
         && data.id == reportId
         && data.userId == request.auth.uid
         && isValidId(data.targetId) && data.targetId.size() <= 128
-        && data.targetType in ['video', 'reel', 'comment', 'user']
+        && data.targetType in ['video', 'reel', 'comment', 'user', 'dm_message']
         && data.reason is string && data.reason.size() > 0 && data.reason.size() <= 200
         && (!('details' in data) || (data.details is string && data.details.size() <= 2000))
         && data.status == 'pending'
@@ -1425,6 +1425,227 @@ service cloud.firestore {
       allow get: if docId == 'connection' || isAdmin();
       allow list: if isAdmin();
       allow write: if isAdmin();
+    }
+
+    // =========================================================================
+    // 16. DIRECT MESSAGING (PARTICIPANTS-ONLY CONVERSATIONS, PRESENCE, BLOCKS)
+    // =========================================================================
+    function isConversationParticipant(conversationId) {
+      let convPath = /databases/$(database)/documents/conversations/$(conversationId);
+      return signedIn()
+        && exists(convPath)
+        && request.auth.uid in get(convPath).data.participantIds;
+    }
+
+    function isBlockedPair(blockerId, blockedId) {
+      return exists(/databases/$(database)/documents/dmBlocks/$(blockerId + '__' + blockedId));
+    }
+
+    function isValidDirectConversationCreate(conversationId) {
+      let d = request.resource.data;
+      return signedIn()
+        && isValidId(conversationId)
+        && d.keys().hasAll([
+          'id', 'participantIds', 'participantProfiles', 'status', 'initiatorId',
+          'requestAcceptedBy', 'lastMessageText', 'lastMessageType', 'lastMessageAt',
+          'unreadCounts', 'lastReadAt', 'lastDeliveredAt', 'typing', 'mutedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'participantIds', 'participantProfiles', 'status', 'initiatorId',
+          'requestAcceptedBy', 'lastMessageId', 'lastMessageText', 'lastMessageType',
+          'lastMessageSenderId', 'lastMessageAt', 'unreadCounts', 'lastReadAt',
+          'lastDeliveredAt', 'typing', 'mutedBy', 'createdAt', 'updatedAt'
+        ])
+        && d.id == conversationId
+        && d.participantIds is list
+        && d.participantIds.size() == 2
+        && d.participantIds[0] is string
+        && d.participantIds[1] is string
+        && d.participantIds[0] != d.participantIds[1]
+        && d.participantIds[0] < d.participantIds[1]
+        && conversationId == ('dm_' + d.participantIds[0] + '_' + d.participantIds[1])
+        && request.auth.uid in d.participantIds
+        && d.initiatorId == request.auth.uid
+        && d.status in ['active', 'request']
+        && d.lastMessageText is string
+        && d.lastMessageText.size() <= 200
+        && d.lastMessageType in ['text', 'image', 'video', 'video_share', 'reel_share', 'unsent', 'none']
+        && d.participantProfiles is map
+        && d.participantProfiles.size() == 2
+        && d.unreadCounts is map
+        && d.lastReadAt is map
+        && d.lastDeliveredAt is map
+        && d.typing is map
+        && d.mutedBy is list
+        && d.createdAt is int
+        && d.updatedAt is int
+        && !isBlockedPair(d.participantIds[0], d.participantIds[1])
+        && !isBlockedPair(d.participantIds[1], d.participantIds[0]);
+    }
+
+    function isValidDirectConversationUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return signedIn()
+        && request.auth.uid in resource.data.participantIds
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.participantIds == resource.data.participantIds
+        && request.resource.data.initiatorId == resource.data.initiatorId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && changed.hasOnly([
+          'status', 'requestAcceptedBy', 'lastMessageId', 'lastMessageText',
+          'lastMessageType', 'lastMessageSenderId', 'lastMessageAt',
+          'unreadCounts', 'lastReadAt', 'lastDeliveredAt', 'typing',
+          'mutedBy', 'updatedAt'
+        ])
+        && (!changed.hasAny(['lastMessageText']) || (
+          request.resource.data.lastMessageText is string
+          && request.resource.data.lastMessageText.size() <= 200
+        ))
+        && (!changed.hasAny(['lastMessageType']) || (
+          request.resource.data.lastMessageType in [
+            'text', 'image', 'video', 'video_share', 'reel_share', 'unsent', 'none'
+          ]
+        ))
+        && (!changed.hasAny(['status']) || (
+          (resource.data.status == 'request'
+            && request.resource.data.status == 'active'
+            && request.auth.uid != resource.data.initiatorId)
+          || request.resource.data.status == resource.data.status
+        ))
+        && (!changed.hasAny(['mutedBy']) || (
+          request.resource.data.mutedBy is list
+          && request.resource.data.mutedBy.toSet().difference(resource.data.mutedBy.toSet()).hasOnly([request.auth.uid])
+          && resource.data.mutedBy.toSet().difference(request.resource.data.mutedBy.toSet()).hasOnly([request.auth.uid])
+        ));
+    }
+
+    function isValidDmMessageCreate(conversationId, messageId) {
+      let d = request.resource.data;
+      let convPath = /databases/$(database)/documents/conversations/$(conversationId);
+      return signedIn()
+        && isValidId(messageId)
+        && exists(convPath)
+        && request.auth.uid in get(convPath).data.participantIds
+        && d.recipientId in get(convPath).data.participantIds
+        && d.recipientId != request.auth.uid
+        && !isBlockedPair(request.auth.uid, d.recipientId)
+        && !isBlockedPair(d.recipientId, request.auth.uid)
+        && d.keys().hasAll([
+          'id', 'conversationId', 'senderId', 'recipientId', 'type', 'text',
+          'reactions', 'deletedFor', 'unsent', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'conversationId', 'senderId', 'recipientId', 'type', 'text',
+          'mediaUrl', 'mediaStoragePath', 'mediaMimeType', 'mediaName', 'mediaSize',
+          'sharedContent', 'replyTo', 'reactions', 'deletedFor', 'unsent',
+          'clientId', 'createdAt', 'updatedAt'
+        ])
+        && d.id == messageId
+        && d.conversationId == conversationId
+        && d.senderId == request.auth.uid
+        && d.type in ['text', 'image', 'video', 'video_share', 'reel_share']
+        && d.text is string
+        && d.text.size() <= 2000
+        && (d.type != 'text' || d.text.size() > 0)
+        && (!('mediaUrl' in d) || (d.mediaUrl is string && d.mediaUrl.matches('^https://.*')))
+        && (!('mediaSize' in d) || (
+          d.mediaSize is int
+          && ((d.type == 'image' && d.mediaSize <= 5242880)
+            || (d.type == 'video' && d.mediaSize <= 52428800))
+        ))
+        && d.reactions is map
+        && d.reactions.size() == 0
+        && d.deletedFor is list
+        && d.deletedFor.size() == 0
+        && d.unsent == false
+        && d.createdAt is int
+        && d.updatedAt is int;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if signedIn() && (
+        (resource == null && conversationId.matches('^dm_(' + request.auth.uid + '_[a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+_' + request.auth.uid + ')$'))
+        || (resource != null && request.auth.uid in resource.data.participantIds)
+        || isAdmin()
+      );
+      allow list: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow create: if isValidDirectConversationCreate(conversationId);
+      allow update: if isValidDirectConversationUpdate();
+      allow delete: if signedIn() && (
+        (resource.data.status == 'request' && request.auth.uid in resource.data.participantIds)
+        || isAdmin()
+      );
+
+      match /messages/{messageId} {
+        allow get, list: if isConversationParticipant(conversationId);
+        allow create: if isValidDmMessageCreate(conversationId, messageId);
+        allow update: if isConversationParticipant(conversationId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.conversationId == resource.data.conversationId
+          && request.resource.data.senderId == resource.data.senderId
+          && request.resource.data.recipientId == resource.data.recipientId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (
+            (request.auth.uid == resource.data.senderId
+              && request.resource.data.unsent == true
+              && request.resource.data.text == ''
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'unsent', 'text', 'mediaUrl', 'mediaStoragePath', 'mediaMimeType',
+                'mediaName', 'mediaSize', 'sharedContent', 'reactions', 'updatedAt'
+              ]))
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'updatedAt'])
+              && request.resource.data.reactions.diff(resource.data.reactions).affectedKeys().hasOnly([request.auth.uid]))
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedFor', 'updatedAt'])
+              && request.resource.data.deletedFor is list
+              && request.resource.data.deletedFor.hasAll(resource.data.deletedFor)
+              && request.resource.data.deletedFor.toSet().difference(resource.data.deletedFor.toSet()).hasOnly([request.auth.uid]))
+          );
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /dmPresence/{uid} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'online', 'lastSeen', 'showActivityStatus',
+          'showReadReceipts', 'allowMessageRequests',
+          'dmNotificationsEnabled', 'updatedAt'
+        ])
+        && (!('online' in request.resource.data) || request.resource.data.online is bool)
+        && (!('lastSeen' in request.resource.data) || request.resource.data.lastSeen is int)
+        && (!('showActivityStatus' in request.resource.data) || request.resource.data.showActivityStatus is bool)
+        && (!('showReadReceipts' in request.resource.data) || request.resource.data.showReadReceipts is bool)
+        && (!('dmNotificationsEnabled' in request.resource.data) || request.resource.data.dmNotificationsEnabled is bool)
+        && (!('allowMessageRequests' in request.resource.data) || request.resource.data.allowMessageRequests in ['everyone', 'following', 'none'])
+        && request.resource.data.updatedAt is int;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /dmBlocks/{blockId} {
+      allow get: if signedIn() && (
+        blockId.matches('^' + request.auth.uid + '__[a-zA-Z0-9_-]+$')
+        || blockId.matches('^[a-zA-Z0-9_-]+__' + request.auth.uid + '$')
+        || (resource != null && (resource.data.blockerId == request.auth.uid || resource.data.blockedId == request.auth.uid))
+        || isAdmin()
+      );
+      allow list: if signedIn() && resource.data.blockerId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['id', 'blockerId', 'blockedId', 'createdAt'])
+        && request.resource.data.blockerId == request.auth.uid
+        && request.resource.data.blockedId is string
+        && request.resource.data.blockedId != request.auth.uid
+        && blockId == (request.resource.data.blockerId + '__' + request.resource.data.blockedId)
+        && request.resource.data.id == blockId
+        && request.resource.data.createdAt is int;
+      allow update: if false;
+      allow delete: if signedIn() && (
+        resource.data.blockerId == request.auth.uid
+        || isAdmin()
+      );
     }
 
     // =========================================================================

@@ -991,7 +991,7 @@ export function subscribeComments(
           videoId: data.targetId || targetId,
           userId: data.userId,
           authorName: data.authorName || 'User',
-          authorHandle: data.authorHandle || '@user',
+          authorHandle: data.authorHandle || '',
           authorAvatar: data.authorAvatar || DEFAULT_AVATAR_URL,
           content: data.content || data.text || '',
           timestamp: data.timestamp || 'Just now',
@@ -1175,7 +1175,7 @@ export async function fetchRepliesForComments(
             id: d.id,
             commentId,
             authorName: data.authorName || 'User',
-            authorHandle: data.authorHandle || '@user',
+            authorHandle: data.authorHandle || '',
             authorAvatar: data.authorAvatar || DEFAULT_AVATAR_URL,
             content: data.content || '',
             timestamp: data.timestamp || 'Just now',
@@ -2186,19 +2186,7 @@ export async function submitContentReport(
   details: string = ''
 ): Promise<'cloud' | 'local'> {
   if (!auth.currentUser?.uid) {
-    try {
-      const existing = JSON.parse(localStorage.getItem('vio_local_reports') || '[]');
-      existing.unshift({
-        id: `report-${Date.now()}`,
-        targetId,
-        targetType,
-        reason,
-        details,
-        createdAt: Date.now(),
-      });
-      localStorage.setItem('vio_local_reports', JSON.stringify(existing.slice(0, 50)));
-    } catch {}
-    return 'local';
+    throw new Error('Please sign in to submit a moderation report.');
   }
 
   const reportId = `report-${Date.now()}`;

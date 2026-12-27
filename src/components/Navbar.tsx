@@ -21,7 +21,9 @@ import {
   Loader2,
   Play,
   Sun,
-  Moon
+  Moon,
+  Mail,
+  HardDrive
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, filterLanguages } from '../context/LanguageContext';
@@ -62,6 +64,7 @@ interface NavbarProps {
   restrictedMode?: boolean;
   isDarkMode?: boolean;
   onToggleDarkMode?: () => void;
+  onOpenWorkspace?: (tab: 'gmail' | 'drive' | 'meet') => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -89,6 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   restrictedMode = false,
   isDarkMode = false,
   onToggleDarkMode,
+  onOpenWorkspace,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t, activeOption } = useLanguage();
@@ -1049,9 +1053,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <div className="font-semibold text-sm text-[var(--ink)] truncate">
                           {userProfile?.displayName || currentUser.displayName || 'Creator'}
                         </div>
-                        <div className="text-xs text-[var(--ink-medium)] truncate">
-                          {userProfile?.handle || '@creator'}
-                        </div>
+                        {userProfile?.handle && (
+                          <div className="text-xs text-[var(--ink-medium)] truncate">
+                            {userProfile.handle}
+                          </div>
+                        )}
                         <div className="text-[11px] text-[var(--ink-medium)] truncate">{currentUser.email}</div>
                       </div>
                     </div>
@@ -1090,6 +1096,42 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <Settings className="h-4 w-4 text-[var(--ink-medium)]" />
                           <span>{t('nav.settings', 'Settings')}</span>
                         </button>
+                      )}
+
+                      {onOpenWorkspace && (
+                        <>
+                          <div className="my-1 border-t border-[var(--ink-faint)]" />
+                          <button
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              onOpenWorkspace('gmail');
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--card-hover)] transition-colors font-medium"
+                          >
+                            <Mail className="h-4 w-4 text-[var(--ink-medium)]" />
+                            <span>Gmail</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              onOpenWorkspace('drive');
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--card-hover)] transition-colors font-medium"
+                          >
+                            <HardDrive className="h-4 w-4 text-[var(--ink-medium)]" />
+                            <span>Google Drive</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              onOpenWorkspace('meet');
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--card-hover)] transition-colors font-medium"
+                          >
+                            <Video className="h-4 w-4 text-[var(--ink-medium)]" />
+                            <span>Google Meet</span>
+                          </button>
+                        </>
                       )}
 
                       <div className="my-1 border-t border-[var(--ink-faint)]" />

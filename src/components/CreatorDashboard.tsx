@@ -1279,7 +1279,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <div className="rounded-2xl bg-[var(--bg)] border border-[var(--ink-faint)] p-4">
                   <span className="text-[var(--ink-medium)] font-semibold block text-[11px]">Top Category by Views</span>
                   <strong className="text-lg font-bold text-[var(--ink)] truncate block">
-                    {topCategories[0]?.[0] || 'General'}
+                    {topCategories[0]?.[0] || 'No data yet'}
                   </strong>
                   <p className="text-[11px] text-[var(--ink-medium)] mt-0.5 tabular-nums">
                     {(topCategories[0]?.[1] || 0).toLocaleString()} views in category
@@ -1816,7 +1816,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-500 shrink-0">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>0 Strikes</span>
+                    <span>Active Standing</span>
                   </span>
                 </div>
 

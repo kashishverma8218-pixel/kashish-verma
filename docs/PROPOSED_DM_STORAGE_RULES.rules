@@ -1,0 +1,45 @@
+// =============================================================================
+// PROPOSED ONLY — DO NOT DEPLOY WITHOUT EXPLICIT USER APPROVAL
+// Merge this match block inside `match /b/{bucket}/o { ... }` of your
+// production `storage.rules`.
+//
+// SECURITY NOTE:
+// Cloud Storage rules cannot directly query Firestore documents unless
+// cross-service Firestore rules (`firestore.get(...)`) are enabled in the same
+// Firebase project. For strictest participant-only media downloads in
+// production, either:
+//   (a) enable cross-service `firestore.get()` as shown in the commented check,
+//       OR
+//   (b) serve private DM attachments via signed URLs minted by a Cloud Function
+//       or Express route that verifies `request.auth.uid in participantIds`.
+// =============================================================================
+
+    match /dmMedia/{conversationId}/{uid}/{fileName} {
+      // Allow authenticated reads (prefer participant-only check via cross-service get or signed URLs in production)
+      allow read: if request.auth != null
+        && (
+          request.auth.uid == uid
+          // Uncomment after enabling Firestore cross-service rules in Storage:
+          // || request.auth.uid in firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds
+          // Or match deterministic DM ID format containing the user's UID:
+          || conversationId.matches('^dm_(' + request.auth.uid + '_.*|.*_' + request.auth.uid + ')$')
+        );
+
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && conversationId.matches('^dm_(' + request.auth.uid + '_.*|.*_' + request.auth.uid + ')$')
+        && (
+          (request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)')
+            && request.resource.size > 0
+            && request.resource.size <= 5 * 1024 * 1024)
+          ||
+          (request.resource.contentType.matches('video/(mp4|quicktime|webm|x-m4v)')
+            && request.resource.size > 0
+            && request.resource.size <= 50 * 1024 * 1024)
+        );
+
+      allow update: if false;
+
+      allow delete: if request.auth != null
+        && request.auth.uid == uid;
+    }

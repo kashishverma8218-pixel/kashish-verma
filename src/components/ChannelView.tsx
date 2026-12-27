@@ -13,7 +13,9 @@ import {
   ListVideo,
   Search,
   X,
-  Ban
+  Ban,
+  MessageCircle,
+  Loader2
 } from 'lucide-react';
 import { Channel, VideoItem, ReelItem, PlaylistItem } from '../types/video';
 import { VideoCard } from './VideoCard';
@@ -34,7 +36,9 @@ interface ChannelViewProps {
   onOpenReel?: (reelId: string) => void;
   onPlayQueue?: (title: string, videoIds: string[], playlistId?: string) => void;
   isBlocked?: boolean;
+  isOwnChannel?: boolean;
   onToggleBlock?: (channelId: string) => void;
+  onMessageChannel?: (channel: Channel) => void | Promise<void>;
 }
 
 export const ChannelView: React.FC<ChannelViewProps> = ({
@@ -51,12 +55,15 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
   onOpenReel,
   onPlayQueue,
   isBlocked = false,
+  isOwnChannel = false,
   onToggleBlock,
+  onMessageChannel,
 }) => {
   const [activeTab, setActiveTab] = useState<'videos' | 'reels' | 'playlists' | 'about'>('videos');
   const [sortBy, setSortBy] = useState<'latest' | 'popular' | 'oldest'>('latest');
   const [channelSearch, setChannelSearch] = useState('');
   const [bellOpen, setBellOpen] = useState(false);
+  const [isOpeningDm, setIsOpeningDm] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [bannerFailed, setBannerFailed] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -183,8 +190,8 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
           </div>
         </div>
 
-        {/* Follow & Bell Action */}
-        <div ref={bellRef} className="relative flex items-center gap-2">
+        {/* Follow, Message & Bell Actions */}
+        <div ref={bellRef} className="relative flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {onPlayQueue && channelVideos.length > 1 && (
             <button
               type="button"
@@ -232,6 +239,31 @@ export const ChannelView: React.FC<ChannelViewProps> = ({
               className="min-h-[42px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-[#155EEF]/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
             >
               Follow
+            </button>
+          )}
+
+          {!isOwnChannel && onMessageChannel && !isBlocked && (
+            <button
+              type="button"
+              disabled={isOpeningDm}
+              aria-label={`Message ${channel.name}`}
+              onClick={async () => {
+                if (isOpeningDm) return;
+                setIsOpeningDm(true);
+                try {
+                  await onMessageChannel(channel);
+                } finally {
+                  setIsOpeningDm(false);
+                }
+              }}
+              className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#155EEF]/35 bg-[#155EEF]/10 hover:bg-[#155EEF]/18 disabled:opacity-60 px-5 py-2 text-xs font-bold text-[#155EEF] dark:text-[#00CFE8] transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {isOpeningDm ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <MessageCircle className="h-3.5 w-3.5" />
+              )}
+              <span>Message</span>
             </button>
           )}
 

@@ -196,9 +196,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
             description="Start the conversation by sharing your thoughts above."
           />
         ) : sortedComments.map((comment) => {
-          const isOwnComment =
-            (Boolean(currentUserId && comment.userId === currentUserId)) ||
-            (!comment.userId && comment.authorHandle === (currentUserHandle || '@creative_viewer'));
+          const isOwnComment = Boolean(currentUserId && comment.userId === currentUserId);
           const isEditing = editingCommentId === comment.id;
 
           return (

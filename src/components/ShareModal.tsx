@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Copy, Check, Share2, Code, Clock } from 'lucide-react';
+import { X, Copy, Check, Share2, Code, Clock, MessageCircle } from 'lucide-react';
 import { VideoItem } from '../types/video';
 import { formatTime } from '../utils/formatTime';
 
@@ -8,6 +8,7 @@ interface ShareModalProps {
   onClose: () => void;
   video: VideoItem;
   currentTime?: number;
+  onShareToDm?: (video: VideoItem) => void;
 }
 
 export const ShareModal: React.FC<ShareModalProps> = ({
@@ -15,6 +16,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   onClose,
   video,
   currentTime = 0,
+  onShareToDm,
 }) => {
   const [includeTimestamp, setIncludeTimestamp] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -198,6 +200,19 @@ export const ShareModal: React.FC<ShareModalProps> = ({
                 Share to Apps
               </span>
               <div className="mt-2 flex flex-wrap gap-2">
+                {onShareToDm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onShareToDm(video);
+                    }}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-3.5 py-2 text-xs font-semibold text-white transition-all cursor-pointer shadow-sm"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Send in DM</span>
+                  </button>
+                )}
                 {canNativeShare && (
                   <button
                     type="button"

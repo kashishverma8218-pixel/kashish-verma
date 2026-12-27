@@ -371,7 +371,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         uid: firebaseUser.uid,
         email: firebaseUser.email || '',
         displayName: firebaseUser.displayName || 'Creator',
-        handle: '@creator',
+        handle: '',
         photoURL: firebaseUser.photoURL || DEFAULT_AVATAR,
         bannerURL: DEFAULT_BANNER,
         bio: '',

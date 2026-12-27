@@ -24,6 +24,25 @@ import { CustomFeedView } from './components/CustomFeedView';
 import { SettingsModal } from './components/SettingsModal';
 import { MiniplayerDock } from './components/MiniplayerDock';
 import { EmptyState } from './components/EmptyState';
+import { WorkspaceHubView } from './components/workspace/WorkspaceHubView';
+import { DirectMessagesView } from './components/messages/DirectMessagesView';
+import { ShareToDmModal } from './components/messages/ShareToDmModal';
+import {
+  DmConversation,
+  DmIncomingNotification,
+  DmParticipantProfile,
+  DmPresenceSettings,
+  DmSharedContent,
+} from './types/messages';
+import {
+  computeTotalUnreadDmCount,
+  getOrCreateConversation,
+  getParticipantOtherThan,
+  saveDmPresenceAndPrivacy,
+  subscribeBlockedUsers,
+  subscribeConversations,
+  subscribeUserPresence,
+} from './services/dmService';
 import { deleteUser } from 'firebase/auth';
 import { auth, testFirestoreConnection } from './firebase';
 import {
@@ -137,15 +156,7 @@ function MainApp() {
 
   // Reels State (populated strictly from Firestore real-time subscription)
   const [reels, setReels] = useState<ReelItem[]>([]);
-  const [reelComments, setReelComments] = useState<Record<string, ReelComment[]>>(() => {
-    try {
-      const saved = localStorage.getItem('vio_streaming_reel_comments');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return {};
-  });
+  const [reelComments, setReelComments] = useState<Record<string, ReelComment[]>>({});
   const [activeReelIdForComments, setActiveReelIdForComments] = useState<string>('');
 
   // Primary Data State (populated strictly from Firestore real-time subscriptions)
@@ -153,6 +164,211 @@ function MainApp() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
 
   const [commentsMap, setCommentsMap] = useState<Record<string, Comment[]>>({});
+
+  // Instagram-style Direct Messaging State (Firestore real-time only, zero mock data)
+  const [dmConversations, setDmConversations] = useState<DmConversation[]>([]);
+  const [dmLoadingConvs, setDmLoadingConvs] = useState<boolean>(false);
+  const [dmConvsError, setDmConvsError] = useState<string | null>(null);
+  const [dmBlockedUserIds, setDmBlockedUserIds] = useState<Set<string>>(new Set());
+  const [dmMyPresence, setDmMyPresence] = useState<DmPresenceSettings | null>(null);
+  const [dmInitialConvId, setDmInitialConvId] = useState<string | null>(null);
+  const [shareToDmContent, setShareToDmContent] = useState<DmSharedContent | null>(null);
+  const [dmToast, setDmToast] = useState<DmIncomingNotification | null>(null);
+  const seenDmMessageIdsRef = useRef<Set<string>>(new Set());
+  const dmInitializedRef = useRef<boolean>(false);
+  const dmBlockedUserIdsRef = useRef<Set<string>>(new Set());
+  const dmMyPresenceRef = useRef<DmPresenceSettings | null>(null);
+  const currentPageRef = useRef(currentPage);
+
+  useEffect(() => {
+    dmBlockedUserIdsRef.current = dmBlockedUserIds;
+  }, [dmBlockedUserIds]);
+
+  useEffect(() => {
+    dmMyPresenceRef.current = dmMyPresence;
+  }, [dmMyPresence]);
+
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+  }, [currentPage]);
+
+  const dmCurrentParticipant: DmParticipantProfile | null = currentUser?.uid
+    ? {
+        uid: currentUser.uid,
+        channelId: `channel-${currentUser.uid}`,
+        name: userProfile?.displayName || currentUser.displayName || 'Creator',
+        handle: userProfile?.handle || '',
+        avatar: userProfile?.photoURL || currentUser.photoURL || '',
+        verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified),
+      }
+    : null;
+
+  const unreadDmCount = currentUser?.uid
+    ? computeTotalUnreadDmCount(dmConversations, currentUser.uid, dmBlockedUserIds)
+    : 0;
+
+  // Real-time DM subscriptions (conversations, blocks, presence)
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!uid) {
+      setDmConversations([]);
+      setDmBlockedUserIds(new Set());
+      dmBlockedUserIdsRef.current = new Set();
+      setDmMyPresence(null);
+      dmMyPresenceRef.current = null;
+      seenDmMessageIdsRef.current.clear();
+      dmInitializedRef.current = false;
+      return;
+    }
+
+    setDmLoadingConvs(true);
+    setDmConvsError(null);
+    const unsubConvs = subscribeConversations(
+      uid,
+      (items) => {
+        setDmConversations(items);
+        setDmLoadingConvs(false);
+        setDmConvsError(null);
+        // Seed seen message IDs on first snapshot to avoid spammy toast on load
+        if (!dmInitializedRef.current) {
+          for (const conv of items) {
+            if (conv.lastMessageId) seenDmMessageIdsRef.current.add(conv.lastMessageId);
+          }
+          dmInitializedRef.current = true;
+          return;
+        }
+        // Trigger deduplicated incoming message notification toast using fresh refs
+        for (const conv of items) {
+          const msgId = conv.lastMessageId;
+          if (!msgId || seenDmMessageIdsRef.current.has(msgId)) continue;
+          seenDmMessageIdsRef.current.add(msgId);
+          if (conv.lastMessageSenderId === uid) continue;
+          if (conv.mutedBy?.includes(uid)) continue;
+          const other = getParticipantOtherThan(conv, uid);
+          if (other && dmBlockedUserIdsRef.current.has(other.uid)) continue;
+          if (dmMyPresenceRef.current?.dmNotificationsEnabled === false) continue;
+          if (currentPageRef.current === 'messages') continue;
+          setDmToast({
+            id: msgId,
+            conversationId: conv.id,
+            messageId: msgId,
+            senderId: other?.uid || '',
+            senderName: other?.name || 'New message',
+            senderAvatar: other?.avatar || '',
+            preview: conv.lastMessageText || 'Sent a message',
+            createdAt: conv.lastMessageAt || Date.now(),
+          });
+          window.setTimeout(() => {
+            setDmToast((prev) => (prev?.messageId === msgId ? null : prev));
+          }, 5000);
+          break;
+        }
+      },
+      (err) => {
+        setDmLoadingConvs(false);
+        setDmConvsError(err.message || 'Unable to load Direct Messages.');
+      }
+    );
+
+    const unsubBlocks = subscribeBlockedUsers(uid, (ids) => {
+      dmBlockedUserIdsRef.current = ids;
+      setDmBlockedUserIds(ids);
+    });
+    const unsubPresence = subscribeUserPresence(uid, (pres) => {
+      dmMyPresenceRef.current = pres;
+      setDmMyPresence(pres);
+    });
+
+    // Online / last-seen presence heartbeat
+    void saveDmPresenceAndPrivacy(uid, { online: true, lastSeen: Date.now() }).catch(() => {});
+    const onVisibility = () => {
+      void saveDmPresenceAndPrivacy(uid, {
+        online: document.visibilityState === 'visible',
+        lastSeen: Date.now(),
+      }).catch(() => {});
+    };
+    const onUnload = () => {
+      void saveDmPresenceAndPrivacy(uid, { online: false, lastSeen: Date.now() }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('beforeunload', onUnload);
+
+    return () => {
+      unsubConvs();
+      unsubBlocks();
+      unsubPresence();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [currentUser?.uid]);
+
+  const handleMessageChannel = useCallback(
+    async (targetChannel: Channel) => {
+      if (!currentUser?.uid || !dmCurrentParticipant) {
+        setIsAuthOpen(true);
+        return;
+      }
+      const recipientUid =
+        (targetChannel as Channel & { ownerId?: string }).ownerId ||
+        (targetChannel.id.startsWith('channel-') ? targetChannel.id.slice('channel-'.length) : '');
+      if (!recipientUid || recipientUid === currentUser.uid) {
+        setCurrentPage('messages');
+        return;
+      }
+      try {
+        const conv = await getOrCreateConversation({
+          sender: dmCurrentParticipant,
+          recipient: {
+            uid: recipientUid,
+            channelId: targetChannel.id,
+            name: targetChannel.name,
+            handle: targetChannel.handle,
+            avatar: targetChannel.avatar,
+            verified: Boolean(targetChannel.verified),
+          },
+        });
+        setDmInitialConvId(conv.id);
+        setCurrentPage('messages');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        setDmConvsError(err instanceof Error ? err.message : 'Unable to start conversation.');
+        setCurrentPage('messages');
+      }
+    },
+    [currentUser?.uid, dmCurrentParticipant]
+  );
+
+  const handleShareVideoToDm = useCallback(
+    (video: VideoItem) => {
+      setShareToDmContent({
+        kind: 'video',
+        id: video.id,
+        title: video.title,
+        poster: video.poster,
+        channelId: video.channelId,
+        channelName: channels[video.channelId]?.name || video.author || 'Creator',
+        channelAvatar: channels[video.channelId]?.avatar,
+        duration: video.duration,
+      });
+    },
+    [channels]
+  );
+
+  const handleShareReelToDm = useCallback(
+    (reel: ReelItem) => {
+      setShareToDmContent({
+        kind: 'reel',
+        id: reel.id,
+        title: reel.title,
+        poster: reel.poster,
+        channelId: reel.channelId,
+        channelName: channels[reel.channelId]?.name || 'Creator',
+        channelAvatar: channels[reel.channelId]?.avatar,
+        duration: reel.duration,
+      });
+    },
+    [channels]
+  );
 
   // Sync user's channel if logged in
   useEffect(() => {
@@ -908,10 +1124,6 @@ function MainApp() {
   }, [notifications]);
 
   useEffect(() => {
-    localStorage.setItem('vio_streaming_reel_comments', JSON.stringify(reelComments));
-  }, [reelComments]);
-
-  useEffect(() => {
     localStorage.setItem('vio_streaming_blocked_channels', JSON.stringify(blockedChannelIds));
   }, [blockedChannelIds]);
 
@@ -1546,18 +1758,22 @@ function MainApp() {
   };
 
   const handleAddComment = (videoId: string, content: string) => {
-    const authorName = userProfile?.displayName || currentUser?.displayName || 'Creator';
-    const authorHandle = userProfile?.handle || '@creative_viewer';
+    if (!currentUser?.uid || auth.currentUser?.uid !== currentUser.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const authorName = userProfile?.displayName || currentUser.displayName || 'User';
+    const authorHandle = userProfile?.handle || '';
     const authorAvatar =
       userProfile?.photoURL ||
-      currentUser?.photoURL ||
+      currentUser.photoURL ||
       DEFAULT_AVATAR_URL;
 
     const commentId = `c-${Date.now()}`;
     const newComment: Comment = {
       id: commentId,
       videoId,
-      userId: currentUser?.uid,
+      userId: currentUser.uid,
       authorName,
       authorHandle,
       authorAvatar,
@@ -1679,24 +1895,26 @@ function MainApp() {
   };
 
   const handleAddReply = (commentId: string, content: string) => {
-    const authorName = userProfile?.displayName || currentUser?.displayName || 'Creator';
-    const authorHandle = userProfile?.handle || '@creator';
+    if (!currentUser?.uid || auth.currentUser?.uid !== currentUser.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const authorName = userProfile?.displayName || currentUser.displayName || 'User';
+    const authorHandle = userProfile?.handle || '';
     const authorAvatar =
       userProfile?.photoURL ||
-      currentUser?.photoURL ||
+      currentUser.photoURL ||
       DEFAULT_AVATAR_URL;
     const replyId = `rep-${Date.now()}`;
 
-    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
-      addCommentReplyDoc({
-        commentId,
-        content,
-        authorName,
-        authorHandle,
-        authorAvatar,
-        replyId,
-      }).catch(() => {});
-    }
+    addCommentReplyDoc({
+      commentId,
+      content,
+      authorName,
+      authorHandle,
+      authorAvatar,
+      replyId,
+    }).catch(() => {});
 
     setCommentsMap((prev) => {
       const updated = { ...prev };
@@ -1914,9 +2132,11 @@ function MainApp() {
     videos.find((v) => v.id === activeVideoId) || videos[0] || null;
   const activeChannel: Channel | null = activeVideo
     ? channels[activeVideo.channelId] || {
-        id: activeVideo.channelId || 'channel-vio',
-        name: activeVideo.author || 'Vio Creator',
-        handle: `@${(activeVideo.author || 'viocreator').toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        id: activeVideo.channelId,
+        name: activeVideo.author || 'Creator',
+        handle: activeVideo.author
+          ? `@${activeVideo.author.toLowerCase().replace(/[^a-z0-9]/g, '')}`
+          : '',
         avatar: '',
         banner: '',
         verified: false,
@@ -1924,7 +2144,7 @@ function MainApp() {
         isSubscribed: false,
         notificationBell: 'none',
         bio: '',
-        joinedDate: 'Joined recently',
+        joinedDate: '',
         videoCount: videos.filter((v) => v.channelId === activeVideo.channelId).length,
       }
     : null;
@@ -1979,11 +2199,15 @@ function MainApp() {
   };
 
   const handleAddReelComment = (reelId: string, text: string) => {
-    const author = userProfile?.displayName || currentUser?.displayName || 'You';
-    const handle = userProfile?.handle || '@you';
+    if (!currentUser?.uid || auth.currentUser?.uid !== currentUser.uid) {
+      setIsAuthOpen(true);
+      return;
+    }
+    const author = userProfile?.displayName || currentUser.displayName || 'User';
+    const handle = userProfile?.handle || '';
     const avatar =
       userProfile?.photoURL ||
-      currentUser?.photoURL ||
+      currentUser.photoURL ||
       DEFAULT_AVATAR_URL;
     const commentId = `rc-${Date.now()}`;
 
@@ -1999,9 +2223,7 @@ function MainApp() {
       userLiked: false,
     };
 
-    if (currentUser?.uid && auth.currentUser?.uid === currentUser.uid) {
-      addCommentDoc(reelId, text, author, avatar, commentId, handle, 'reel').catch(() => {});
-    }
+    addCommentDoc(reelId, text, author, avatar, commentId, handle, 'reel').catch(() => {});
 
     setReelComments((prev) => ({
       ...prev,
@@ -2095,9 +2317,9 @@ function MainApp() {
   const creatorChannelId = userProfile ? `channel-${userProfile.uid}` : '';
   const creatorChannel: Channel =
     (creatorChannelId ? channels[creatorChannelId] : undefined) || {
-      id: creatorChannelId || 'channel-guest',
+      id: creatorChannelId,
       name: userProfile?.displayName || currentUser?.displayName || 'Your Channel',
-      handle: userProfile?.handle || '@creator',
+      handle: userProfile?.handle || '',
       avatar: userProfile?.photoURL || currentUser?.photoURL || '',
       banner: userProfile?.bannerURL || '',
       verified: false,
@@ -2105,7 +2327,7 @@ function MainApp() {
       isSubscribed: false,
       notificationBell: 'none',
       bio: userProfile?.bio || '',
-      joinedDate: 'Joined recently',
+      joinedDate: '',
       videoCount: 0,
     };
 
@@ -2182,6 +2404,11 @@ function MainApp() {
         restrictedMode={restrictedModePref}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
+        onOpenWorkspace={(tab) => {
+          setCurrentPage(tab);
+          setMobileMenuOpen(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       {/* Main Container with Sidebar + Content */}
@@ -2216,6 +2443,7 @@ function MainApp() {
             setSettingsInitialTab('account');
             setIsSettingsOpen(true);
           }}
+          unreadDmCount={unreadDmCount}
         />
 
         {/* Content View Switcher (Reels sits flush above MobileBottomNav; other pages include safe bottom padding) */}
@@ -2251,6 +2479,7 @@ function MainApp() {
               onSelectChannel={handleSelectChannel}
               onToggleSubscribe={handleToggleSubscribe}
               onUpdateNotificationBell={handleUpdateNotificationBell}
+              onShareVideoToDm={handleShareVideoToDm}
               onToggleLike={handleToggleLike}
               onToggleDislike={handleToggleDislike}
               onToggleWatchLater={handleToggleWatchLater}
@@ -2270,7 +2499,7 @@ function MainApp() {
               onAddReply={handleAddReply}
               userAvatar={userProfile?.photoURL || currentUser?.photoURL || undefined}
               currentUserId={currentUser?.uid}
-              currentUserHandle={userProfile?.handle || '@creative_viewer'}
+              currentUserHandle={userProfile?.handle || ''}
               bookmarks={bookmarks}
               onAddBookmark={handleAddBookmark}
               onDeleteBookmark={handleDeleteBookmark}
@@ -2609,6 +2838,7 @@ function MainApp() {
                 setIsCreateOpen(true);
               }}
               initialReelId={initialReelId}
+              onShareReelToDm={handleShareReelToDm}
             />
           )}
 
@@ -2634,6 +2864,41 @@ function MainApp() {
               onDeleteReel={handleDeleteReel}
               onUpdateChannel={handleUpdateChannel}
               onDeleteComment={handleDeleteComment}
+            />
+          )}
+
+          {/* GOOGLE WORKSPACE VIEW (GMAIL + GOOGLE DRIVE + GOOGLE MEET) */}
+          {(currentPage === 'gmail' || currentPage === 'drive' || currentPage === 'meet') && (
+            <WorkspaceHubView
+              initialTab={currentPage}
+              onTabChange={(tab) => setCurrentPage(tab)}
+            />
+          )}
+
+          {/* INSTAGRAM-STYLE DIRECT MESSAGES VIEW */}
+          {currentPage === 'messages' && (
+            <DirectMessagesView
+              currentUser={dmCurrentParticipant}
+              conversations={dmConversations}
+              loadingConversations={dmLoadingConvs}
+              conversationsError={dmConvsError}
+              blockedUserIds={dmBlockedUserIds}
+              myPresence={dmMyPresence}
+              videos={videos}
+              reels={visibleReels}
+              channels={channels}
+              initialConversationId={dmInitialConvId}
+              onClearInitialConversation={() => setDmInitialConvId(null)}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onOpenChannel={(channelId) => handleSelectChannel(channelId)}
+              onPlayVideo={(videoId) => {
+                const target = videos.find((v) => v.id === videoId);
+                if (target) handlePlayVideo(target);
+              }}
+              onPlayReel={(reelId) => {
+                setInitialReelId(reelId);
+                setCurrentPage('reels');
+              }}
             />
           )}
 
@@ -2732,10 +2997,22 @@ function MainApp() {
               }}
               onPlayQueue={handlePlayQueue}
               isBlocked={blockedChannelsSet.has(viewingChannel.id)}
+              isOwnChannel={Boolean(
+                currentUser?.uid &&
+                  ((viewingChannel as Channel & { ownerId?: string }).ownerId === currentUser.uid ||
+                    viewingChannel.id === `channel-${currentUser.uid}`)
+              )}
               onToggleBlock={
                 currentUser?.uid && viewingChannel.id !== `channel-${currentUser.uid}`
                   ? handleToggleBlockChannel
                   : undefined
+              }
+              onMessageChannel={
+                currentUser?.uid &&
+                ((viewingChannel as Channel & { ownerId?: string }).ownerId === currentUser.uid ||
+                  viewingChannel.id === `channel-${currentUser.uid}`)
+                  ? undefined
+                  : handleMessageChannel
               }
             />
           )}
@@ -2883,6 +3160,45 @@ function MainApp() {
         onUnblockChannel={handleToggleBlockChannel}
         onDeleteAccount={currentUser?.uid ? handleDeleteOwnAccount : undefined}
       />
+
+      <ShareToDmModal
+        isOpen={Boolean(shareToDmContent)}
+        onClose={() => setShareToDmContent(null)}
+        content={shareToDmContent}
+        currentUser={dmCurrentParticipant}
+        conversations={dmConversations}
+        blockedUserIds={dmBlockedUserIds}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onShared={(convId) => {
+          setDmInitialConvId(convId);
+        }}
+      />
+
+      {/* Deduplicated live incoming DM notification toast */}
+      {dmToast && (
+        <button
+          type="button"
+          onClick={() => {
+            const targetConv = dmToast.conversationId;
+            setDmToast(null);
+            setDmInitialConvId(targetConv);
+            setCurrentPage('messages');
+          }}
+          className="fixed top-16 right-4 z-[85] max-w-xs flex items-center gap-3 rounded-2xl border border-[#155EEF]/35 bg-[#080D1C]/95 text-white px-3.5 py-2.5 shadow-2xl text-left backdrop-blur-md cursor-pointer hover:brightness-110 transition-all"
+        >
+          <div className="h-9 w-9 shrink-0 rounded-full overflow-hidden bg-gradient-to-br from-[#155EEF] to-[#713BFF] flex items-center justify-center text-xs font-bold">
+            {dmToast.senderAvatar ? (
+              <img src={dmToast.senderAvatar} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            ) : (
+              dmToast.senderName.charAt(0).toUpperCase()
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold truncate">{dmToast.senderName}</div>
+            <div className="text-[11px] text-white/80 truncate">{dmToast.preview}</div>
+          </div>
+        </button>
+      )}
     </div>
   );
 }

@@ -21,7 +21,11 @@ import {
   UserCircle2,
   ListVideo,
   Globe,
-  Search
+  Search,
+  Mail,
+  HardDrive,
+  Video,
+  MessageCircle
 } from 'lucide-react';
 import { Channel } from '../types/video';
 import { useAuth } from '../context/AuthContext';
@@ -39,7 +43,11 @@ export type NavigationPage =
   | 'watchLater'
   | 'playlists'
   | 'channel'
-  | 'studio';
+  | 'studio'
+  | 'gmail'
+  | 'drive'
+  | 'meet'
+  | 'messages';
 
 interface SidebarProps {
   currentPage: NavigationPage;
@@ -59,6 +67,7 @@ interface SidebarProps {
   onOpenSettings?: () => void;
   autoplayNext?: boolean;
   onToggleAutoplay?: () => void;
+  unreadDmCount?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -76,6 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenAuth,
   onOpenProfile,
   onOpenSettings,
+  unreadDmCount = 0,
 }) => {
   const { currentUser, userProfile, signOutUser } = useAuth();
   const { language, setLanguage, t, activeOption } = useLanguage();
@@ -126,6 +136,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <Tv className="h-5 w-5 shrink-0" />
           <span>{t('nav.following', 'Following')}</span>
+        </button>
+
+        <button
+          onClick={() => (isMobileDrawer ? handleNav('messages') : onNavigate('messages'))}
+          className={navItemClass(currentPage === 'messages')}
+        >
+          <MessageCircle className="h-5 w-5 shrink-0" />
+          <span className="flex-1 text-left">Messages</span>
+          {unreadDmCount > 0 && (
+            <span className="rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+              {unreadDmCount > 99 ? '99+' : unreadDmCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -240,6 +263,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <Cpu className="h-5 w-5 shrink-0" />
           <span>{t('nav.customFeed', 'Custom Feed')}</span>
+        </button>
+      </div>
+
+      <div className="my-3 border-t border-[var(--ink-faint)]" />
+
+      {/* 4b. Google Workspace Section */}
+      <div className="space-y-0.5">
+        <div className="px-3 py-1.5 text-[15px] font-semibold text-[var(--ink)]">
+          Workspace
+        </div>
+
+        <button
+          onClick={() => (isMobileDrawer ? handleNav('gmail') : onNavigate('gmail'))}
+          className={navItemClass(currentPage === 'gmail')}
+        >
+          <Mail className="h-5 w-5 shrink-0" />
+          <span>Gmail</span>
+        </button>
+
+        <button
+          onClick={() => (isMobileDrawer ? handleNav('drive') : onNavigate('drive'))}
+          className={navItemClass(currentPage === 'drive')}
+        >
+          <HardDrive className="h-5 w-5 shrink-0" />
+          <span>Google Drive</span>
+        </button>
+
+        <button
+          onClick={() => (isMobileDrawer ? handleNav('meet') : onNavigate('meet'))}
+          className={navItemClass(currentPage === 'meet')}
+        >
+          <Video className="h-5 w-5 shrink-0" />
+          <span>Google Meet</span>
         </button>
       </div>
 
@@ -503,6 +559,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
+            onClick={() => onNavigate('messages')}
+            className={`relative flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
+              currentPage === 'messages'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+            }`}
+          >
+            <MessageCircle className="h-5 w-5" />
+            {unreadDmCount > 0 && (
+              <span className="absolute right-2.5 top-2 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-[9px] font-bold text-white leading-none">
+                {unreadDmCount > 9 ? '9+' : unreadDmCount}
+              </span>
+            )}
+            <span className="mt-1.5 truncate max-w-full">DMs</span>
+          </button>
+
+          <button
             onClick={() => onNavigate('history')}
             className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
               currentPage === 'history' || currentPage === 'liked' || currentPage === 'watchLater' || currentPage === 'playlists'
@@ -524,6 +597,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <LayoutDashboard className="h-5 w-5" />
             <span className="mt-1.5 truncate max-w-full">{t('nav.studioShort', 'Studio')}</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('gmail')}
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
+              currentPage === 'gmail'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+            }`}
+          >
+            <Mail className="h-5 w-5" />
+            <span className="mt-1.5 truncate max-w-full">Gmail</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('drive')}
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
+              currentPage === 'drive'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+            }`}
+          >
+            <HardDrive className="h-5 w-5" />
+            <span className="mt-1.5 truncate max-w-full">Drive</span>
+          </button>
+
+          <button
+            onClick={() => onNavigate('meet')}
+            className={`flex flex-col items-center justify-center rounded-xl py-3 px-1 w-full text-[10px] transition-colors cursor-pointer ${
+              currentPage === 'meet'
+                ? 'text-[#155EEF] dark:text-[#00CFE8] bg-[#155EEF]/10 dark:bg-[#155EEF]/20 font-semibold'
+                : 'text-[var(--ink-medium)] font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
+            }`}
+          >
+            <Video className="h-5 w-5" />
+            <span className="mt-1.5 truncate max-w-full">Meet</span>
           </button>
         </aside>
       ) : (
