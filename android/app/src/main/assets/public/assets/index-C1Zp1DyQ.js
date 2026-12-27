@@ -12043,6 +12043,23 @@ var Code = createLucideIcon("code", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Columns2 = createLucideIcon("columns-2", [["rect", {
+	width: "18",
+	height: "18",
+	x: "3",
+	y: "3",
+	rx: "2",
+	key: "afitv7"
+}], ["path", {
+	d: "M12 3v18",
+	key: "108xh3"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Compass = createLucideIcon("compass", [["path", {
 	d: "m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z",
 	key: "9ktpf1"
@@ -12471,6 +12488,36 @@ var Flame = createLucideIcon("flame", [["path", {
 	d: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 	key: "1slcih"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Focus = createLucideIcon("focus", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "3",
+		key: "1v7zrd"
+	}],
+	["path", {
+		d: "M3 7V5a2 2 0 0 1 2-2h2",
+		key: "aa7l1z"
+	}],
+	["path", {
+		d: "M17 3h2a2 2 0 0 1 2 2v2",
+		key: "4qcy5o"
+	}],
+	["path", {
+		d: "M21 17v2a2 2 0 0 1-2 2h-2",
+		key: "6vwrx8"
+	}],
+	["path", {
+		d: "M7 21H5a2 2 0 0 1-2-2v-2",
+		key: "ioqczr"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -13526,6 +13573,16 @@ var PhoneOff = createLucideIcon("phone-off", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Phone = createLucideIcon("phone", [["path", {
+	d: "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384",
+	key: "9njp5v"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var PictureInPicture2 = createLucideIcon("picture-in-picture-2", [["path", {
 	d: "M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4",
 	key: "daa4of"
@@ -14317,6 +14374,36 @@ var Sun = createLucideIcon("sun", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var SwitchCamera = createLucideIcon("switch-camera", [
+	["path", {
+		d: "M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5",
+		key: "mtk2lu"
+	}],
+	["path", {
+		d: "M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5",
+		key: "120jsl"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "3",
+		key: "1v7zrd"
+	}],
+	["path", {
+		d: "m18 22-3-3 3-3",
+		key: "kgdoj7"
+	}],
+	["path", {
+		d: "m6 2 3 3-3 3",
+		key: "1fnbkv"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Tag = createLucideIcon("tag", [["path", {
 	d: "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z",
 	key: "vktsd0"
@@ -14510,6 +14597,26 @@ var Users = createLucideIcon("users", [
 		cy: "7",
 		r: "4",
 		key: "nufk8"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var VideoOff = createLucideIcon("video-off", [
+	["path", {
+		d: "M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196",
+		key: "w8jjjt"
+	}],
+	["path", {
+		d: "M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2",
+		key: "1xawa7"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
 	}]
 ]);
 /**
@@ -25066,7 +25173,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-BJ8iUqtR.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-BZ8PMZ_M.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -52203,6 +52310,34 @@ function updateDoc(e, t, n, ...r) {
 */ function deleteDoc(e) {
 	return executeWrite(ra(e.firestore, pa), [new __PRIVATE_DeleteMutation(e._key, Precondition.none())]);
 }
+/**
+* Add a new document to specified `CollectionReference` with the given data,
+* assigning it a document ID automatically.
+*
+* Note that the returned `Promise` does _not_ resolve until the document is
+* successfully created to the remote Firestore backend and, similarly, is not
+* rejected until the remote Firestore backend reports an error creating the given
+* document. So if the client cannot reach the backend (for example, due to being
+* offline) then the returned `Promise` will not resolve for a potentially-long
+* time (for example, until the client has gone back online). That being said,
+* the given document _will_ be immediately created in the local cache and will be
+* incorporated into future "get" operations as if it had been successfully
+* created in the remote Firestore server, a feature of Firestore called
+* "latency compensation". The document will _eventually_ be created in the remote
+* Firestore backend once a connection can be established. Therefore, it is
+* usually undesirable to `await` the `Promise` returned from this function
+* because the indefinite amount of time before which the promise resolves or
+* rejects can block application logic unnecessarily.
+*
+* @param reference - A reference to the collection to add this document to.
+* @param data - An Object containing the data for the new document.
+* @returns A `Promise` that resolves once the docoument has been successfully
+* created in the backend or rejects once the backend reports an error creating
+* the document.
+*/ function addDoc(e, t) {
+	const n = ra(e.firestore, pa), r = doc(e), s = __PRIVATE_applyFirestoreDataConverter(e.converter, t);
+	return executeWrite(n, [__PRIVATE_parseSetData(la(e.firestore), "addDoc", r._key, s, null !== e.converter, {}).toMutation(r._key, Precondition.exists(false))]).then((() => r));
+}
 function onSnapshot(e, ...t) {
 	e = getModularInstance(e);
 	let n = {
@@ -62638,7 +62773,7 @@ async function uploadImageAsset(file, folder = "thumbnails", onProgress) {
 	};
 }
 // src/components/Navbar.tsx
-var Navbar = ({ onToggleSidebar, searchQuery, setSearchQuery, onSearchSubmit, onNavigateHome, onOpenAuth, onOpenProfile, onOpenStudio, onOpenSettings, onOpenCreate, notifications, onMarkAllNotificationsRead, onToggleNotificationRead, onDeleteNotification, onSelectVideo, onSelectChannel, hideOnMobile = false, searchHistory = [], onRemoveSearchHistoryItem, videos = [], channels = [], restrictedMode = false, isDarkMode = false, onToggleDarkMode, onOpenWorkspace, onOpenMessages, unreadDmCount = 0 }) => {
+var Navbar = ({ onToggleSidebar, searchQuery, setSearchQuery, onSearchSubmit, onNavigateHome, onOpenAuth, onOpenProfile, onOpenStudio, onOpenSettings, onOpenCreate, notifications, onMarkAllNotificationsRead, onToggleNotificationRead, onDeleteNotification, onSelectVideo, onSelectChannel, hideOnMobile = false, searchHistory = [], onRemoveSearchHistoryItem, videos = [], channels = [], restrictedMode = false, isDarkMode = false, onToggleDarkMode, onOpenWorkspace }) => {
 	const { currentUser, userProfile, signOutUser } = useAuth();
 	const { language, setLanguage, t, activeOption } = useLanguage();
 	const [showNotifications, setShowNotifications] = (0, import_react.useState)(false);
@@ -63110,7 +63245,7 @@ var Navbar = ({ onToggleSidebar, searchQuery, setSearchQuery, onSearchSubmit, on
 		setAvatarFailed(false);
 	}, [avatarUrl]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", {
-		className: `sticky top-0 z-40 w-full h-14 vio-glass sm:border-b border-[var(--border-subtle)] px-2.5 sm:px-5 transition-colors items-center ${hideOnMobile ? "hidden md:flex" : "flex"}`,
+		className: `sticky top-0 z-40 w-full min-h-14 pt-[env(safe-area-inset-top)] vio-glass sm:border-b border-[var(--border-subtle)] px-2.5 sm:px-5 transition-colors items-center ${hideOnMobile ? "hidden md:flex" : "flex"}`,
 		children: mobileSearchOpen ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "relative flex w-full items-center gap-2 animate-in fade-in duration-150",
 			children: [
@@ -63407,21 +63542,6 @@ var Navbar = ({ onToggleSidebar, searchQuery, setSearchQuery, onSearchSubmit, on
 										})]
 									})
 								]
-							})]
-						}),
-						onOpenMessages && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => {
-								setShowNotifications(false);
-								setShowUserMenu(false);
-								onOpenMessages();
-							},
-							title: "Direct Messages",
-							"aria-label": "Direct Messages",
-							className: "relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "h-5 w-5" }), unreadDmCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "absolute right-0.5 top-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-[10px] font-bold text-white leading-none shadow-sm",
-								children: unreadDmCount > 9 ? "9+" : unreadDmCount
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -98597,6 +98717,170 @@ var PlaylistOverlay = ({ isOpen, onClose, currentVideo, catalogVideos, channels,
 		})]
 	});
 };
+// src/utils/zoomMath.ts
+function getTouchDistance(a, b) {
+	const dx = a.x - b.x;
+	const dy = a.y - b.y;
+	return Math.hypot(dx, dy);
+}
+function clampZoomScale(scale, minScale = 1, maxScale = 4) {
+	if (!Number.isFinite(scale)) return minScale;
+	return Number(Math.max(minScale, Math.min(maxScale, scale)).toFixed(3));
+}
+function clampPanOffset(offset, containerSize, scale) {
+	if (!Number.isFinite(offset) || !Number.isFinite(containerSize) || scale <= 1) return 0;
+	const maxPan = Math.max(0, (scale - 1) * containerSize / 2);
+	return Number(Math.max(-maxPan, Math.min(maxPan, offset)).toFixed(2));
+}
+function computePinchZoomScale(params) {
+	if (!Number.isFinite(params.initialDistance) || params.initialDistance <= 0) return clampZoomScale(params.initialScale, params.minScale, params.maxScale);
+	const ratio = params.currentDistance / params.initialDistance;
+	return clampZoomScale(params.initialScale * ratio, params.minScale, params.maxScale);
+}
+function toggleDoubleTapZoom(currentScale, doubleTapScale = 2.25, minScale = 1) {
+	if (currentScale > minScale + .08) return {
+		scale: minScale,
+		x: 0,
+		y: 0
+	};
+	return {
+		scale: doubleTapScale,
+		x: 0,
+		y: 0
+	};
+}
+// src/hooks/useSmartMediaZoom.ts
+var IDENTITY_TRANSFORM = {
+	scale: 1,
+	x: 0,
+	y: 0
+};
+/**
+* Isolated per-media smart zoom hook (pinch zoom, pan when zoomed, optional double-tap toggle, and reset).
+* Leaves normal page scrolling, Reels swiping, and controls untouched when scale === 1.
+*/
+function useSmartMediaZoom({ minScale = 1, maxScale = 3.5, doubleTapScale = 2.25, enableDoubleTap = true, resetKey = null } = {}) {
+	const [transform, setTransform] = (0, import_react.useState)(IDENTITY_TRANSFORM);
+	const [isGestureActive, setIsGestureActive] = (0, import_react.useState)(false);
+	const transformRef = (0, import_react.useRef)(IDENTITY_TRANSFORM);
+	const pinchStartRef = (0, import_react.useRef)(null);
+	const panStartRef = (0, import_react.useRef)(null);
+	const lastTapAtRef = (0, import_react.useRef)(0);
+	transformRef.current = transform;
+	const resetZoom = (0, import_react.useCallback)(() => {
+		pinchStartRef.current = null;
+		panStartRef.current = null;
+		setIsGestureActive(false);
+		setTransform(IDENTITY_TRANSFORM);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		resetZoom();
+	}, [resetKey, resetZoom]);
+	const onTouchStart = (0, import_react.useCallback)((e) => {
+		if (e.touches.length === 2) {
+			const dist = getTouchDistance({
+				x: e.touches[0].clientX,
+				y: e.touches[0].clientY
+			}, {
+				x: e.touches[1].clientX,
+				y: e.touches[1].clientY
+			});
+			pinchStartRef.current = {
+				distance: dist,
+				scale: transformRef.current.scale
+			};
+			panStartRef.current = null;
+			setIsGestureActive(true);
+			return;
+		}
+		if (e.touches.length === 1) {
+			if (transformRef.current.scale > minScale + .02) {
+				panStartRef.current = {
+					x: e.touches[0].clientX,
+					y: e.touches[0].clientY,
+					originX: transformRef.current.x,
+					originY: transformRef.current.y
+				};
+				setIsGestureActive(true);
+			}
+			if (enableDoubleTap) {
+				const now = Date.now();
+				if (now - lastTapAtRef.current < 280) {
+					lastTapAtRef.current = 0;
+					setTransform((prev) => toggleDoubleTapZoom(prev.scale, doubleTapScale, minScale));
+				} else lastTapAtRef.current = now;
+			}
+		}
+	}, [
+		doubleTapScale,
+		enableDoubleTap,
+		minScale
+	]);
+	const onTouchMove = (0, import_react.useCallback)((e) => {
+		const rect = e.currentTarget.getBoundingClientRect();
+		if (e.touches.length === 2 && pinchStartRef.current) {
+			if (e.cancelable) e.preventDefault();
+			const dist = getTouchDistance({
+				x: e.touches[0].clientX,
+				y: e.touches[0].clientY
+			}, {
+				x: e.touches[1].clientX,
+				y: e.touches[1].clientY
+			});
+			const nextScale = computePinchZoomScale({
+				initialScale: pinchStartRef.current.scale,
+				initialDistance: pinchStartRef.current.distance,
+				currentDistance: dist,
+				minScale,
+				maxScale
+			});
+			setTransform((prev) => ({
+				scale: nextScale,
+				x: nextScale <= minScale + .02 ? 0 : clampPanOffset(prev.x, rect.width, nextScale),
+				y: nextScale <= minScale + .02 ? 0 : clampPanOffset(prev.y, rect.height, nextScale)
+			}));
+			return;
+		}
+		if (e.touches.length === 1 && panStartRef.current && transformRef.current.scale > minScale + .02) {
+			if (e.cancelable) e.preventDefault();
+			const dx = e.touches[0].clientX - panStartRef.current.x;
+			const dy = e.touches[0].clientY - panStartRef.current.y;
+			const currentScale = transformRef.current.scale;
+			setTransform({
+				scale: currentScale,
+				x: clampPanOffset(panStartRef.current.originX + dx, rect.width, currentScale),
+				y: clampPanOffset(panStartRef.current.originY + dy, rect.height, currentScale)
+			});
+		}
+	}, [maxScale, minScale]);
+	const onTouchEnd = (0, import_react.useCallback)((e) => {
+		if (e.touches.length < 2) pinchStartRef.current = null;
+		if (e.touches.length === 0) {
+			panStartRef.current = null;
+			setIsGestureActive(false);
+			if (transformRef.current.scale <= minScale + .04) setTransform(IDENTITY_TRANSFORM);
+		}
+	}, [minScale]);
+	const isZoomed = transform.scale > minScale + .04;
+	const zoomStyle = isZoomed ? {
+		transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+		transformOrigin: "center center",
+		transition: isGestureActive ? "none" : "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)"
+	} : { transition: "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)" };
+	return {
+		scale: transform.scale,
+		isZoomed,
+		isGestureActive,
+		zoomStyle,
+		resetZoom,
+		zoomHandlers: {
+			onTouchStart,
+			onTouchMove,
+			onTouchEnd,
+			onTouchCancel: onTouchEnd
+		}
+	};
+}
 // src/components/VideoPlayer.tsx
 var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo, filters, aspectRatio, setAspectRatio, onNextVideo, onPrevVideo, hasNextVideo, hasPrevVideo, externalSeekTime, onExternalSeekConsumed, onTimeUpdate, ambientMode = false, isTheaterMode = false, onToggleTheaterMode, onEnterMiniplayer, onOpenShortcuts, playlistTitle, playlistPositionText, onOpenPlaylistDrawer, playlists = [], activePlaylist = null, catalogVideos = [], channels = {}, onPlayVideo, onPlayQueue, onCreatePlaylist, onSaveQueueAsPlaylist, onRenamePlaylist, onDeletePlaylist, onAddVideoToPlaylist, onRemoveVideoFromPlaylist, onReorderPlaylistVideos, onEnsureQueueAndAddVideo, onToggleQueueLoop, onToggleQueueShuffle, onCloseQueue, onSyncPlaylists, forceLoop = false }) => {
 	const containerRef = (0, import_react.useRef)(null);
@@ -98604,6 +98888,12 @@ var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo,
 	const progressTrackRef = (0, import_react.useRef)(null);
 	const hideControlsTimerRef = (0, import_react.useRef)(null);
 	const pendingSeekRef = (0, import_react.useRef)(null);
+	const mediaZoom = useSmartMediaZoom({
+		minScale: 1,
+		maxScale: 2.5,
+		enableDoubleTap: false,
+		resetKey: video.id
+	});
 	const [isPlaying, setIsPlaying] = (0, import_react.useState)(false);
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(0);
 	const [duration, setDuration] = (0, import_react.useState)(video.duration || 0);
@@ -99648,6 +99938,8 @@ var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo,
 		video.id
 	]);
 	const handleVideoTouchEnd = (e) => {
+		mediaZoom.zoomHandlers.onTouchEnd(e);
+		if (mediaZoom.isGestureActive || e.touches.length > 0) return;
 		if (e.target.closest("button") || e.target.closest("input")) return;
 		lastTouchTimeRef.current = Date.now();
 		const touch = e.changedTouches[0];
@@ -99722,7 +100014,7 @@ var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo,
 			if (isPlaying && !settingsMenuOpen && !volumeSliderOpen) setShowControls(false);
 		},
 		onMouseUp: handleSeekEnd,
-		className: `group relative select-none overflow-hidden bg-black transition-all ${isFullscreen ? "h-screen w-screen" : "w-full rounded-xl sm:rounded-2xl shadow-2xl ring-1 ring-black/15 dark:ring-white/10"}`,
+		className: `group relative select-none overflow-hidden bg-black transition-all ${isFullscreen ? "h-[100dvh] w-full" : "w-full rounded-xl sm:rounded-2xl shadow-2xl ring-1 ring-black/15 dark:ring-white/10"}`,
 		children: [
 			ambientMode && video.poster && !isFullscreen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				"aria-hidden": "true",
@@ -99736,9 +100028,25 @@ var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo,
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				onClick: handleVideoAreaClick,
 				onDoubleClick: handleVideoDoubleClick,
+				onTouchStart: mediaZoom.zoomHandlers.onTouchStart,
+				onTouchMove: mediaZoom.zoomHandlers.onTouchMove,
 				onTouchEnd: handleVideoTouchEnd,
+				onTouchCancel: mediaZoom.zoomHandlers.onTouchCancel,
 				className: `relative flex w-full items-center justify-center overflow-hidden cursor-pointer ${getContainerAspectClasses()}`,
 				children: [
+					mediaZoom.isZoomed && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: (e) => {
+							e.stopPropagation();
+							mediaZoom.resetZoom();
+						},
+						"aria-label": "Reset video zoom",
+						className: "absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-full bg-black/75 border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md shadow-lg cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "tabular-nums",
+							children: [mediaZoom.scale.toFixed(1), "×"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "h-3 w-3 text-[#00CFE8]" })]
+					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
 						ref: videoRef,
 						src: isHlsActive ? void 0 : currentSrc || void 0,
@@ -99747,7 +100055,10 @@ var VideoPlayer = ({ video, bookmarks, onAddBookmark, onOpenFilters, onOpenInfo,
 						muted: isMuted || Boolean(video.isMutedAudio),
 						loop: effectiveLoop,
 						crossOrigin: enableCors ? "anonymous" : void 0,
-						style: filterStyle,
+						style: {
+							...filterStyle,
+							...mediaZoom.zoomStyle
+						},
 						className: `transition-all duration-150 ${getVideoElementClasses()}`,
 						onLoadStart: () => setIsLoadingMedia(true),
 						onCanPlay: () => setIsLoadingMedia(false),
@@ -102824,11 +103135,12 @@ var WatchView = ({ video, channel, recommendedVideos, channels, comments, onPlay
 	});
 };
 // src/components/ChannelView.tsx
-var ChannelView = ({ channel, channelVideos, channelReels = [], playlists = [], onPlayVideo, onToggleSubscribe, onUpdateNotificationBell, onToggleWatchLater, watchLaterIds, onAddToPlaylist, onOpenReel, onPlayQueue, isBlocked = false, onToggleBlock, onMessageChannel }) => {
+var ChannelView = ({ channel, channelVideos, channelReels = [], playlists = [], onPlayVideo, onToggleSubscribe, onUpdateNotificationBell, onToggleWatchLater, watchLaterIds, onAddToPlaylist, onOpenReel, onPlayQueue, isBlocked = false, isOwnChannel = false, onToggleBlock, onMessageChannel }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("videos");
 	const [sortBy, setSortBy] = (0, import_react.useState)("latest");
 	const [channelSearch, setChannelSearch] = (0, import_react.useState)("");
 	const [bellOpen, setBellOpen] = (0, import_react.useState)(false);
+	const [isOpeningDm, setIsOpeningDm] = (0, import_react.useState)(false);
 	const [avatarFailed, setAvatarFailed] = (0, import_react.useState)(false);
 	const [bannerFailed, setBannerFailed] = (0, import_react.useState)(false);
 	const bellRef = (0, import_react.useRef)(null);
@@ -102938,7 +103250,7 @@ var ChannelView = ({ channel, channelVideos, channelReels = [], playlists = [], 
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					ref: bellRef,
-					className: "relative flex items-center gap-2",
+					className: "relative flex flex-wrap items-center gap-2 w-full sm:w-auto",
 					children: [
 						onPlayQueue && channelVideos.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
@@ -102966,11 +103278,21 @@ var ChannelView = ({ channel, channelVideos, channelReels = [], playlists = [], 
 							className: "min-h-[42px] rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-[#155EEF]/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer",
 							children: "Follow"
 						}),
-						onMessageChannel && !isBlocked && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						!isOwnChannel && onMessageChannel && !isBlocked && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
-							onClick: () => onMessageChannel(channel),
-							className: "min-h-[42px] inline-flex items-center gap-1.5 rounded-full border border-[#155EEF]/35 bg-[#155EEF]/10 hover:bg-[#155EEF]/18 px-4 py-2 text-xs font-bold text-[#155EEF] dark:text-[#00CFE8] transition-colors whitespace-nowrap cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Message" })]
+							disabled: isOpeningDm,
+							"aria-label": `Message ${channel.name}`,
+							onClick: async () => {
+								if (isOpeningDm) return;
+								setIsOpeningDm(true);
+								try {
+									await onMessageChannel(channel);
+								} finally {
+									setIsOpeningDm(false);
+								}
+							},
+							className: "min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#155EEF]/35 bg-[#155EEF]/10 hover:bg-[#155EEF]/18 disabled:opacity-60 px-5 py-2 text-xs font-bold text-[#155EEF] dark:text-[#00CFE8] transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer",
+							children: [isOpeningDm ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Message" })]
 						}),
 						onToggleBlock && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
@@ -106315,7 +106637,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 																	children: t("upload.monetization", "Enable Monetization")
 																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 																	className: "text-[11px] text-[var(--ink-medium)]",
-																	children: "Earn 30% creator ad & Super Thanks revenue split"
+																	children: "Earn from eligible videos & viewer support"
 																})] })]
 															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 																type: "button",
@@ -106962,7 +107284,7 @@ var EditVideoModal = ({ isOpen, onClose, video, onSave }) => {
 								children: "Monetization"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "text-[10px] text-[var(--ink-medium)]",
-								children: "Creator 30% revenue active"
+								children: "Monetization active"
 							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								role: "switch",
@@ -108746,7 +109068,6 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 	const [copiedId, setCopiedId] = (0, import_react.useState)(null);
 	const [confirmDeleteId, setConfirmDeleteId] = (0, import_react.useState)(null);
 	const [isOwnerAdmin, setIsOwnerAdmin] = (0, import_react.useState)(false);
-	const [calcEarningsInput, setCalcEarningsInput] = (0, import_react.useState)(3500);
 	const [monetizationSummary, setMonetizationSummary] = (0, import_react.useState)(null);
 	const [monetizationLoading, setMonetizationLoading] = (0, import_react.useState)(false);
 	const [monetizationError, setMonetizationError] = (0, import_react.useState)(null);
@@ -110356,8 +110677,8 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 				const tier2ReelsPct = Math.min(100, Math.round(totalReelViews / 1e7 * 100));
 				const monetizedVideoViews = channelVideos.filter((v) => v.monetizationEnabled !== false).reduce((acc, v) => acc + (v.views || 0), 0);
 				const monetizedReelViews = channelReels.filter((r) => r.monetizationEnabled !== false).reduce((acc, r) => acc + (r.views || 0), 0);
-				const projectedWatchSplit = estimateEarningsFromViews(monetizedVideoViews, 2.5);
-				const projectedReelsSplit = estimateEarningsFromViews(monetizedReelViews, .45);
+				const projectedWatchEst = estimateEarningsFromViews(monetizedVideoViews, 2.5);
+				const projectedReelsEst = estimateEarningsFromViews(monetizedReelViews, .45);
 				const ledger = monetizationSummary?.verifiedLedger;
 				const availableBalanceUsd = ledger?.availableBalanceUsd ?? 0;
 				const totalEarningsUsd = ledger?.totalEarningsUsd ?? ledger?.creatorNetUsd ?? 0;
@@ -110365,14 +110686,11 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 				const pendingLedgerUsd = ledger?.pendingLedgerUsd ?? 0;
 				const pendingWithdrawalsUsd = ledger?.pendingWithdrawalsUsd ?? 0;
 				const lifetimePaidUsd = ledger?.lifetimePaidUsd ?? 0;
-				const verifiedGrossUsd = ledger?.grossEarnedUsd ?? 0;
-				const verifiedPlatformUsd = ledger?.platformShareUsd ?? 0;
 				const videoEarningsUsd = ledger?.videoEarningsUsd ?? 0;
 				const reelsEarningsUsd = ledger?.reelsEarningsUsd ?? 0;
 				const mediaBreakdownMap = new Map((ledger?.mediaBreakdown || []).map((m) => [m.mediaId, m]));
 				const payoutThresholdUsd = monetizationSummary?.minimumWithdrawalUsd ?? 100;
 				const payoutThresholdPct = Math.min(100, Math.round(availableBalanceUsd / payoutThresholdUsd * 100));
-				const calcSplit = calculateRevenueSplit(calcEarningsInput);
 				const unifiedItems = [...channelVideos.map((v) => ({
 					id: v.id,
 					kind: "video",
@@ -110427,24 +110745,9 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 											className: `rounded-md px-2.5 py-0.5 text-[11px] font-bold ${auth.currentUser ? "bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]" : "bg-amber-500/15 text-amber-500"}`,
 											children: auth.currentUser ? "Server-Verified Ledger" : "Sign In Required for Payouts"
 										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "text-xs text-[var(--ink-medium)] mt-0.5",
-										children: [
-											t("monetization.subtitle", "Track verified earnings, video & reels revenue split & payouts"),
-											" ·",
-											" ",
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-												className: "text-[#155EEF] dark:text-[#00CFE8]",
-												children: "30% Creator"
-											}),
-											" /",
-											" ",
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-												className: "text-[#713BFF] dark:text-[#A78BFA]",
-												children: "70% VIO Owner"
-											}),
-											"."
-										]
+										children: t("monetization.subtitle", "Track your verified earnings, available balance, and payout history.")
 									})] })]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
@@ -110471,20 +110774,15 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Total Earnings (30%)" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrendingUp, { className: "h-4 w-4 text-[#713BFF]" })]
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Your Earnings" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TrendingUp, { className: "h-4 w-4 text-[#713BFF]" })]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: "mt-2 text-2xl font-black font-mono tabular-nums text-[var(--ink)]",
 											children: formatUsdCurrency(totalEarningsUsd)
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 											className: "mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums",
-											children: [
-												"Gross ",
-												formatUsdCurrency(verifiedGrossUsd),
-												" · 70% VIO: ",
-												formatUsdCurrency(verifiedPlatformUsd)
-											]
+											children: "Total verified credited earnings"
 										})
 									]
 								}),
@@ -110558,7 +110856,7 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Verified Long Videos Earnings (30%)" })]
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Long Videos Earnings" })]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]",
@@ -110568,8 +110866,8 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 										className: "mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums",
 										children: [
 											channelVideos.length,
-											" videos · Advisory est: ",
-											projectedWatchSplit.formattedCreatorShare,
+											" videos · Est: ",
+											projectedWatchEst.formattedCreatorShare,
 											" (",
 											monetizedVideoViews.toLocaleString(),
 											" views)"
@@ -110590,7 +110888,7 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4 text-[#713BFF] dark:text-[#A78BFA]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Verified Reels Earnings (30%)" })]
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4 text-[#713BFF] dark:text-[#A78BFA]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reels Earnings" })]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]",
@@ -110600,8 +110898,8 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 										className: "mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums",
 										children: [
 											channelReels.length,
-											" reels · Advisory est: ",
-											projectedReelsSplit.formattedCreatorShare,
+											" reels · Est: ",
+											projectedReelsEst.formattedCreatorShare,
 											" (",
 											monetizedReelViews.toLocaleString(),
 											" views)"
@@ -110631,7 +110929,7 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 											children: "Partner Program Eligibility Milestones"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 											className: "text-xs text-[var(--ink-medium)] mt-0.5",
-											children: "Unlock Fan Funding at 500 followers and full Watch & Reels Ad Sharing at 1,000 followers."
+											children: "Unlock Fan Funding at 500 followers and Watch & Reels monetization at 1,000 followers."
 										})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 											className: "inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-500 shrink-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck$1, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Active Standing" })]
@@ -111010,10 +111308,10 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 												className: "text-right font-mono tabular-nums shrink-0",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 													className: `font-black ${isPendingEntry ? "text-amber-500" : "text-emerald-500"}`,
-													children: ["+", formatUsdCurrency(entry.creatorShareUsd)]
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													children: ["+", formatUsdCurrency(entry.netEarningsUsd ?? entry.creatorShareUsd)]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: "text-[11px] text-[var(--ink-medium)]",
-													children: ["Gross ", formatUsdCurrency(entry.grossUsd)]
+													children: isPendingEntry ? "Pending credit" : "Credited"
 												})]
 											})]
 										}, entry.id);
@@ -111026,7 +111324,7 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
 										className: "text-xs font-bold uppercase tracking-wider text-[var(--ink)]",
 										children: [
-											"Withdrawal Status & History (",
+											"Payout History (",
 											filteredWithdrawals.length,
 											")"
 										]
@@ -111108,125 +111406,15 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 space-y-4",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--ink-faint)]",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
-									className: "text-sm font-bold text-[var(--ink)] flex items-center gap-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DollarSign, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), "Interactive Revenue Split Simulator (30% Creator / 70% Platform)"]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-xs text-[var(--ink-medium)] mt-0.5",
-									children: "Projection tool only — calculate creator (30%) and platform (70%) shares for any gross amount."
-								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex items-center gap-1.5 overflow-x-auto",
-									children: [
-										500,
-										1500,
-										3500,
-										1e4,
-										25e3
-									].map((amt) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: () => setCalcEarningsInput(amt),
-										className: `px-2.5 py-1 rounded-lg text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${calcEarningsInput === amt ? "bg-[#155EEF] text-white" : "bg-[var(--bg)] hover:bg-[var(--card-hover)] border border-[var(--ink-faint)] text-[var(--ink)]"}`,
-										children: ["$", amt.toLocaleString()]
-									}, amt))
-								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-1 md:grid-cols-2 gap-6 items-center",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-										className: "block text-xs font-bold text-[var(--ink)] mb-1.5",
-										children: "Simulated Gross Revenue (USD)"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "absolute left-3.5 top-2.5 text-[var(--ink-medium)] font-bold",
-											children: "$"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-											type: "number",
-											min: "0",
-											step: "50",
-											value: calcEarningsInput,
-											onChange: (e) => setCalcEarningsInput(Math.max(0, parseFloat(e.target.value) || 0)),
-											className: "w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-8 pr-4 py-2 text-base sm:text-sm font-mono font-bold tabular-nums text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "mt-4 space-y-1.5",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex justify-between text-xs font-bold tabular-nums",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-												className: "text-[#155EEF] dark:text-[#00CFE8]",
-												children: [
-													"Creator Share: 30% (",
-													calcSplit.formattedCreatorShare,
-													")"
-												]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-												className: "text-[var(--ink-medium)]",
-												children: [
-													"VIO Owner: 70% (",
-													calcSplit.formattedPlatformShare,
-													")"
-												]
-											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "h-3 w-full rounded-full bg-[var(--bg)] border border-[var(--ink-faint)] overflow-hidden flex",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												style: { width: "30%" },
-												className: "h-full bg-[#155EEF] transition-all duration-300"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												style: { width: "70%" },
-												className: "h-full bg-[#713BFF]/60 transition-all duration-300"
-											})]
-										})]
-									})
-								] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "rounded-2xl bg-[var(--bg)] p-4 border border-[var(--ink-faint)] space-y-2.5 text-xs",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex justify-between py-1 border-b border-[var(--ink-faint)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-[var(--ink-medium)]",
-												children: "Simulated Gross:"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-mono font-bold tabular-nums text-[var(--ink)]",
-												children: calcSplit.formattedTotal
-											})]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex justify-between py-1 border-b border-[var(--ink-faint)] text-[#155EEF] dark:text-[#00CFE8]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-semibold",
-												children: "Creator Share (30%):"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-mono font-black tabular-nums",
-												children: calcSplit.formattedCreatorShare
-											})]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex justify-between py-1 text-[var(--ink-medium)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "VIO Owner Share (70%):" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-mono font-bold tabular-nums text-[var(--ink)]",
-												children: calcSplit.formattedPlatformShare
-											})]
-										})
-									]
-								})]
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-5 border-b border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between gap-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 									className: "text-sm font-bold text-[var(--ink)]",
-									children: "Video-wise & Reels-wise Verified Earnings & Controls"
+									children: "Video-wise & Reels-wise Earnings & Controls"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-xs text-[var(--ink-medium)] mt-0.5",
-									children: "Server-verified 30% creator earnings per upload alongside advisory RPM estimates and monetization toggles."
+									children: "Your verified earnings per upload alongside estimated earnings and monetization toggles."
 								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "inline-flex rounded-xl bg-[var(--bg)] p-1 border border-[var(--ink-faint)] self-start",
 									children: [
@@ -111269,16 +111457,12 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 												children: "Views"
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-												className: "p-3.5 text-right",
-												children: "Verified Gross"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
 												className: "p-3.5 text-right text-[#155EEF] dark:text-[#00CFE8]",
-												children: "Verified 30%"
+												children: "Your Earnings"
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
 												className: "p-3.5 text-right",
-												children: "Est. RPM Split"
+												children: "Est. Earnings"
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
 												className: "p-3.5 pr-5 text-right",
@@ -111288,13 +111472,12 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
 										className: "divide-y divide-[var(--ink-faint)]",
 										children: unifiedItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tr", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-											colSpan: 7,
+											colSpan: 6,
 											className: "p-8 text-center text-xs text-[var(--ink-medium)]",
-											children: "No videos or reels uploaded yet. Publish content to track per-upload monetization."
+											children: "No videos or reels uploaded yet. Publish content to track per-upload earnings."
 										}) }) : unifiedItems.map((item) => {
-											const vSplit = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
-											const verifiedGross = item.verifiedMedia?.grossUsd ?? 0;
-											const verifiedCreator = item.verifiedMedia?.creatorShareUsd ?? 0;
+											const vEst = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
+											const verifiedCreator = item.verifiedMedia?.netEarningsUsd ?? item.verifiedMedia?.creatorShareUsd ?? 0;
 											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
 												className: "hover:bg-[var(--card-hover)] transition-colors",
 												children: [
@@ -111329,16 +111512,12 @@ var CreatorDashboard = ({ channel, videos, reels = [], comments, onPlayVideo, on
 														children: item.views.toLocaleString()
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-														className: "p-3.5 text-right font-mono font-bold tabular-nums text-[var(--ink)]",
-														children: formatUsdCurrency(verifiedGross)
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
 														className: "p-3.5 text-right font-mono font-black tabular-nums text-emerald-500",
 														children: formatUsdCurrency(verifiedCreator)
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
 														className: "p-3.5 text-right font-mono font-medium tabular-nums text-[var(--ink-medium)]",
-														children: vSplit.formattedCreatorShare
+														children: vEst.formattedCreatorShare
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
 														className: "p-3.5 pr-5 text-right",
@@ -115011,7 +115190,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-Djcl_azT.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-D-no0g_L.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -115529,7 +115708,7 @@ var SettingsModal = ({ isOpen, onClose, isDarkMode, onToggleDarkMode, onClearHis
 										children: "Channel Monetization & Ledger"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-[11px] text-[var(--ink-medium)]",
-										children: "Track 30% creator payouts & verified ledger in Studio"
+										children: "Track your earnings & payout history in Studio"
 									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 										className: "text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]",
 										children: currentUser ? "Available in Studio" : "Sign in required"
@@ -118875,6 +119054,45 @@ var WorkspaceHubView = ({ initialTab = "gmail", onTabChange }) => {
 		]
 	});
 };
+// src/components/SmartZoomImage.tsx
+var SmartZoomImage = ({ src, alt, className = "" }) => {
+	const { scale, isZoomed, zoomStyle, resetZoom, zoomHandlers } = useSmartMediaZoom({
+		minScale: 1,
+		maxScale: 4,
+		doubleTapScale: 2.25,
+		enableDoubleTap: true,
+		resetKey: src
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		...zoomHandlers,
+		onClick: (e) => e.stopPropagation(),
+		onDoubleClick: (e) => e.stopPropagation(),
+		className: "relative flex max-h-[90dvh] max-w-[94vw] items-center justify-center overflow-hidden touch-none select-none",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+			src,
+			alt,
+			draggable: false,
+			style: zoomStyle,
+			className: `rounded-xl object-contain ${className}`
+		}), isZoomed && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			onClick: (e) => {
+				e.stopPropagation();
+				resetZoom();
+			},
+			"aria-label": "Reset zoom",
+			className: "fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[95] inline-flex items-center gap-1.5 rounded-full bg-black/75 border border-white/20 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-md shadow-xl cursor-pointer",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "tabular-nums",
+					children: [scale.toFixed(1), "×"]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "h-3.5 w-3.5 text-[#00CFE8]" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reset" })
+			]
+		})]
+	});
+};
 // src/types/messages.ts
 var DM_MAX_TEXT_LENGTH = 2e3;
 var DM_ALLOWED_IMAGE_TYPES = [
@@ -119563,7 +119781,7 @@ function formatBubbleTime(ts) {
 		minute: "2-digit"
 	});
 }
-var DirectMessagesView = ({ currentUser, conversations, loadingConversations, conversationsError, blockedUserIds, myPresence, videos, reels, channels, initialConversationId, onClearInitialConversation, onOpenAuth, onOpenChannel, onPlayVideo, onPlayReel }) => {
+var DirectMessagesView = ({ currentUser, conversations, loadingConversations, conversationsError, blockedUserIds, myPresence, videos, reels, channels, initialConversationId, onClearInitialConversation, onOpenAuth, onOpenChannel, onPlayVideo, onPlayReel, onStartCall }) => {
 	const [inboxTab, setInboxTab] = (0, import_react.useState)("primary");
 	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
 	const [selectedConvId, setSelectedConvId] = (0, import_react.useState)(initialConversationId || null);
@@ -119580,6 +119798,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const [uploadProgress, setUploadProgress] = (0, import_react.useState)(null);
 	const [activeActionMsgId, setActiveActionMsgId] = (0, import_react.useState)(null);
 	const [headerMenuOpen, setHeaderMenuOpen] = (0, import_react.useState)(false);
+	const [callMenuOpen, setCallMenuOpen] = (0, import_react.useState)(false);
 	const [lightboxMedia, setLightboxMedia] = (0, import_react.useState)(null);
 	const [newChatOpen, setNewChatOpen] = (0, import_react.useState)(false);
 	const [directoryUsers, setDirectoryUsers] = (0, import_react.useState)([]);
@@ -119598,8 +119817,21 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const [, setTick] = (0, import_react.useState)(0);
 	const fileInputRef = (0, import_react.useRef)(null);
 	const messagesEndRef = (0, import_react.useRef)(null);
+	const callMenuRef = (0, import_react.useRef)(null);
 	const typingTimeoutRef = (0, import_react.useRef)(null);
 	const lastTypingSentRef = (0, import_react.useRef)(0);
+	(0, import_react.useEffect)(() => {
+		if (!callMenuOpen) return;
+		const handleOutside = (e) => {
+			if (callMenuRef.current && !callMenuRef.current.contains(e.target)) setCallMenuOpen(false);
+		};
+		document.addEventListener("mousedown", handleOutside);
+		document.addEventListener("touchstart", handleOutside);
+		return () => {
+			document.removeEventListener("mousedown", handleOutside);
+			document.removeEventListener("touchstart", handleOutside);
+		};
+	}, [callMenuOpen]);
 	const showToast = (0, import_react.useCallback)((text, tone = "info") => {
 		setToast({
 			text,
@@ -120210,65 +120442,142 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 									})]
 								})]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "relative",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => setHeaderMenuOpen((v) => !v),
-									"aria-label": "Conversation options",
-									className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "h-5 w-5" })
-								}), headerMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs",
-									children: [
-										otherParticipant.channelId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								className: "flex items-center gap-1 shrink-0",
+								children: [onStartCall && !isOtherBlocked && !isIncomingRequest && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									ref: callMenuRef,
+									className: "relative",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										disabled: !isOnline,
+										onClick: () => {
+											setHeaderMenuOpen(false);
+											setCallMenuOpen((v) => !v);
+										},
+										"aria-label": `Call ${otherParticipant.name}`,
+										"aria-expanded": callMenuOpen,
+										title: isOnline ? "Audio or Video Call" : "Reconnect to place a call",
+										className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-45 transition-colors cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Phone, { className: "h-[19px] w-[19px]" })
+									}), callMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										role: "menu",
+										"aria-label": "Call options",
+										className: "absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
+											role: "menuitem",
 											onClick: () => {
-												setHeaderMenuOpen(false);
-												onOpenChannel(otherParticipant.channelId);
-											},
-											className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "View Profile" })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => {
-												setHeaderMenuOpen(false);
-												toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() => showToast(isMuted ? "Notifications unmuted." : "Conversation muted."));
-											},
-											className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-											children: [isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "h-4 w-4 text-[var(--ink-medium)]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellOff, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isMuted ? "Unmute Notifications" : "Mute Notifications" })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: handleOpenPrivacyModal,
-											className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Privacy Controls" })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "my-1 border-t border-[var(--border-subtle)]" }),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => {
-												setHeaderMenuOpen(false);
-												setReportTarget({
-													id: otherParticipant.uid,
-													type: "user",
-													label: otherParticipant.name
+												setCallMenuOpen(false);
+												onStartCall({
+													conversationId: selectedConv.id,
+													callee: otherParticipant,
+													mode: "video"
 												});
 											},
-											className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Report User" })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											className: "flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-4 w-4" })
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "font-bold text-[var(--ink)]",
+													children: "Video Call"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[10px] text-[var(--ink-medium)]",
+													children: "Start a video call"
+												})]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											type: "button",
+											role: "menuitem",
 											onClick: () => {
-												setHeaderMenuOpen(false);
-												if (isOtherBlocked) unblockUserDm(currentUser.uid, otherParticipant.uid).then(() => showToast(`Unblocked ${otherParticipant.name}.`));
-												else blockUserDm(currentUser.uid, otherParticipant.uid).then(() => showToast(`Blocked ${otherParticipant.name}.`));
+												setCallMenuOpen(false);
+												onStartCall({
+													conversationId: selectedConv.id,
+													callee: otherParticipant,
+													mode: "audio"
+												});
 											},
-											className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isOtherBlocked ? "Unblock User" : "Block User" })]
-										})
-									]
+											className: "mt-0.5 flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Phone, { className: "h-4 w-4" })
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "font-bold text-[var(--ink)]",
+													children: "Audio Call"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[10px] text-[var(--ink-medium)]",
+													children: "Start a voice call"
+												})]
+											})]
+										})]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "relative",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => {
+											setCallMenuOpen(false);
+											setHeaderMenuOpen((v) => !v);
+										},
+										"aria-label": "Conversation options",
+										className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "h-5 w-5" })
+									}), headerMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs",
+										children: [
+											otherParticipant.channelId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													setHeaderMenuOpen(false);
+													onOpenChannel(otherParticipant.channelId);
+												},
+												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "View Profile" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													setHeaderMenuOpen(false);
+													toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() => showToast(isMuted ? "Notifications unmuted." : "Conversation muted."));
+												},
+												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
+												children: [isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "h-4 w-4 text-[var(--ink-medium)]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellOff, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isMuted ? "Unmute Notifications" : "Mute Notifications" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: handleOpenPrivacyModal,
+												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Privacy Controls" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "my-1 border-t border-[var(--border-subtle)]" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													setHeaderMenuOpen(false);
+													setReportTarget({
+														id: otherParticipant.uid,
+														type: "user",
+														label: otherParticipant.name
+													});
+												},
+												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Report User" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => {
+													setHeaderMenuOpen(false);
+													if (isOtherBlocked) unblockUserDm(currentUser.uid, otherParticipant.uid).then(() => showToast(`Unblocked ${otherParticipant.name}.`));
+													else blockUserDm(currentUser.uid, otherParticipant.uid).then(() => showToast(`Blocked ${otherParticipant.name}.`));
+												},
+												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isOtherBlocked ? "Unblock User" : "Block User" })]
+											})
+										]
+									})]
 								})]
 							})]
 						}),
@@ -121106,16 +121415,17 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			}),
 			lightboxMedia && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				onClick: () => setLightboxMedia(null),
-				className: "fixed inset-0 z-[90] flex items-center justify-center bg-black/92 p-4",
+				className: "fixed inset-0 z-[90] flex items-center justify-center bg-black/95 p-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: () => setLightboxMedia(null),
-					className: "absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer",
+					"aria-label": "Close media preview",
+					className: "absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-[96] flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SmartZoomImage, {
 					src: lightboxMedia.url,
 					alt: "Full preview",
-					className: "max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+					className: "max-h-[88dvh] max-w-[94vw]"
 				})]
 			})
 		]
@@ -121360,6 +121670,3080 @@ var ShareToDmModal = ({ isOpen, onClose, content, currentUser, conversations, bl
 		})
 	});
 };
+// src/types/calls.ts
+var CALL_COLLECTIONS = {
+	CALLS: "calls",
+	CALLER_CANDIDATES: "callerCandidates",
+	CALLEE_CANDIDATES: "calleeCandidates"
+};
+var CALL_RING_TIMEOUT_MS = 45e3;
+var CALL_STALE_RINGING_MS = 6e4;
+var CALL_DISCONNECT_GRACE_MS = 8e3;
+var CALL_TERMINAL_DISMISS_MS = 2200;
+// src/services/callHelpers.ts
+function isTerminalCallStatus(status) {
+	return status === "rejected" || status === "missed" || status === "ended" || status === "failed";
+}
+function isCallStale(call, now = Date.now()) {
+	if (call.status !== "ringing") return false;
+	if (typeof call.expiresAt === "number" && call.expiresAt > 0 && now > call.expiresAt) return true;
+	return now - call.createdAt > CALL_STALE_RINGING_MS;
+}
+function formatCallDuration(totalSeconds) {
+	const safe = Math.max(0, Math.floor(totalSeconds));
+	const hrs = Math.floor(safe / 3600);
+	const mins = Math.floor(safe % 3600 / 60);
+	const secs = safe % 60;
+	const pad = (n) => String(n).padStart(2, "0");
+	if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+	return `${pad(mins)}:${pad(secs)}`;
+}
+function generateCallId(conversationId) {
+	const safeConv = conversationId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+	const rand = Math.random().toString(36).slice(2, 10);
+	return `call_${Date.now()}_${rand}_${safeConv.slice(-8)}`;
+}
+function canStartCall(params) {
+	if (!params.callerId) return {
+		ok: false,
+		reason: "Please sign in to place a call."
+	};
+	if (!params.calleeId || !params.conversationId) return {
+		ok: false,
+		reason: "Select a valid conversation before calling."
+	};
+	if (params.callerId === params.calleeId) return {
+		ok: false,
+		reason: "You cannot call your own account."
+	};
+	if (params.isBlocked) return {
+		ok: false,
+		reason: "Unblock this user before placing a call."
+	};
+	if (!params.isOnline) return {
+		ok: false,
+		reason: "You appear to be offline. Reconnect to place a call."
+	};
+	if (params.hasActiveCall) return {
+		ok: false,
+		reason: "You are already in another call."
+	};
+	return { ok: true };
+}
+function shouldSurfaceIncomingCall(params) {
+	const { call, currentUserId, activeCallId, blockedUserIds, now = Date.now() } = params;
+	if (call.calleeId !== currentUserId) return "ignore";
+	if (call.callerId === currentUserId) return "ignore";
+	if (call.status !== "ringing") return "ignore";
+	if (isCallStale(call, now)) return "ignore";
+	if (blockedUserIds.has(call.callerId)) return "ignore";
+	if (activeCallId && activeCallId !== call.id) return "busy";
+	return "ring";
+}
+function getCallErrorMessage(err, mode) {
+	const raw = err;
+	const name = raw?.name || "";
+	const code = raw?.code || "";
+	const msg = raw?.message || "";
+	if (code === "permission-denied" || /Missing or insufficient permissions/i.test(msg)) return "Call signaling rules are not yet enabled on Firestore. Please approve and deploy the proposed call rules first.";
+	if (name === "NotAllowedError" || name === "PermissionDeniedError") return mode === "video" ? "Camera and microphone access was denied. Enable permissions in your browser or Android app settings." : "Microphone access was denied. Enable microphone permission in your browser or Android app settings.";
+	if (name === "NotFoundError" || name === "DevicesNotFoundError") return mode === "video" ? "No camera or microphone was found on this device." : "No microphone was found on this device.";
+	if (name === "NotReadableError" || name === "TrackStartError") return "Your camera or microphone is currently in use by another app.";
+	if (name === "OverconstrainedError") return "The requested camera mode is not supported on this device.";
+	if (msg) return msg;
+	return "Unable to connect the call. Please check your connection and try again.";
+}
+/**
+* Public STUN fallback only — NEVER place private TURN credentials in frontend code.
+* Production TURN relays must be configured on the server via environment variables
+* and fetched from GET /api/rtc/ice-servers.
+*/
+function buildDefaultIceServers() {
+	return [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+}
+// src/types/callEffects.ts
+var DEFAULT_CALL_EFFECTS_STATE = {
+	lighting: "none",
+	colorGrade: "none",
+	portrait: "none",
+	arOverlay: "none",
+	autoFraming: false,
+	background: "none",
+	customBackgroundUrl: null,
+	solidStudioColor: "#0F1E3D",
+	intensity: 65,
+	audioMode: "voice_clarity",
+	spotlightLocal: false,
+	splitMode: false,
+	rawBypass: false
+};
+var SOLID_STUDIO_COLORS = [
+	"#0F1E3D",
+	"#155EEF",
+	"#3A1D6E",
+	"#0F3D3E",
+	"#2D2A32",
+	"#F5EFE6"
+];
+var LIGHTING_PRESETS = [
+	{
+		id: "none",
+		label: "Off",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#1E293B,#0F172A)"
+	},
+	{
+		id: "soft_glow",
+		label: "Soft Glow",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#FDE68A,#FBCFE8)"
+	},
+	{
+		id: "daylight_boost",
+		label: "Daylight",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#E0F2FE,#FEF9C3)"
+	},
+	{
+		id: "warm_cinema",
+		label: "Warm Cinema",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#F59E0B,#7C2D12)"
+	},
+	{
+		id: "golden_hour",
+		label: "Golden Hour",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#FDBA74,#EA580C)"
+	},
+	{
+		id: "cool_studio",
+		label: "Cool Studio",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#38BDF8,#1D4ED8)"
+	},
+	{
+		id: "low_light_denoise",
+		label: "Low-Light",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#334155,#60A5FA)"
+	},
+	{
+		id: "auto_exposure",
+		label: "Auto Exposure",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#F1F5F9,#64748B)"
+	}
+];
+var COLOR_GRADE_PRESETS = [
+	{
+		id: "none",
+		label: "Off",
+		category: "color",
+		swatch: "linear-gradient(135deg,#1E293B,#0F172A)"
+	},
+	{
+		id: "film_grain",
+		label: "Film Grain",
+		category: "color",
+		swatch: "linear-gradient(135deg,#A8A29E,#44403C)"
+	},
+	{
+		id: "teal_orange",
+		label: "Teal & Orange",
+		category: "color",
+		swatch: "linear-gradient(135deg,#0891B2,#EA580C)"
+	},
+	{
+		id: "monochrome_classic",
+		label: "Monochrome",
+		category: "color",
+		swatch: "linear-gradient(135deg,#F8FAFC,#18181B)"
+	},
+	{
+		id: "pastel_dream",
+		label: "Pastel Dream",
+		category: "color",
+		swatch: "linear-gradient(135deg,#FBCFE8,#C4B5FD)"
+	},
+	{
+		id: "neon_night",
+		label: "Neon Night",
+		category: "color",
+		swatch: "linear-gradient(135deg,#00CFE8,#713BFF)"
+	},
+	{
+		id: "high_contrast_crisp",
+		label: "Crisp Contrast",
+		category: "color",
+		swatch: "linear-gradient(135deg,#FFFFFF,#020617)"
+	}
+];
+var PORTRAIT_PRESETS = [
+	{
+		id: "none",
+		label: "Natural",
+		category: "portrait",
+		swatch: "linear-gradient(135deg,#1E293B,#0F172A)"
+	},
+	{
+		id: "skin_smoothing",
+		label: "Smooth",
+		category: "portrait",
+		swatch: "linear-gradient(135deg,#FECACA,#FDE68A)"
+	},
+	{
+		id: "eye_brighten",
+		label: "Eye Brighten",
+		category: "portrait",
+		swatch: "linear-gradient(135deg,#BAE6FD,#FFFFFF)"
+	},
+	{
+		id: "under_eye_soften",
+		label: "Soften",
+		category: "portrait",
+		swatch: "linear-gradient(135deg,#FDE2E4,#E2ECE9)"
+	},
+	{
+		id: "sharpness_clarity",
+		label: "Clarity",
+		category: "portrait",
+		swatch: "linear-gradient(135deg,#94A3B8,#155EEF)"
+	}
+];
+var AR_OVERLAY_PRESETS = [
+	{
+		id: "none",
+		label: "None",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#1E293B,#0F172A)"
+	},
+	{
+		id: "dynamic_sunglasses",
+		label: "Shades",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#0F172A,#00CFE8)"
+	},
+	{
+		id: "seasonal_frame",
+		label: "Season Frame",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#F43F5E,#F59E0B)"
+	},
+	{
+		id: "line_art_halo",
+		label: "Halo",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#FEF08A,#00CFE8)"
+	},
+	{
+		id: "pixel_retro",
+		label: "Pixel Retro",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#10B981,#155EEF)"
+	},
+	{
+		id: "sparkle_aura",
+		label: "Sparkle Aura",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#C4B5FD,#00CFE8)"
+	},
+	{
+		id: "comic_sketch",
+		label: "Comic Sketch",
+		category: "ar",
+		swatch: "linear-gradient(135deg,#FDE047,#111827)"
+	}
+];
+var BACKGROUND_PRESETS = [
+	{
+		id: "none",
+		label: "Original",
+		swatch: "linear-gradient(135deg,#1E293B,#0F172A)"
+	},
+	{
+		id: "soft_blur",
+		label: "Soft Blur",
+		swatch: "radial-gradient(circle,#94A3B8,#1E293B)"
+	},
+	{
+		id: "heavy_blur",
+		label: "Heavy Blur",
+		swatch: "radial-gradient(circle,#CBD5E1,#0F172A)"
+	},
+	{
+		id: "solid_studio",
+		label: "Studio Color",
+		swatch: "linear-gradient(135deg,#155EEF,#0F1E3D)"
+	},
+	{
+		id: "custom_image",
+		label: "Custom Image",
+		swatch: "linear-gradient(135deg,#334155,#475569)",
+		requiresUpload: true
+	},
+	{
+		id: "rainy_window",
+		label: "Rainy Window",
+		swatch: "linear-gradient(160deg,#1E3A5F,#334155,#0B132B)",
+		animated: true
+	},
+	{
+		id: "sunset_terrace",
+		label: "Sunset Terrace",
+		swatch: "linear-gradient(160deg,#7C2D12,#EA580C,#FBBF24)",
+		animated: true
+	},
+	{
+		id: "neon_loft",
+		label: "Neon Loft",
+		swatch: "linear-gradient(160deg,#080D1C,#713BFF,#00CFE8)",
+		animated: true
+	},
+	{
+		id: "cozy_library",
+		label: "Cozy Library",
+		swatch: "linear-gradient(160deg,#3B2314,#78350F,#D97706)",
+		animated: true
+	}
+];
+var REACTION_PRESETS = [
+	{
+		id: "heart",
+		label: "Heart",
+		emoji: "❤️",
+		color: "#F43F5E"
+	},
+	{
+		id: "fire",
+		label: "Fire",
+		emoji: "🔥",
+		color: "#F97316"
+	},
+	{
+		id: "clap",
+		label: "Clap",
+		emoji: "👏",
+		color: "#FACC15"
+	},
+	{
+		id: "laugh",
+		label: "Laugh",
+		emoji: "😂",
+		color: "#38BDF8"
+	},
+	{
+		id: "hundred",
+		label: "100%",
+		emoji: "💯",
+		color: "#10B981"
+	},
+	{
+		id: "party",
+		label: "Party",
+		emoji: "🎉",
+		color: "#A855F7"
+	}
+];
+var GESTURE_PRESETS = [
+	{
+		id: "thumbs_up",
+		label: "Thumbs Up",
+		emoji: "👍",
+		effectLabel: "Gold sparks",
+		color: "#FBBF24"
+	},
+	{
+		id: "heart_hands",
+		label: "Heart Hands",
+		emoji: "🫶",
+		effectLabel: "Glowing hearts",
+		color: "#FB7185"
+	},
+	{
+		id: "peace_sign",
+		label: "Peace Sign",
+		emoji: "✌️",
+		effectLabel: "Sparkle shimmer",
+		color: "#00CFE8"
+	},
+	{
+		id: "wave",
+		label: "Wave",
+		emoji: "👋",
+		effectLabel: "Neon ripple",
+		color: "#713BFF"
+	}
+];
+var AUDIO_MODE_PRESETS = [
+	{
+		id: "voice_clarity",
+		label: "Voice Clarity",
+		subtitle: "Default noise reduction & vocal focus",
+		swatch: "linear-gradient(135deg,#155EEF,#00CFE8)"
+	},
+	{
+		id: "studio_warmth",
+		label: "Studio Warmth",
+		subtitle: "Podcast EQ presence",
+		swatch: "linear-gradient(135deg,#D97706,#78350F)"
+	},
+	{
+		id: "raw",
+		label: "Raw Mic",
+		subtitle: "Bypass audio shaping",
+		swatch: "linear-gradient(135deg,#475569,#1E293B)"
+	},
+	{
+		id: "echo_hall",
+		label: "Echo Hall",
+		subtitle: "Subtle room ambience",
+		swatch: "linear-gradient(135deg,#713BFF,#1E1B4B)",
+		isFun: true
+	},
+	{
+		id: "radio_vintage",
+		label: "Radio",
+		subtitle: "Warm vintage broadcast",
+		swatch: "linear-gradient(135deg,#B45309,#292524)",
+		isFun: true
+	},
+	{
+		id: "deep_bass",
+		label: "Deep Bass",
+		subtitle: "Low-end vocal warmth",
+		swatch: "linear-gradient(135deg,#0EA5E9,#0F172A)",
+		isFun: true
+	},
+	{
+		id: "helium",
+		label: "Bright Air",
+		subtitle: "Playful high-frequency lift",
+		swatch: "linear-gradient(135deg,#EC4899,#8B5CF6)",
+		isFun: true
+	}
+];
+// src/services/callEffectsHelpers.ts
+var VALID_REACTIONS = /* @__PURE__ */ new Set([
+	"heart",
+	"fire",
+	"clap",
+	"laugh",
+	"hundred",
+	"party"
+]);
+var VALID_GESTURES = /* @__PURE__ */ new Set([
+	"thumbs_up",
+	"heart_hands",
+	"peace_sign",
+	"wave"
+]);
+var ALLOWED_BG_MIME_TYPES = /* @__PURE__ */ new Set([
+	"image/jpeg",
+	"image/png",
+	"image/webp"
+]);
+var MAX_BG_IMAGE_BYTES = 5242880;
+function lerp(a, b, t) {
+	return Number((a + (b - a) * t).toFixed(3));
+}
+function clampIntensity(value) {
+	if (!Number.isFinite(value)) return 0;
+	return Math.max(0, Math.min(100, Math.round(value)));
+}
+/**
+* Builds a single GPU-friendly CSS filter string combining Lighting, Color Grade,
+* and Portrait Touch-Up presets scaled by the shared 0-100 intensity slider.
+*/
+function buildCssFilterString(state, lowPower = false) {
+	if (state.rawBypass) return "none";
+	const t = clampIntensity(state.intensity) / 100;
+	if (t <= 0) return "none";
+	let brightness = 1;
+	let contrast = 1;
+	let saturate = 1;
+	let sepia = 0;
+	let grayscale = 0;
+	let hueRotate = 0;
+	let blurPx = 0;
+	switch (state.lighting) {
+		case "soft_glow":
+			brightness *= lerp(1, 1.12, t);
+			contrast *= lerp(1, .94, t);
+			saturate *= lerp(1, 1.08, t);
+			blurPx += lowPower ? 0 : lerp(0, .35, t);
+			break;
+		case "daylight_boost":
+			brightness *= lerp(1, 1.18, t);
+			contrast *= lerp(1, 1.04, t);
+			saturate *= lerp(1, 1.12, t);
+			break;
+		case "warm_cinema":
+			brightness *= lerp(1, 1.03, t);
+			contrast *= lerp(1, 1.1, t);
+			sepia += lerp(0, .24, t);
+			saturate *= lerp(1, 1.14, t);
+			break;
+		case "golden_hour":
+			brightness *= lerp(1, 1.08, t);
+			sepia += lerp(0, .3, t);
+			saturate *= lerp(1, 1.25, t);
+			hueRotate += lerp(0, -6, t);
+			break;
+		case "cool_studio":
+			brightness *= lerp(1, 1.06, t);
+			contrast *= lerp(1, 1.08, t);
+			saturate *= lerp(1, .96, t);
+			hueRotate += lerp(0, 10, t);
+			break;
+		case "low_light_denoise":
+			brightness *= lerp(1, 1.26, t);
+			contrast *= lerp(1, 1.05, t);
+			blurPx += lowPower ? 0 : lerp(0, .45, t);
+			break;
+		case "auto_exposure":
+			brightness *= lerp(1, 1.14, t);
+			contrast *= lerp(1, 1.07, t);
+			saturate *= lerp(1, 1.05, t);
+	}
+	switch (state.colorGrade) {
+		case "film_grain":
+			contrast *= lerp(1, 1.08, t);
+			sepia += lerp(0, .14, t);
+			saturate *= lerp(1, .9, t);
+			break;
+		case "teal_orange":
+			contrast *= lerp(1, 1.16, t);
+			saturate *= lerp(1, 1.22, t);
+			hueRotate += lerp(0, -10, t);
+			break;
+		case "monochrome_classic":
+			grayscale = Math.min(1, grayscale + t);
+			contrast *= lerp(1, 1.18, t);
+			break;
+		case "pastel_dream":
+			brightness *= lerp(1, 1.1, t);
+			contrast *= lerp(1, .88, t);
+			saturate *= lerp(1, 1.18, t);
+			hueRotate += lerp(0, 8, t);
+			break;
+		case "neon_night":
+			contrast *= lerp(1, 1.22, t);
+			saturate *= lerp(1, 1.38, t);
+			hueRotate += lerp(0, -14, t);
+			break;
+		case "high_contrast_crisp":
+			contrast *= lerp(1, 1.28, t);
+			brightness *= lerp(1, 1.02, t);
+			saturate *= lerp(1, 1.08, t);
+	}
+	switch (state.portrait) {
+		case "skin_smoothing":
+			brightness *= lerp(1, 1.05, t);
+			contrast *= lerp(1, .94, t);
+			blurPx += lowPower ? 0 : lerp(0, .65, t);
+			break;
+		case "eye_brighten":
+			brightness *= lerp(1, 1.08, t);
+			contrast *= lerp(1, 1.1, t);
+			break;
+		case "under_eye_soften":
+			brightness *= lerp(1, 1.06, t);
+			contrast *= lerp(1, .93, t);
+			break;
+		case "sharpness_clarity":
+			contrast *= lerp(1, 1.2, t);
+			saturate *= lerp(1, 1.08, t);
+	}
+	const parts = [];
+	if (Math.abs(brightness - 1) > .005) parts.push(`brightness(${brightness.toFixed(2)})`);
+	if (Math.abs(contrast - 1) > .005) parts.push(`contrast(${contrast.toFixed(2)})`);
+	if (Math.abs(saturate - 1) > .005) parts.push(`saturate(${saturate.toFixed(2)})`);
+	if (sepia > .005) parts.push(`sepia(${Math.min(1, sepia).toFixed(2)})`);
+	if (grayscale > .005) parts.push(`grayscale(${Math.min(1, grayscale).toFixed(2)})`);
+	if (Math.abs(hueRotate) > .2) parts.push(`hue-rotate(${Math.round(hueRotate)}deg)`);
+	if (blurPx > .05) parts.push(`blur(${blurPx.toFixed(2)}px)`);
+	return parts.length ? parts.join(" ") : "none";
+}
+function getAutoFrameScale(enabled, rawBypass) {
+	if (!enabled || rawBypass) return 1;
+	return 1.14;
+}
+function getBackgroundBlurPx(background, intensity, rawBypass, lowPower = false) {
+	if (rawBypass) return 0;
+	const t = clampIntensity(intensity) / 100;
+	if (t <= 0) return 0;
+	if (background === "soft_blur") return Math.round(lerp(2, lowPower ? 6 : 12, t));
+	if (background === "heavy_blur") return Math.round(lerp(6, lowPower ? 12 : 24, t));
+	return 0;
+}
+function shouldUseLowPowerFallback(params) {
+	if (params.reducedMotion) return {
+		lowPower: true,
+		reason: "Reduced motion active — animations softened."
+	};
+	if (typeof params.batteryLevel === "number" && params.batteryLevel <= .2 && params.charging === false) return {
+		lowPower: true,
+		reason: "Low battery mode — lightweight effects active."
+	};
+	if (typeof params.deviceMemory === "number" && params.deviceMemory > 0 && params.deviceMemory <= 2) return {
+		lowPower: true,
+		reason: "Thermal/memory saver — simplified overlays active."
+	};
+	return {
+		lowPower: false,
+		reason: null
+	};
+}
+function validateBackgroundImageFile(file) {
+	if (!ALLOWED_BG_MIME_TYPES.has(file.type)) return {
+		ok: false,
+		error: "Use a JPG, PNG, or WebP image for your studio background."
+	};
+	if (file.size <= 0 || file.size > MAX_BG_IMAGE_BYTES) return {
+		ok: false,
+		error: "Background image must be under 5 MB."
+	};
+	return { ok: true };
+}
+function countActiveEffects(state) {
+	if (state.rawBypass) return 0;
+	let count = 0;
+	if (state.lighting !== "none") count += 1;
+	if (state.colorGrade !== "none") count += 1;
+	if (state.portrait !== "none") count += 1;
+	if (state.arOverlay !== "none") count += 1;
+	if (state.autoFraming) count += 1;
+	if (state.background !== "none") count += 1;
+	if (state.audioMode !== "voice_clarity" && state.audioMode !== "raw") count += 1;
+	if (state.spotlightLocal) count += 1;
+	if (state.splitMode) count += 1;
+	return count;
+}
+function sanitizeEffectEvent(raw) {
+	if (!raw || typeof raw !== "object") return null;
+	const obj = raw;
+	const senderId = typeof obj.senderId === "string" ? obj.senderId.slice(0, 128) : "";
+	const ts = typeof obj.ts === "number" && Number.isFinite(obj.ts) ? obj.ts : Date.now();
+	if (!senderId) return null;
+	if (obj.type === "reaction" && typeof obj.reaction === "string" && VALID_REACTIONS.has(obj.reaction)) return {
+		type: "reaction",
+		reaction: obj.reaction,
+		senderId,
+		ts
+	};
+	if (obj.type === "gesture" && typeof obj.gesture === "string" && VALID_GESTURES.has(obj.gesture)) return {
+		type: "gesture",
+		gesture: obj.gesture,
+		senderId,
+		ts
+	};
+	if (obj.type === "sticker" && typeof obj.emoji === "string") {
+		const emoji = obj.emoji.trim().slice(0, 8);
+		if (!emoji) return null;
+		return {
+			type: "sticker",
+			emoji,
+			senderId,
+			ts
+		};
+	}
+	if (obj.type === "layout") return {
+		type: "layout",
+		spotlight: Boolean(obj.spotlight),
+		splitMode: Boolean(obj.splitMode),
+		senderId,
+		ts
+	};
+	return null;
+}
+function getActiveEffectSummaryLabel(state) {
+	if (state.rawBypass) return "Raw feed";
+	const count = countActiveEffects(state);
+	if (count === 0) return state.audioMode === "voice_clarity" ? "Voice Clarity" : "Standard";
+	if (count === 1) {
+		if (state.lighting !== "none") return "Lighting";
+		if (state.colorGrade !== "none") return "Color Grade";
+		if (state.portrait !== "none") return "Touch-Up";
+		if (state.arOverlay !== "none") return "AR Filter";
+		if (state.autoFraming) return "Auto-Frame";
+		if (state.background !== "none") return "Background";
+		if (state.audioMode !== "voice_clarity" && state.audioMode !== "raw") return "Audio FX";
+		if (state.spotlightLocal) return "Spotlight";
+		if (state.splitMode) return "Split View";
+	}
+	return `${count} effects active`;
+}
+// src/services/callAudioEffects.ts
+/**
+* Local on-device Web Audio processor for live call audio shaping
+* (Voice Clarity default, Studio Warmth, and optional fun voice modes)
+* plus real-time RMS volume metering for active-speaker edge pulses.
+*/
+var CallAudioEffectsEngine = class {
+	constructor() {
+		this.ctx = null;
+		this.sourceNode = null;
+		this.analyser = null;
+		this.destination = null;
+		this.highPass = null;
+		this.lowShelf = null;
+		this.midPeak = null;
+		this.highShelf = null;
+		this.compressor = null;
+		this.delayNode = null;
+		this.delayFeedback = null;
+		this.delayWet = null;
+		this.dryGain = null;
+		this.outputGain = null;
+		this.volumeRaf = null;
+		this.meterData = null;
+		this.currentMode = "voice_clarity";
+		this.disposed = false;
+	}
+	attach(stream, initialMode, onVolume) {
+		this.dispose();
+		this.disposed = false;
+		this.currentMode = initialMode;
+		if (typeof window === "undefined") return null;
+		const AudioCtx = window.AudioContext || window.webkitAudioContext;
+		if (!AudioCtx || !stream.getAudioTracks().length) return null;
+		try {
+			const ctx = new AudioCtx();
+			this.ctx = ctx;
+			const source = ctx.createMediaStreamSource(stream);
+			const highPass = ctx.createBiquadFilter();
+			highPass.type = "highpass";
+			highPass.frequency.value = 85;
+			const lowShelf = ctx.createBiquadFilter();
+			lowShelf.type = "lowshelf";
+			lowShelf.frequency.value = 180;
+			const midPeak = ctx.createBiquadFilter();
+			midPeak.type = "peaking";
+			midPeak.frequency.value = 2400;
+			midPeak.Q.value = 1.1;
+			const highShelf = ctx.createBiquadFilter();
+			highShelf.type = "highshelf";
+			highShelf.frequency.value = 4800;
+			const compressor = ctx.createDynamicsCompressor();
+			compressor.threshold.value = -24;
+			compressor.knee.value = 18;
+			compressor.ratio.value = 3.5;
+			compressor.attack.value = .005;
+			compressor.release.value = .14;
+			const dryGain = ctx.createGain();
+			const delayNode = ctx.createDelay(.5);
+			delayNode.delayTime.value = .18;
+			const delayFeedback = ctx.createGain();
+			delayFeedback.gain.value = 0;
+			const delayWet = ctx.createGain();
+			delayWet.gain.value = 0;
+			const outputGain = ctx.createGain();
+			outputGain.gain.value = 1;
+			const analyser = ctx.createAnalyser();
+			analyser.fftSize = 256;
+			analyser.smoothingTimeConstant = .72;
+			const destination = ctx.createMediaStreamDestination();
+			source.connect(highPass);
+			highPass.connect(lowShelf);
+			lowShelf.connect(midPeak);
+			midPeak.connect(highShelf);
+			highShelf.connect(compressor);
+			compressor.connect(dryGain);
+			dryGain.connect(outputGain);
+			compressor.connect(delayNode);
+			delayNode.connect(delayFeedback);
+			delayFeedback.connect(delayNode);
+			delayNode.connect(delayWet);
+			delayWet.connect(outputGain);
+			outputGain.connect(analyser);
+			outputGain.connect(destination);
+			this.sourceNode = source;
+			this.highPass = highPass;
+			this.lowShelf = lowShelf;
+			this.midPeak = midPeak;
+			this.highShelf = highShelf;
+			this.compressor = compressor;
+			this.dryGain = dryGain;
+			this.delayNode = delayNode;
+			this.delayFeedback = delayFeedback;
+			this.delayWet = delayWet;
+			this.outputGain = outputGain;
+			this.analyser = analyser;
+			this.destination = destination;
+			this.meterData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+			this.setMode(initialMode);
+			if (onVolume) {
+				const tick = () => {
+					if (this.disposed || !this.analyser || !this.meterData) return;
+					this.analyser.getByteFrequencyData(this.meterData);
+					let sum = 0;
+					for (let i = 0; i < this.meterData.length; i += 1) sum += this.meterData[i];
+					const avg = sum / (this.meterData.length * 255);
+					onVolume(Math.min(1, avg * 2.6));
+					this.volumeRaf = window.requestAnimationFrame(tick);
+				};
+				this.volumeRaf = window.requestAnimationFrame(tick);
+			}
+			if (ctx.state === "suspended") ctx.resume().catch(() => {});
+			return destination.stream.getAudioTracks()[0] || null;
+		} catch {
+			this.dispose();
+			return null;
+		}
+	}
+	setMode(mode) {
+		this.currentMode = mode;
+		if (!this.ctx || !this.highPass || !this.lowShelf || !this.midPeak || !this.highShelf || !this.compressor || !this.delayWet || !this.delayFeedback || !this.dryGain || !this.outputGain) return;
+		const now = this.ctx.currentTime;
+		const set = (param, value) => param.setTargetAtTime(value, now, .04);
+		set(this.dryGain.gain, 1);
+		set(this.delayWet.gain, 0);
+		set(this.delayFeedback.gain, 0);
+		set(this.outputGain.gain, 1);
+		set(this.highPass.frequency, 20);
+		set(this.lowShelf.gain, 0);
+		set(this.midPeak.frequency, 2400);
+		set(this.midPeak.Q, 1.1);
+		set(this.midPeak.gain, 0);
+		set(this.highShelf.gain, 0);
+		set(this.compressor.ratio, 1.2);
+		set(this.compressor.threshold, -12);
+		switch (mode) {
+			case "voice_clarity":
+				set(this.highPass.frequency, 95);
+				set(this.lowShelf.gain, -2);
+				set(this.midPeak.frequency, 2800);
+				set(this.midPeak.gain, 3.5);
+				set(this.highShelf.gain, 1.5);
+				set(this.compressor.threshold, -24);
+				set(this.compressor.ratio, 3.8);
+				break;
+			case "studio_warmth":
+				set(this.highPass.frequency, 65);
+				set(this.lowShelf.gain, 5);
+				set(this.midPeak.frequency, 1800);
+				set(this.midPeak.gain, 2);
+				set(this.highShelf.gain, 3);
+				set(this.compressor.threshold, -22);
+				set(this.compressor.ratio, 4.2);
+				break;
+			case "echo_hall":
+				set(this.highPass.frequency, 90);
+				set(this.dryGain.gain, .85);
+				set(this.delayNode.delayTime, .22);
+				set(this.delayFeedback.gain, .34);
+				set(this.delayWet.gain, .38);
+				break;
+			case "radio_vintage":
+				set(this.highPass.frequency, 420);
+				set(this.lowShelf.gain, -12);
+				set(this.midPeak.frequency, 1600);
+				set(this.midPeak.Q, 1.8);
+				set(this.midPeak.gain, 8);
+				set(this.highShelf.gain, -14);
+				set(this.compressor.threshold, -28);
+				set(this.compressor.ratio, 6);
+				break;
+			case "deep_bass":
+				set(this.highPass.frequency, 40);
+				set(this.lowShelf.gain, 12);
+				set(this.midPeak.frequency, 900);
+				set(this.midPeak.gain, -3);
+				set(this.highShelf.gain, -6);
+				set(this.outputGain.gain, .92);
+				break;
+			case "helium":
+				set(this.highPass.frequency, 320);
+				set(this.lowShelf.gain, -14);
+				set(this.midPeak.frequency, 3200);
+				set(this.midPeak.gain, 7);
+				set(this.highShelf.gain, 9);
+				set(this.outputGain.gain, .95);
+		}
+	}
+	getMode() {
+		return this.currentMode;
+	}
+	dispose() {
+		this.disposed = true;
+		if (this.volumeRaf !== null) {
+			window.cancelAnimationFrame(this.volumeRaf);
+			this.volumeRaf = null;
+		}
+		try {
+			this.sourceNode?.disconnect();
+		} catch {}
+		try {
+			this.destination?.stream.getTracks().forEach((t) => t.stop());
+		} catch {}
+		if (this.ctx) this.ctx.close().catch(() => {});
+		this.ctx = null;
+		this.sourceNode = null;
+		this.analyser = null;
+		this.destination = null;
+		this.highPass = null;
+		this.lowShelf = null;
+		this.midPeak = null;
+		this.highShelf = null;
+		this.compressor = null;
+		this.delayNode = null;
+		this.delayFeedback = null;
+		this.delayWet = null;
+		this.dryGain = null;
+		this.outputGain = null;
+		this.meterData = null;
+	}
+};
+// src/components/messages/CallEffectsTray.tsx
+var CallEffectsTray = ({ isOpen, isVideoCall, state, lowPowerReason, onClose, onUpdate, onResetAll, onTriggerReaction, onTriggerGesture, onDropSticker, onToggleSpotlight, onToggleSplitMode, onBgError }) => {
+	const [activeTab, setActiveTab] = (0, import_react.useState)(isVideoCall ? "filters" : "audio");
+	const [filterSub, setFilterSub] = (0, import_react.useState)("lighting");
+	const bgFileInputRef = (0, import_react.useRef)(null);
+	if (!isOpen) return null;
+	const tabs = [
+		{
+			id: "filters",
+			label: "Filters",
+			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-3.5 w-3.5" })
+		},
+		{
+			id: "backgrounds",
+			label: "Backgrounds",
+			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image$1, { className: "h-3.5 w-3.5" })
+		},
+		{
+			id: "reactions",
+			label: "Reactions",
+			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smile, { className: "h-3.5 w-3.5" })
+		},
+		{
+			id: "audio",
+			label: "Audio",
+			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersVertical, { className: "h-3.5 w-3.5" })
+		}
+	];
+	const handleUploadBg = (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		const validation = validateBackgroundImageFile({
+			type: file.type,
+			size: file.size
+		});
+		if (!validation.ok) {
+			onBgError(validation.error || "Invalid image file.");
+			return;
+		}
+		if (state.customBackgroundUrl && state.customBackgroundUrl.startsWith("blob:")) URL.revokeObjectURL(state.customBackgroundUrl);
+		onUpdate({
+			background: "custom_image",
+			customBackgroundUrl: URL.createObjectURL(file),
+			rawBypass: false
+		});
+	};
+	const renderFilterCarousel = () => {
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: (activeTab === "filters" || activeTab === "backgrounds") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mb-3 px-1",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between text-[11px] font-semibold text-white/75 mb-1.5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Effect Intensity" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "font-mono tabular-nums text-[#00CFE8]",
+					children: [state.intensity, "%"]
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+				type: "range",
+				min: 0,
+				max: 100,
+				step: 1,
+				value: state.intensity,
+				"aria-label": "Effect intensity",
+				onChange: (e) => onUpdate({
+					intensity: Number(e.target.value),
+					rawBypass: false
+				}),
+				className: "w-full h-1.5 rounded-full bg-white/20 accent-[#00CFE8] cursor-pointer"
+			})]
+		}) });
+	};
+	const activeFilterList = filterSub === "lighting" ? LIGHTING_PRESETS : filterSub === "color" ? COLOR_GRADE_PRESETS : filterSub === "portrait" ? PORTRAIT_PRESETS : AR_OVERLAY_PRESETS;
+	const isPresetSelected = (category, id) => {
+		if (category === "lighting") return state.lighting === id;
+		if (category === "color") return state.colorGrade === id;
+		if (category === "portrait") return state.portrait === id;
+		return state.arOverlay === id;
+	};
+	const selectFilterPreset = (category, id) => {
+		if (category === "lighting") onUpdate({
+			lighting: id,
+			rawBypass: false
+		});
+		else if (category === "color") onUpdate({
+			colorGrade: id,
+			rawBypass: false
+		});
+		else if (category === "portrait") onUpdate({
+			portrait: id,
+			rawBypass: false
+		});
+		else onUpdate({
+			arOverlay: id,
+			rawBypass: false
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		role: "region",
+		"aria-label": "Call effects tray",
+		className: "relative z-30 mx-auto w-full max-w-xl px-3 pb-2",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "rounded-3xl border border-white/15 bg-[#080D1C]/80 backdrop-blur-2xl shadow-2xl overflow-hidden text-white",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between gap-2 px-4 pt-3 pb-2 border-b border-white/10",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2 min-w-0",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-4 w-4 text-[#00CFE8] shrink-0" }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-sm font-bold tracking-tight",
+								children: "Effects"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 shrink-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck$1, { className: "h-3 w-3" }), "On-device"]
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onResetAll,
+							className: "inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white/90 cursor-pointer transition-colors",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "h-3 w-3" }), "Reset"]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onClose,
+							"aria-label": "Close effects tray",
+							className: "flex h-7 w-7 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white/80 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4 w-4" })
+						})]
+					})]
+				}),
+				lowPowerReason && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-1.5 bg-amber-500/15 border-b border-amber-400/20 px-4 py-1.5 text-[11px] font-medium text-amber-200",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "truncate",
+						children: lowPowerReason
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "grid grid-cols-4 gap-1 px-3 pt-2.5 pb-2",
+					children: tabs.map((tab) => {
+						const active = activeTab === tab.id;
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setActiveTab(tab.id),
+							className: `flex items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${active ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-md" : "bg-white/5 hover:bg-white/10 text-white/70"}`,
+							children: [tab.icon, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "truncate",
+								children: tab.label
+							})]
+						}, tab.id);
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "px-4 pb-3.5 pt-1 max-h-[260px] overflow-y-auto",
+					children: [
+						activeTab === "filters" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2 mb-2.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center gap-1.5 overflow-x-auto no-scrollbar",
+									children: [
+										{
+											id: "lighting",
+											label: "Lighting"
+										},
+										{
+											id: "color",
+											label: "Color"
+										},
+										{
+											id: "portrait",
+											label: "Portrait"
+										},
+										{
+											id: "ar",
+											label: "AR"
+										}
+									].map((sub) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setFilterSub(sub.id),
+										className: `px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${filterSub === sub.id ? "bg-white text-[#080D1C]" : "bg-white/10 text-white/70 hover:bg-white/15"}`,
+										children: sub.label
+									}, sub.id))
+								}), filterSub === "portrait" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => onUpdate({
+										autoFraming: !state.autoFraming,
+										rawBypass: false
+									}),
+									className: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer border transition-colors ${state.autoFraming ? "bg-[#00CFE8]/20 border-[#00CFE8] text-[#00CFE8]" : "bg-white/5 border-white/15 text-white/75"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "h-3 w-3" }), "Center Stage"]
+								})]
+							}),
+							renderFilterCarousel(),
+							!isVideoCall && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "mb-2 text-[11px] text-amber-200/85",
+								children: "Video filters preview once your camera is on during a video call."
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar",
+								children: activeFilterList.map((preset) => {
+									const selected = isPresetSelected(filterSub, preset.id);
+									const previewFilter = filterSub === "lighting" ? buildCssFilterString({
+										...state,
+										lighting: preset.id,
+										rawBypass: false
+									}) : filterSub === "color" ? buildCssFilterString({
+										...state,
+										colorGrade: preset.id,
+										rawBypass: false
+									}) : filterSub === "portrait" ? buildCssFilterString({
+										...state,
+										portrait: preset.id,
+										rawBypass: false
+									}) : "none";
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => selectFilterPreset(filterSub, preset.id),
+										className: "flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-all overflow-hidden ${selected ? "border-[#00CFE8] scale-105 shadow-[0_0_16px_rgba(0,207,232,0.45)]" : "border-white/20 group-hover:border-white/50"}`,
+											style: {
+												background: preset.swatch,
+												filter: previewFilter !== "none" ? previewFilter : void 0
+											},
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-4 w-4 rounded-full bg-white/30 backdrop-blur-sm" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `text-[10px] font-semibold text-center leading-tight line-clamp-1 ${selected ? "text-[#00CFE8]" : "text-white/75"}`,
+											children: preset.label
+										})]
+									}, preset.id);
+								})
+							})
+						] }),
+						activeTab === "backgrounds" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+							renderFilterCarousel(),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								ref: bgFileInputRef,
+								type: "file",
+								accept: "image/jpeg,image/png,image/webp",
+								className: "hidden",
+								onChange: handleUploadBg
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar",
+								children: BACKGROUND_PRESETS.map((bg) => {
+									const selected = state.background === bg.id;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											if (bg.requiresUpload) bgFileInputRef.current?.click();
+											else onUpdate({
+												background: bg.id,
+												rawBypass: false
+											});
+										},
+										className: "flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-all overflow-hidden ${selected ? "border-[#00CFE8] scale-105 shadow-[0_0_16px_rgba(0,207,232,0.45)]" : "border-white/20 group-hover:border-white/50"}`,
+											style: bg.id === "custom_image" && state.customBackgroundUrl ? {
+												backgroundImage: `url(${state.customBackgroundUrl})`,
+												backgroundSize: "cover",
+												backgroundPosition: "center"
+											} : { background: bg.swatch },
+											children: bg.requiresUpload && !state.customBackgroundUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-4 w-4 text-white" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `text-[10px] font-semibold text-center leading-tight line-clamp-1 ${selected ? "text-[#00CFE8]" : "text-white/75"}`,
+											children: bg.label
+										})]
+									}, bg.id);
+								})
+							}),
+							state.background === "solid_studio" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "mt-2.5 flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[10px] font-semibold text-white/60",
+									children: "Studio tint:"
+								}), SOLID_STUDIO_COLORS.map((hex) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									"aria-label": `Select studio color ${hex}`,
+									onClick: () => onUpdate({
+										solidStudioColor: hex,
+										rawBypass: false
+									}),
+									className: `h-6 w-6 rounded-full border-2 cursor-pointer transition-transform ${state.solidStudioColor === hex ? "border-[#00CFE8] scale-110" : "border-white/25"}`,
+									style: { backgroundColor: hex }
+								}, hex))]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "mt-2 text-[10px] text-white/55",
+								children: "Lightweight frame-styled blur & ambience processed locally in your browser."
+							})
+						] }),
+						activeTab === "reactions" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[10px] font-bold uppercase tracking-wider text-white/60 mb-1.5",
+									children: "Tap-to-Send Reactions"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center justify-between gap-2 overflow-x-auto no-scrollbar",
+									children: REACTION_PRESETS.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => onTriggerReaction(r.id),
+										className: "flex flex-col items-center gap-1 rounded-2xl bg-white/10 hover:bg-white/20 px-3 py-2 shrink-0 cursor-pointer active:scale-90 transition-all",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-2xl leading-none",
+											children: r.emoji
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[10px] font-semibold text-white/80",
+											children: r.label
+										})]
+									}, r.id))
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center justify-between mb-1.5",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] font-bold uppercase tracking-wider text-white/60",
+										children: "Gesture Effects (Quick-Trigger)"
+									})
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-2 gap-1.5",
+									children: GESTURE_PRESETS.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => onTriggerGesture(g.id),
+										className: "flex items-center gap-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/10 px-2.5 py-2 text-left cursor-pointer active:scale-95 transition-all",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-lg leading-none",
+											children: g.emoji
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-[11px] font-bold text-white truncate",
+												children: g.label
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-[9px] text-white/60 truncate",
+												children: g.effectLabel
+											})]
+										})]
+									}, g.id))
+								})] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-[10px] font-bold uppercase tracking-wider text-white/60 mb-1.5",
+										children: "Co-Presence"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2 flex-wrap",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: onToggleSpotlight,
+												className: `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer border transition-colors ${state.spotlightLocal ? "bg-[#155EEF] border-[#00CFE8] text-white" : "bg-white/10 border-white/15 text-white/85 hover:bg-white/15"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Focus, { className: "h-3.5 w-3.5" }), "Spotlight"]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: onToggleSplitMode,
+												className: `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer border transition-colors ${state.splitMode ? "bg-[#713BFF] border-[#00CFE8] text-white" : "bg-white/10 border-white/15 text-white/85 hover:bg-white/15"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Columns2, { className: "h-3.5 w-3.5" }), "Split View"]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												onClick: () => onDropSticker("✨"),
+												className: "inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/85 cursor-pointer",
+												children: "✨ Drop Sticker"
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "mt-1.5 text-[10px] text-white/50",
+										children: "Reactions, stickers & layout sync directly peer-to-peer over your call."
+									})
+								] })
+							]
+						}),
+						activeTab === "audio" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar",
+								children: AUDIO_MODE_PRESETS.map((mode) => {
+									const selected = state.audioMode === mode.id;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => onUpdate({
+											audioMode: selected && mode.isFun ? "voice_clarity" : mode.id,
+											rawBypass: false
+										}),
+										className: "flex flex-col items-center gap-1.5 shrink-0 w-18 cursor-pointer group",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `flex h-12 w-12 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${selected ? "border-[#00CFE8] scale-105 shadow-[0_0_16px_rgba(0,207,232,0.45)]" : "border-white/20 group-hover:border-white/50"}`,
+											style: { background: mode.swatch },
+											children: mode.isFun ? "FX" : "HD"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `text-[10px] font-semibold text-center leading-tight ${selected ? "text-[#00CFE8]" : "text-white/75"}`,
+											children: mode.label
+										})]
+									}, mode.id);
+								})
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-[11px] text-white/75",
+								children: AUDIO_MODE_PRESETS.find((m) => m.id === state.audioMode)?.subtitle || "Voice Clarity enabled by default."
+							})]
+						})
+					]
+				})
+			]
+		})
+	});
+};
+// src/components/messages/CallEffectsOverlays.tsx
+var ArOverlayLayer = ({ overlay, intensity, rawBypass, lowPower }) => {
+	if (rawBypass || overlay === "none" || intensity <= 0) return null;
+	const opacity = Math.max(.2, Math.min(1, intensity / 100));
+	if (overlay === "dynamic_sunglasses") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0 flex items-center justify-center pb-[12%]",
+		style: { opacity },
+		"aria-hidden": "true",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			viewBox: "0 0 180 64",
+			className: "w-[62%] max-w-[140px] drop-shadow-[0_4px_12px_rgba(0,207,232,0.5)]",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+					id: "vioLensGrad",
+					x1: "0",
+					y1: "0",
+					x2: "1",
+					y2: "1",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+							offset: "0%",
+							stopColor: "#080D1C",
+							stopOpacity: "0.92"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+							offset: "55%",
+							stopColor: "#155EEF",
+							stopOpacity: "0.85"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+							offset: "100%",
+							stopColor: "#00CFE8",
+							stopOpacity: "0.9"
+						})
+					]
+				}) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M12 18 H78 L72 48 Q45 58 20 46 Z",
+					fill: "url(#vioLensGrad)",
+					stroke: "#00CFE8",
+					strokeWidth: "2.5"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M102 18 H168 L160 46 Q135 58 108 48 Z",
+					fill: "url(#vioLensGrad)",
+					stroke: "#00CFE8",
+					strokeWidth: "2.5"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+					d: "M78 24 Q90 16 102 24",
+					fill: "none",
+					stroke: "#00CFE8",
+					strokeWidth: "3",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "22",
+					y1: "24",
+					x2: "36",
+					y2: "42",
+					stroke: "rgba(255,255,255,0.45)",
+					strokeWidth: "3",
+					strokeLinecap: "round"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+					x1: "112",
+					y1: "24",
+					x2: "126",
+					y2: "42",
+					stroke: "rgba(255,255,255,0.45)",
+					strokeWidth: "3",
+					strokeLinecap: "round"
+				})
+			]
+		})
+	});
+	if (overlay === "line_art_halo") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-x-0 top-[8%] flex justify-center",
+		style: { opacity },
+		"aria-hidden": "true",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			viewBox: "0 0 160 48",
+			className: `w-[58%] max-w-[120px] ${lowPower ? "" : "animate-pulse"}`,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+				cx: "80",
+				cy: "24",
+				rx: "56",
+				ry: "13",
+				fill: "none",
+				stroke: "#FEF08A",
+				strokeWidth: "3.5",
+				className: "drop-shadow-[0_0_12px_rgba(254,240,138,0.85)]"
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+				cx: "80",
+				cy: "24",
+				rx: "46",
+				ry: "9",
+				fill: "none",
+				stroke: "#00CFE8",
+				strokeWidth: "1.2",
+				opacity: "0.7"
+			})]
+		})
+	});
+	if (overlay === "seasonal_frame") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "pointer-events-none absolute inset-0 rounded-[inherit] border-[3px] border-amber-300/80 shadow-[inset_0_0_24px_rgba(244,63,94,0.45)]",
+		style: { opacity },
+		"aria-hidden": "true",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "absolute left-1.5 top-1.5 text-sm leading-none",
+				children: "✨"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "absolute right-1.5 top-1.5 text-sm leading-none",
+				children: "🍂"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "absolute bottom-1.5 left-1.5 text-sm leading-none",
+				children: "🍂"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "absolute bottom-1.5 right-1.5 text-sm leading-none",
+				children: "✨"
+			})
+		]
+	});
+	if (overlay === "pixel_retro") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0 mix-blend-overlay",
+		style: {
+			opacity: opacity * .65,
+			backgroundImage: "linear-gradient(rgba(0,207,232,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(0,207,232,0.3) 1px, transparent 1px)",
+			backgroundSize: "8px 8px"
+		},
+		"aria-hidden": "true"
+	});
+	if (overlay === "sparkle_aura") return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "pointer-events-none absolute inset-0 overflow-hidden",
+		style: { opacity },
+		"aria-hidden": "true",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(0,207,232,0.32),transparent_42%),radial-gradient(circle_at_82%_30%,rgba(196,181,253,0.32),transparent_45%),radial-gradient(circle_at_50%_88%,rgba(113,59,255,0.28),transparent_48%)]" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: `absolute left-[14%] top-[16%] text-xs ${lowPower ? "" : "animate-pulse"}`,
+				children: "✦"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: `absolute right-[16%] top-[24%] text-sm text-[#00CFE8] ${lowPower ? "" : "animate-ping"}`,
+				children: "✧"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: `absolute left-[22%] bottom-[22%] text-xs text-[#FEF08A] ${lowPower ? "" : "animate-pulse"}`,
+				children: "✦"
+			})
+		]
+	});
+	if (overlay === "comic_sketch") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0 border-2 border-yellow-300/90 shadow-[inset_0_0_0_2px_rgba(8,13,28,0.8)]",
+		style: {
+			opacity: opacity * .8,
+			backgroundImage: "radial-gradient(rgba(8,13,28,0.38) 1px, transparent 1.2px)",
+			backgroundSize: "7px 7px"
+		},
+		"aria-hidden": "true"
+	});
+	return null;
+};
+var BackgroundAmbienceLayer = ({ background, solidColor, customUrl, intensity, rawBypass, lowPower, mode = "frame" }) => {
+	if (rawBypass || background === "none" || background === "soft_blur" || background === "heavy_blur") return null;
+	const strength = Math.max(.25, Math.min(.95, intensity / 100));
+	if (background === "solid_studio") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0",
+		style: {
+			background: mode === "frame" ? `radial-gradient(circle at 50% 42%, transparent 46%, ${solidColor} 92%)` : solidColor,
+			opacity: mode === "frame" ? strength : .9
+		},
+		"aria-hidden": "true"
+	});
+	if (background === "custom_image" && customUrl) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0 bg-cover bg-center",
+		style: {
+			backgroundImage: `url(${customUrl})`,
+			maskImage: mode === "frame" ? "radial-gradient(ellipse at center, transparent 42%, black 88%)" : void 0,
+			WebkitMaskImage: mode === "frame" ? "radial-gradient(ellipse at center, transparent 42%, black 88%)" : void 0,
+			opacity: strength
+		},
+		"aria-hidden": "true"
+	});
+	const bg = {
+		rainy_window: "linear-gradient(160deg, rgba(30,58,95,0.92), rgba(15,23,42,0.88), rgba(0,207,232,0.32))",
+		sunset_terrace: "linear-gradient(160deg, rgba(124,45,18,0.86), rgba(234,88,12,0.75), rgba(251,191,36,0.55))",
+		neon_loft: "linear-gradient(160deg, rgba(8,13,28,0.9), rgba(113,59,255,0.72), rgba(0,207,232,0.5))",
+		cozy_library: "linear-gradient(160deg, rgba(59,35,20,0.92), rgba(120,53,15,0.82), rgba(217,119,6,0.55))"
+	}[background];
+	if (!bg) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `pointer-events-none absolute inset-0 overflow-hidden ${lowPower ? "" : "transition-opacity duration-500"}`,
+		style: {
+			background: bg,
+			maskImage: mode === "frame" ? "radial-gradient(ellipse at center, transparent 40%, black 86%)" : void 0,
+			WebkitMaskImage: mode === "frame" ? "radial-gradient(ellipse at center, transparent 40%, black 86%)" : void 0,
+			opacity: strength * .92
+		},
+		"aria-hidden": "true",
+		children: [background === "rainy_window" && !lowPower && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 opacity-35 bg-[repeating-linear-gradient(108deg,transparent_0px,transparent_18px,rgba(186,230,253,0.4)_19px,transparent_21px)] animate-pulse" }), background === "neon_loft" && !lowPower && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute -inset-6 bg-[radial-gradient(circle_at_30%_75%,rgba(0,207,232,0.35),transparent_50%),radial-gradient(circle_at_75%_25%,rgba(113,59,255,0.35),transparent_50%)] animate-pulse" })]
+	});
+};
+var FloatingReactionsLayer = ({ items, pinnedSticker, waveActive, lowPower }) => {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "pointer-events-none absolute inset-0 z-30 overflow-hidden",
+		"aria-hidden": "true",
+		children: [
+			waveActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute inset-2 rounded-3xl border-4 border-[#00CFE8]/80 shadow-[0_0_40px_rgba(0,207,232,0.65),inset_0_0_32px_rgba(113,59,255,0.5)] ${lowPower ? "" : "animate-pulse"}` }),
+			pinnedSticker && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "absolute left-5 top-24 flex items-center gap-2 rounded-2xl border border-white/25 bg-[#080D1C]/70 px-3 py-2 backdrop-blur-md shadow-2xl",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "text-3xl leading-none",
+					children: pinnedSticker.emoji
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "text-[11px] font-semibold text-white/85",
+					children: pinnedSticker.senderLabel
+				})]
+			}),
+			items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingBubble, {
+				item,
+				lowPower
+			}, item.id))
+		]
+	});
+};
+var FloatingBubble = ({ item, lowPower }) => {
+	const [entered, setEntered] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		const raf = window.requestAnimationFrame(() => setEntered(true));
+		return () => window.cancelAnimationFrame(raf);
+	}, []);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		style: {
+			left: `${item.xPercent}%`,
+			transitionDuration: `${item.durationMs}ms`,
+			transform: lowPower ? "translate(-50%, 0)" : entered ? "translate(-50%, -220px) scale(1.18)" : "translate(-50%, 0) scale(0.75)",
+			opacity: entered ? 0 : 1
+		},
+		className: "absolute bottom-32 flex flex-col items-center gap-1 transition-all ease-out",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "text-4xl sm:text-5xl leading-none",
+			style: { filter: lowPower ? void 0 : `drop-shadow(0 0 16px ${item.color})` },
+			children: item.emoji
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow-md backdrop-blur-sm",
+			style: { backgroundColor: `${item.color}CC` },
+			children: item.fromPeer ? `${item.label}` : item.label
+		})]
+	});
+};
+var ScreenEdgeAmbientPulse = ({ volume, accentColor, lowPower }) => {
+	const strength = lowPower ? 0 : Math.min(1, Math.max(0, volume));
+	if (strength < .08) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pointer-events-none absolute inset-0 z-10 transition-opacity duration-150",
+		style: {
+			opacity: Math.min(.85, strength * 1.05),
+			boxShadow: `inset 0 0 ${Math.round(28 + strength * 44)}px ${accentColor}`
+		},
+		"aria-hidden": "true"
+	});
+};
+// src/components/messages/CallOverlay.tsx
+var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccept, onReject, onEnd, onToggleMute, onToggleVideo, onToggleSpeaker, onSwitchCamera, onSendEffectEvent, onReplaceAudioTrack, onDismiss }) => {
+	const localVideoRef = (0, import_react.useRef)(null);
+	const remoteVideoRef = (0, import_react.useRef)(null);
+	const remoteAudioRef = (0, import_react.useRef)(null);
+	const audioEngineRef = (0, import_react.useRef)(null);
+	const lastRemoteEventTsRef = (0, import_react.useRef)(0);
+	const [effectsOpen, setEffectsOpen] = (0, import_react.useState)(false);
+	const [effectState, setEffectState] = (0, import_react.useState)(DEFAULT_CALL_EFFECTS_STATE);
+	const [floatingItems, setFloatingItems] = (0, import_react.useState)([]);
+	const [pinnedSticker, setPinnedSticker] = (0, import_react.useState)(null);
+	const [waveActive, setWaveActive] = (0, import_react.useState)(false);
+	const [speakerVolume, setSpeakerVolume] = (0, import_react.useState)(0);
+	const [pulseColor, setPulseColor] = (0, import_react.useState)("#00CFE8");
+	const [bgError, setBgError] = (0, import_react.useState)(null);
+	const [reducedMotion, setReducedMotion] = (0, import_react.useState)(false);
+	const [batteryInfo, setBatteryInfo] = (0, import_react.useState)({
+		level: null,
+		charging: null
+	});
+	const isVideo = call?.mode === "video";
+	const isIncoming = call?.phase === "incoming";
+	const isConnected = call?.phase === "connected";
+	const isEnded = call?.phase === "ended";
+	const isReconnecting = call?.phase === "reconnecting";
+	const hasRemoteVideo = Boolean(isVideo && isConnected && call?.remoteStream && call.remoteStream.getVideoTracks().some((t) => t.readyState === "live"));
+	(0, import_react.useEffect)(() => {
+		if (typeof window === "undefined" || !window.matchMedia) return;
+		const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+		setReducedMotion(mq.matches);
+		const handler = (evt) => setReducedMotion(evt.matches);
+		mq.addEventListener?.("change", handler);
+		return () => mq.removeEventListener?.("change", handler);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		const nav = navigator;
+		if (!nav.getBattery) return;
+		let active = true;
+		let batteryObj = null;
+		const sync = () => {
+			if (!active || !batteryObj) return;
+			setBatteryInfo({
+				level: batteryObj.level,
+				charging: batteryObj.charging
+			});
+		};
+		nav.getBattery().then((bat) => {
+			if (!active) return;
+			batteryObj = bat;
+			sync();
+			bat.addEventListener("levelchange", sync);
+			bat.addEventListener("chargingchange", sync);
+		}).catch(() => {});
+		return () => {
+			active = false;
+			batteryObj?.removeEventListener("levelchange", sync);
+			batteryObj?.removeEventListener("chargingchange", sync);
+		};
+	}, []);
+	const deviceMemory = typeof navigator !== "undefined" ? navigator.deviceMemory ?? null : null;
+	const fallback = (0, import_react.useMemo)(() => shouldUseLowPowerFallback({
+		reducedMotion,
+		batteryLevel: batteryInfo.level,
+		charging: batteryInfo.charging,
+		deviceMemory
+	}), [
+		reducedMotion,
+		batteryInfo.level,
+		batteryInfo.charging,
+		deviceMemory
+	]);
+	(0, import_react.useEffect)(() => {
+		if (localVideoRef.current) localVideoRef.current.srcObject = call?.localStream || null;
+	}, [
+		call?.localStream,
+		call?.mode,
+		call?.phase,
+		effectState.splitMode,
+		effectState.spotlightLocal
+	]);
+	(0, import_react.useEffect)(() => {
+		if (remoteVideoRef.current) {
+			remoteVideoRef.current.srcObject = call?.remoteStream || null;
+			remoteVideoRef.current.play().catch(() => {});
+		}
+		if (remoteAudioRef.current) {
+			remoteAudioRef.current.srcObject = call?.remoteStream || null;
+			remoteAudioRef.current.volume = call?.isSpeakerOn === false ? .3 : 1;
+			remoteAudioRef.current.play().catch(() => {});
+		}
+	}, [
+		call?.remoteStream,
+		call?.isSpeakerOn,
+		call?.phase,
+		hasRemoteVideo,
+		effectState.splitMode
+	]);
+	(0, import_react.useEffect)(() => {
+		const stream = call?.localStream;
+		if (!stream || isEnded || !stream.getAudioTracks().length) {
+			audioEngineRef.current?.dispose();
+			audioEngineRef.current = null;
+			setSpeakerVolume(0);
+			return;
+		}
+		const engine = new CallAudioEffectsEngine();
+		audioEngineRef.current = engine;
+		const processedTrack = engine.attach(stream, effectState.rawBypass ? "raw" : effectState.audioMode, (lvl) => {
+			setSpeakerVolume(lvl);
+		});
+		if (processedTrack && onReplaceAudioTrack && !effectState.rawBypass && effectState.audioMode !== "raw") onReplaceAudioTrack(processedTrack);
+		return () => {
+			engine.dispose();
+			if (audioEngineRef.current === engine) audioEngineRef.current = null;
+		};
+	}, [call?.localStream, isEnded]);
+	(0, import_react.useEffect)(() => {
+		const targetMode = effectState.rawBypass ? "raw" : effectState.audioMode;
+		audioEngineRef.current?.setMode(targetMode);
+		if (effectState.rawBypass || targetMode === "raw") onReplaceAudioTrack?.(null);
+	}, [
+		effectState.audioMode,
+		effectState.rawBypass,
+		onReplaceAudioTrack
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!call || call.phase === "ended") {
+			setEffectsOpen(false);
+			setFloatingItems([]);
+			setPinnedSticker(null);
+			setWaveActive(false);
+			setBgError(null);
+			setEffectState((prev) => {
+				if (prev.customBackgroundUrl && prev.customBackgroundUrl.startsWith("blob:")) URL.revokeObjectURL(prev.customBackgroundUrl);
+				return DEFAULT_CALL_EFFECTS_STATE;
+			});
+		}
+	}, [call?.callId, call?.phase]);
+	const spawnFloatingItem = (0, import_react.useCallback)((item) => {
+		const id = `${item.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		const xPercent = 18 + Math.round(Math.random() * 64);
+		const next = {
+			...item,
+			id,
+			xPercent,
+			createdAt: Date.now()
+		};
+		setPulseColor(item.color);
+		setFloatingItems((prev) => [...prev.slice(-8), next]);
+		window.setTimeout(() => {
+			setFloatingItems((prev) => prev.filter((x) => x.id !== id));
+		}, item.durationMs + 150);
+	}, []);
+	const displayReaction = (0, import_react.useCallback)((reactionId, fromPeer = false) => {
+		const preset = REACTION_PRESETS.find((r) => r.id === reactionId);
+		if (!preset) return;
+		spawnFloatingItem({
+			kind: "reaction",
+			emoji: preset.emoji,
+			color: preset.color,
+			label: fromPeer ? `${call?.peer.name || "Peer"} · ${preset.label}` : preset.label,
+			durationMs: fallback.lowPower ? 1800 : 2600,
+			fromPeer
+		});
+	}, [
+		spawnFloatingItem,
+		fallback.lowPower,
+		call?.peer.name
+	]);
+	const displayGesture = (0, import_react.useCallback)((gestureId, fromPeer = false) => {
+		const preset = GESTURE_PRESETS.find((g) => g.id === gestureId);
+		if (!preset) return;
+		if (gestureId === "wave") {
+			setWaveActive(true);
+			window.setTimeout(() => setWaveActive(false), 2200);
+		}
+		const bursts = fallback.lowPower || gestureId === "wave" ? 1 : 3;
+		for (let i = 0; i < bursts; i += 1) window.setTimeout(() => {
+			spawnFloatingItem({
+				kind: "gesture",
+				emoji: preset.emoji,
+				color: preset.color,
+				label: preset.effectLabel,
+				durationMs: fallback.lowPower ? 1800 : 2500 + i * 250,
+				fromPeer
+			});
+		}, i * 160);
+	}, [spawnFloatingItem, fallback.lowPower]);
+	const displaySticker = (0, import_react.useCallback)((emoji, senderLabel) => {
+		const id = `stk-${Date.now()}`;
+		const expiresAt = Date.now() + 5e3;
+		setPinnedSticker({
+			id,
+			emoji,
+			senderLabel,
+			expiresAt
+		});
+		window.setTimeout(() => {
+			setPinnedSticker((prev) => prev?.id === id ? null : prev);
+		}, 5e3);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (!remoteEffectEvent || remoteEffectEvent.ts <= lastRemoteEventTsRef.current) return;
+		lastRemoteEventTsRef.current = remoteEffectEvent.ts;
+		if (remoteEffectEvent.type === "reaction") displayReaction(remoteEffectEvent.reaction, true);
+		else if (remoteEffectEvent.type === "gesture") displayGesture(remoteEffectEvent.gesture, true);
+		else if (remoteEffectEvent.type === "sticker") displaySticker(remoteEffectEvent.emoji, call?.peer.name || "Peer");
+		else if (remoteEffectEvent.type === "layout") setEffectState((prev) => ({
+			...prev,
+			splitMode: remoteEffectEvent.splitMode
+		}));
+	}, [
+		remoteEffectEvent,
+		displayReaction,
+		displayGesture,
+		displaySticker,
+		call?.peer.name
+	]);
+	const handleUpdateEffects = (0, import_react.useCallback)((patch) => {
+		setBgError(null);
+		setEffectState((prev) => ({
+			...prev,
+			...patch
+		}));
+	}, []);
+	const handleResetAllEffects = (0, import_react.useCallback)(() => {
+		setBgError(null);
+		setEffectState((prev) => {
+			if (prev.customBackgroundUrl && prev.customBackgroundUrl.startsWith("blob:")) URL.revokeObjectURL(prev.customBackgroundUrl);
+			return DEFAULT_CALL_EFFECTS_STATE;
+		});
+	}, []);
+	const handleTriggerReaction = (0, import_react.useCallback)((id) => {
+		displayReaction(id, false);
+		if (localUserId) onSendEffectEvent?.({
+			type: "reaction",
+			reaction: id,
+			senderId: localUserId,
+			ts: Date.now()
+		});
+	}, [
+		displayReaction,
+		localUserId,
+		onSendEffectEvent
+	]);
+	const handleTriggerGesture = (0, import_react.useCallback)((id) => {
+		displayGesture(id, false);
+		if (localUserId) onSendEffectEvent?.({
+			type: "gesture",
+			gesture: id,
+			senderId: localUserId,
+			ts: Date.now()
+		});
+	}, [
+		displayGesture,
+		localUserId,
+		onSendEffectEvent
+	]);
+	const handleDropSticker = (0, import_react.useCallback)((emoji) => {
+		displaySticker(emoji, "You");
+		if (localUserId) onSendEffectEvent?.({
+			type: "sticker",
+			emoji,
+			senderId: localUserId,
+			ts: Date.now()
+		});
+	}, [
+		displaySticker,
+		localUserId,
+		onSendEffectEvent
+	]);
+	const handleToggleSpotlight = (0, import_react.useCallback)(() => {
+		setEffectState((prev) => {
+			const nextSpotlight = !prev.spotlightLocal;
+			if (localUserId) onSendEffectEvent?.({
+				type: "layout",
+				spotlight: nextSpotlight,
+				splitMode: prev.splitMode,
+				senderId: localUserId,
+				ts: Date.now()
+			});
+			return {
+				...prev,
+				spotlightLocal: nextSpotlight,
+				rawBypass: false
+			};
+		});
+	}, [localUserId, onSendEffectEvent]);
+	const handleToggleSplitMode = (0, import_react.useCallback)(() => {
+		setEffectState((prev) => {
+			const nextSplit = !prev.splitMode;
+			if (localUserId) onSendEffectEvent?.({
+				type: "layout",
+				spotlight: prev.spotlightLocal,
+				splitMode: nextSplit,
+				senderId: localUserId,
+				ts: Date.now()
+			});
+			return {
+				...prev,
+				splitMode: nextSplit,
+				rawBypass: false
+			};
+		});
+	}, [localUserId, onSendEffectEvent]);
+	const cssFilter = (0, import_react.useMemo)(() => buildCssFilterString(effectState, fallback.lowPower), [effectState, fallback.lowPower]);
+	const autoFrameScale = getAutoFrameScale(effectState.autoFraming, effectState.rawBypass);
+	const bgBlurPx = getBackgroundBlurPx(effectState.background, effectState.intensity, effectState.rawBypass, fallback.lowPower);
+	const activeCount = countActiveEffects(effectState);
+	const effectChipLabel = getActiveEffectSummaryLabel(effectState);
+	if (!call) return null;
+	const subLabel = isConnected ? formatCallDuration(call.durationSeconds) : call.statusText;
+	const localVideoTransform = `${call.facingMode === "user" ? "scaleX(-1) " : ""}scale(${autoFrameScale})`;
+	const renderLocalPreviewFrame = (containerClass) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: containerClass,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BackgroundAmbienceLayer, {
+				background: effectState.background,
+				solidColor: effectState.solidStudioColor,
+				customUrl: effectState.customBackgroundUrl,
+				intensity: effectState.intensity,
+				rawBypass: effectState.rawBypass,
+				lowPower: fallback.lowPower,
+				mode: "frame"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				ref: localVideoRef,
+				autoPlay: true,
+				playsInline: true,
+				muted: true,
+				style: {
+					filter: cssFilter !== "none" ? cssFilter : void 0,
+					transform: localVideoTransform
+				},
+				className: `h-full w-full object-cover transition-transform duration-300 ${call.isVideoOff ? "opacity-0" : "opacity-100"}`
+			}),
+			bgBlurPx > 0 && !call.isVideoOff && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "pointer-events-none absolute inset-0",
+				style: {
+					backdropFilter: `blur(${bgBlurPx}px)`,
+					WebkitBackdropFilter: `blur(${bgBlurPx}px)`,
+					maskImage: "radial-gradient(ellipse at center, transparent 42%, black 88%)",
+					WebkitMaskImage: "radial-gradient(ellipse at center, transparent 42%, black 88%)"
+				},
+				"aria-hidden": "true"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArOverlayLayer, {
+				overlay: effectState.arOverlay,
+				intensity: effectState.intensity,
+				rawBypass: effectState.rawBypass,
+				lowPower: fallback.lowPower
+			}),
+			call.isVideoOff && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#0F172D] text-white/70",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoOff, { className: "h-6 w-6" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "text-[10px] font-medium",
+					children: "Camera off"
+				})]
+			}),
+			effectState.spotlightLocal && !effectState.rawBypass && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute inset-0 border-2 border-[#00CFE8] shadow-[inset_0_0_24px_rgba(0,207,232,0.35)]" })
+		]
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": `${isVideo ? "Video" : "Audio"} call with ${call.peer.name}`,
+		className: "fixed inset-0 z-[120] flex flex-col justify-between bg-[#080D1C] text-white overflow-hidden select-none",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
+				ref: remoteAudioRef,
+				autoPlay: true,
+				playsInline: true,
+				className: "hidden"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScreenEdgeAmbientPulse, {
+				volume: speakerVolume,
+				accentColor: pulseColor,
+				lowPower: fallback.lowPower
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingReactionsLayer, {
+				items: floatingItems,
+				pinnedSticker,
+				waveActive,
+				lowPower: fallback.lowPower
+			}),
+			isVideo && effectState.splitMode && hasRemoteVideo && !isIncoming && !isEnded ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "absolute inset-0 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#080D1C] p-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "relative overflow-hidden rounded-2xl bg-[#0F172D]",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+						ref: remoteVideoRef,
+						autoPlay: true,
+						playsInline: true,
+						className: "h-full w-full object-cover"
+					})
+				}), renderLocalPreviewFrame("relative overflow-hidden rounded-2xl bg-[#0F172D]")]
+			}) : hasRemoteVideo ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				ref: remoteVideoRef,
+				autoPlay: true,
+				playsInline: true,
+				className: "absolute inset-0 h-full w-full object-cover bg-[#080D1C]"
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "pointer-events-none absolute inset-0 overflow-hidden",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#155EEF]/35 blur-3xl" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-[#713BFF]/30 blur-3xl" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute -bottom-24 left-1/3 h-80 w-80 rounded-full bg-[#00CFE8]/20 blur-3xl" }),
+					!isVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BackgroundAmbienceLayer, {
+						background: effectState.background,
+						solidColor: effectState.solidStudioColor,
+						customUrl: effectState.customBackgroundUrl,
+						intensity: effectState.intensity,
+						rawBypass: effectState.rawBypass,
+						lowPower: fallback.lowPower,
+						mode: "ambient"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#080D1C]/80 to-transparent" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#080D1C]/90 via-[#080D1C]/50 to-transparent" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-20 flex items-center justify-between gap-2 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2 min-w-0 flex-wrap",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white/90 border border-white/15",
+							children: [isReconnecting ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "h-3.5 w-3.5 text-amber-300" }) : isVideo ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-3.5 w-3.5 text-[#00CFE8]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Phone, { className: "h-3.5 w-3.5 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isVideo ? "VIO Video" : "VIO Audio" })]
+						}),
+						isConnected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 tabular-nums",
+							children: formatCallDuration(call.durationSeconds)
+						}),
+						!isIncoming && !isEnded && (activeCount > 0 || effectState.rawBypass) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => handleUpdateEffects({ rawBypass: !effectState.rawBypass }),
+							"aria-label": effectState.rawBypass ? "Re-enable call effects" : "Bypass effects to raw feed",
+							title: effectState.rawBypass ? "Tap to re-enable effects" : "Tap to preview raw feed",
+							className: `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md border cursor-pointer transition-colors ${effectState.rawBypass ? "bg-amber-500/20 border-amber-300/40 text-amber-200" : "bg-[#155EEF]/35 border-[#00CFE8]/45 text-white"}`,
+							children: [effectState.rawBypass ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EyeOff, { className: "h-3 w-3" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "h-3 w-3 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: effectChipLabel })]
+						})
+					]
+				}), isEnded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onDismiss,
+					"aria-label": "Close call screen",
+					className: "flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
+				})]
+			}),
+			isVideo && !isIncoming && !isEnded && !(effectState.splitMode && hasRemoteVideo) && renderLocalPreviewFrame(`absolute right-4 top-20 z-20 overflow-hidden rounded-2xl border border-white/25 bg-[#0F172D] shadow-2xl transition-all duration-300 ${effectState.spotlightLocal ? "h-52 w-36 sm:h-64 sm:w-44" : "h-40 w-28 sm:h-48 sm:w-32"}`),
+			!hasRemoteVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-10 flex flex-col items-center justify-center px-6 text-center my-auto",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative mb-6",
+						children: [(isIncoming || call.phase === "outgoing" || call.phase === "connecting") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-4 rounded-full bg-gradient-to-tr from-[#155EEF]/40 via-[#713BFF]/40 to-[#00CFE8]/40 animate-ping" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-2 rounded-full border border-[#00CFE8]/50 animate-pulse" })] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: call.peer.avatar || "/assets/defaults/default-avatar.svg",
+							alt: call.peer.name,
+							referrerPolicy: "no-referrer",
+							className: "relative h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover ring-4 ring-white/20 shadow-2xl bg-[#15203C]"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-center gap-1.5 max-w-sm",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "font-display text-2xl sm:text-3xl font-extrabold tracking-tight truncate",
+							children: call.peer.name
+						}), call.peer.verified && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-5 w-5 shrink-0 text-[#00CFE8]" })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "mt-2 text-sm sm:text-base font-medium text-white/80 tabular-nums",
+						children: subLabel
+					}),
+					call.errorText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "mt-4 max-w-sm rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-100 leading-relaxed",
+						children: call.errorText
+					})
+				]
+			}),
+			hasRemoteVideo && !effectsOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-10 mt-auto px-5 pb-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-sm font-bold",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: call.peer.name }), call.peer.verified && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-4 w-4 text-[#00CFE8]" })]
+				}), isReconnecting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "mt-1.5 text-xs font-medium text-amber-300",
+					children: "Reconnecting..."
+				})]
+			}),
+			bgError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "relative z-30 mx-auto mb-2 max-w-sm rounded-full bg-rose-600/90 px-4 py-1.5 text-[11px] font-semibold text-white shadow-xl",
+				children: bgError
+			}),
+			!isIncoming && !isEnded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CallEffectsTray, {
+				isOpen: effectsOpen,
+				isVideoCall: isVideo,
+				state: effectState,
+				lowPowerReason: fallback.reason,
+				onClose: () => setEffectsOpen(false),
+				onUpdate: handleUpdateEffects,
+				onResetAll: handleResetAllEffects,
+				onTriggerReaction: handleTriggerReaction,
+				onTriggerGesture: handleTriggerGesture,
+				onDropSticker: handleDropSticker,
+				onToggleSpotlight: handleToggleSpotlight,
+				onToggleSplitMode: handleToggleSplitMode,
+				onBgError: setBgError
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "relative z-20 px-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-2",
+				children: isIncoming ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mx-auto flex max-w-xs items-center justify-around",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: onReject,
+						"aria-label": "Decline call",
+						className: "flex flex-col items-center gap-2 cursor-pointer group",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "flex h-16 w-16 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-900/40 transition-transform group-active:scale-95",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, { className: "h-7 w-7 text-white" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-xs font-semibold text-white/90",
+							children: "Decline"
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: onAccept,
+						"aria-label": "Accept call",
+						className: "flex flex-col items-center gap-2 cursor-pointer group",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-[#00CFE8] hover:brightness-110 shadow-lg shadow-emerald-900/40 transition-transform group-active:scale-95",
+							children: isVideo ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-7 w-7 text-white" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Phone, { className: "h-7 w-7 text-white" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-xs font-semibold text-white/90",
+							children: "Accept"
+						})]
+					})]
+				}) : isEnded ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "flex justify-center",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onDismiss,
+						className: "rounded-full bg-white/15 hover:bg-white/25 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition-colors cursor-pointer",
+						children: "Close"
+					})
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mx-auto flex max-w-lg items-center justify-center gap-2.5 sm:gap-3.5 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 px-3.5 py-2.5 shadow-2xl",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onToggleMute,
+							"aria-label": call.isAudioMuted ? "Unmute microphone" : "Mute microphone",
+							title: call.isAudioMuted ? "Unmute" : "Mute",
+							className: `flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${call.isAudioMuted ? "bg-white text-[#080D1C]" : "bg-white/15 hover:bg-white/25 text-white"}`,
+							children: call.isAudioMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "h-5 w-5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "h-5 w-5" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onToggleSpeaker,
+							"aria-label": call.isSpeakerOn ? "Turn speaker off" : "Turn speaker on",
+							title: call.isSpeakerOn ? "Speaker on" : "Speaker quiet",
+							className: `flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${call.isSpeakerOn ? "bg-white/15 hover:bg-white/25 text-white" : "bg-white text-[#080D1C]"}`,
+							children: call.isSpeakerOn ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "h-5 w-5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "h-5 w-5" })
+						}),
+						isVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onToggleVideo,
+							"aria-label": call.isVideoOff ? "Turn camera on" : "Turn camera off",
+							title: call.isVideoOff ? "Camera on" : "Camera off",
+							className: `flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${call.isVideoOff ? "bg-white text-[#080D1C]" : "bg-white/15 hover:bg-white/25 text-white"}`,
+							children: call.isVideoOff ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoOff, { className: "h-5 w-5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-5 w-5" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onSwitchCamera,
+							"aria-label": "Switch camera",
+							title: "Switch camera",
+							className: "flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-all cursor-pointer active:scale-95",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchCamera, { className: "h-5 w-5" })
+						})] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setEffectsOpen((prev) => !prev),
+							"aria-label": "Call effects and reactions",
+							"aria-expanded": effectsOpen,
+							title: "Effects",
+							className: `relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${effectsOpen || activeCount > 0 ? "bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white ring-2 ring-[#00CFE8]/70 shadow-lg shadow-[#155EEF]/40" : "bg-white/15 hover:bg-white/25 text-white"}`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-5 w-5" }), activeCount > 0 && !effectState.rawBypass && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#00CFE8] text-[9px] font-black text-[#080D1C]",
+								children: activeCount
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onEnd,
+							"aria-label": "End call",
+							title: "End call",
+							className: "flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/50 transition-all cursor-pointer active:scale-95",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, { className: "h-5 w-5" })
+						})
+					]
+				})
+			})
+		]
+	});
+};
+// src/services/callService.ts
+/**
+* Fetches ICE (STUN + optional server-provisioned ephemeral TURN) servers.
+* Falls back gracefully to public STUN if the backend endpoint is unreachable.
+*/
+async function fetchIceServers() {
+	const fallback = {
+		iceServers: buildDefaultIceServers(),
+		turnConfigured: false,
+		ttlSeconds: 3600
+	};
+	try {
+		const token = await auth.currentUser?.getIdToken();
+		if (!token) return fallback;
+		const res = await fetch(resolveApiUrl("/api/rtc/ice-servers"), { headers: { Authorization: `Bearer ${token}` } });
+		if (!res.ok) return fallback;
+		const data = await res.json();
+		if (!Array.isArray(data.iceServers) || data.iceServers.length === 0) return fallback;
+		return {
+			iceServers: data.iceServers,
+			turnConfigured: Boolean(data.turnConfigured),
+			ttlSeconds: typeof data.ttlSeconds === "number" ? data.ttlSeconds : 3600
+		};
+	} catch {
+		return fallback;
+	}
+}
+async function createCallOfferDoc(params) {
+	const now = Date.now();
+	const docData = {
+		id: params.callId,
+		conversationId: params.conversationId,
+		participantIds: [params.caller.uid, params.callee.uid].sort(),
+		callerId: params.caller.uid,
+		calleeId: params.callee.uid,
+		callerProfile: {
+			uid: params.caller.uid,
+			channelId: params.caller.channelId || "",
+			name: params.caller.name || "Creator",
+			handle: params.caller.handle || "",
+			avatar: params.caller.avatar || "",
+			verified: Boolean(params.caller.verified)
+		},
+		calleeProfile: {
+			uid: params.callee.uid,
+			channelId: params.callee.channelId || "",
+			name: params.callee.name || "Creator",
+			handle: params.callee.handle || "",
+			avatar: params.callee.avatar || "",
+			verified: Boolean(params.callee.verified)
+		},
+		mode: params.mode,
+		status: "ringing",
+		offer: {
+			type: "offer",
+			sdp: params.offer.sdp || ""
+		},
+		answer: null,
+		endReason: null,
+		createdAt: now,
+		updatedAt: now,
+		answeredAt: null,
+		endedAt: null,
+		expiresAt: now + CALL_RING_TIMEOUT_MS + 15e3
+	};
+	await setDoc(doc(db, CALL_COLLECTIONS.CALLS, params.callId), docData);
+	return docData;
+}
+async function acceptCallDoc(callId, answer) {
+	const now = Date.now();
+	await updateDoc(doc(db, CALL_COLLECTIONS.CALLS, callId), {
+		status: "accepted",
+		answer: {
+			type: "answer",
+			sdp: answer.sdp || ""
+		},
+		answeredAt: now,
+		updatedAt: now
+	});
+}
+async function updateCallStatusDoc(callId, status, endReason) {
+	const now = Date.now();
+	await updateDoc(doc(db, CALL_COLLECTIONS.CALLS, callId), {
+		status,
+		endReason,
+		endedAt: now,
+		updatedAt: now
+	});
+}
+async function addIceCandidateDoc(callId, role, candidate) {
+	const subCol = role === "caller" ? CALL_COLLECTIONS.CALLER_CANDIDATES : CALL_COLLECTIONS.CALLEE_CANDIDATES;
+	const payload = {
+		candidate: candidate.candidate,
+		sdpMid: candidate.sdpMid ?? null,
+		sdpMLineIndex: candidate.sdpMLineIndex ?? null,
+		usernameFragment: candidate.usernameFragment ?? null,
+		createdAt: Date.now()
+	};
+	await addDoc(collection(db, CALL_COLLECTIONS.CALLS, callId, subCol), payload);
+}
+/**
+* Listens for active calls where the signed-in user is a participant.
+* Filters calleeId === currentUserId & status === 'ringing' client-side so it works
+* without composite indexes and keeps rules strictly participant-only.
+* Fails quietly when call signaling rules have not yet been approved/deployed.
+*/
+function subscribeIncomingCalls(currentUserId, onIncoming, onPermissionUnavailable) {
+	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS), where("participantIds", "array-contains", currentUserId), limit(10)), (snap) => {
+		const incoming = [];
+		snap.forEach((docSnap) => {
+			const data = docSnap.data();
+			if (data.calleeId === currentUserId && data.status === "ringing" && !isCallStale(data)) incoming.push({
+				...data,
+				id: docSnap.id
+			});
+		});
+		incoming.sort((a, b) => b.createdAt - a.createdAt);
+		onIncoming(incoming);
+	}, (err) => {
+		onPermissionUnavailable?.(err);
+	});
+}
+function subscribeCallDoc(callId, onData, onError) {
+	return onSnapshot(doc(db, CALL_COLLECTIONS.CALLS, callId), (snap) => {
+		if (!snap.exists()) {
+			onData(null);
+			return;
+		}
+		onData({
+			...snap.data(),
+			id: snap.id
+		});
+	}, (err) => onError?.(err));
+}
+function subscribeRemoteIceCandidates(callId, remoteRole, onCandidate) {
+	const subCol = remoteRole === "caller" ? CALL_COLLECTIONS.CALLER_CANDIDATES : CALL_COLLECTIONS.CALLEE_CANDIDATES;
+	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS, callId, subCol), limit(100)), (snap) => {
+		snap.docChanges().forEach((change) => {
+			if (change.type === "added") {
+				const data = change.doc.data();
+				if (data.candidate) onCandidate({
+					candidate: data.candidate,
+					sdpMid: data.sdpMid,
+					sdpMLineIndex: data.sdpMLineIndex,
+					usernameFragment: data.usernameFragment
+				});
+			}
+		});
+	}, () => {});
+}
+/**
+* Self-contained WebRTC RTCPeerConnection wrapper with:
+* - remote ICE candidate buffering until remoteDescription is set
+* - live camera flip via replaceTrack (front <-> rear)
+* - reconnection grace window before reporting failure
+* - deterministic track & listener teardown
+*/
+var WebRtcCallController = class {
+	constructor(callbacks) {
+		this.callbacks = callbacks;
+		this.pc = null;
+		this.effectChannel = null;
+		this.localStream = null;
+		this.remoteStream = null;
+		this.pendingCandidates = [];
+		this.candidateCount = 0;
+		this.disconnectTimer = null;
+		this.disposed = false;
+		this.currentFacingMode = "user";
+	}
+	async init(mode, iceServers) {
+		if (!navigator.mediaDevices?.getUserMedia) throw new Error("Your browser or device does not support WebRTC media calling.");
+		const constraints = mode === "video" ? {
+			audio: {
+				echoCancellation: true,
+				noiseSuppression: true,
+				autoGainControl: true
+			},
+			video: {
+				facingMode: this.currentFacingMode,
+				width: { ideal: 1280 },
+				height: { ideal: 720 }
+			}
+		} : {
+			audio: {
+				echoCancellation: true,
+				noiseSuppression: true,
+				autoGainControl: true
+			},
+			video: false
+		};
+		const local = await navigator.mediaDevices.getUserMedia(constraints);
+		if (this.disposed) {
+			local.getTracks().forEach((t) => t.stop());
+			throw new Error("Call cancelled.");
+		}
+		this.localStream = local;
+		this.remoteStream = new MediaStream();
+		this.callbacks.onLocalStream(local);
+		this.callbacks.onRemoteStream(this.remoteStream);
+		const pc = new RTCPeerConnection({ iceServers });
+		this.pc = pc;
+		local.getTracks().forEach((track) => {
+			pc.addTrack(track, local);
+		});
+		pc.ontrack = (event) => {
+			const existingTracks = this.remoteStream ? this.remoteStream.getTracks() : [];
+			const incomingTracks = event.streams && event.streams[0] ? event.streams[0].getTracks() : event.track ? [event.track] : [];
+			const nextTracks = [...existingTracks];
+			let changed = false;
+			for (const track of incomingTracks) if (!nextTracks.some((t) => t.id === track.id)) {
+				nextTracks.push(track);
+				changed = true;
+			}
+			if (changed || !this.remoteStream) {
+				this.remoteStream = new MediaStream(nextTracks);
+				this.callbacks.onRemoteStream(this.remoteStream);
+			}
+		};
+		pc.onicecandidate = (event) => {
+			if (!event.candidate || this.disposed) return;
+			if (this.candidateCount >= 100) return;
+			this.candidateCount += 1;
+			this.callbacks.onLocalIceCandidate(event.candidate);
+		};
+		const handleStateChange = () => {
+			if (this.disposed || !this.pc) return;
+			const iceState = this.pc.iceConnectionState;
+			const connState = this.pc.connectionState;
+			if (iceState === "connected" || iceState === "completed" || connState === "connected") {
+				this.clearDisconnectTimer();
+				this.callbacks.onConnectionState("connected");
+			} else if (iceState === "disconnected" || connState === "disconnected") {
+				this.callbacks.onConnectionState("reconnecting");
+				if (this.disconnectTimer === null) this.disconnectTimer = window.setTimeout(() => {
+					if (!this.disposed) this.callbacks.onConnectionState("failed");
+				}, CALL_DISCONNECT_GRACE_MS);
+			} else if (iceState === "failed" || connState === "failed") {
+				this.clearDisconnectTimer();
+				this.callbacks.onConnectionState("failed");
+			}
+		};
+		pc.oniceconnectionstatechange = handleStateChange;
+		pc.onconnectionstatechange = handleStateChange;
+		pc.ondatachannel = (event) => {
+			if (event.channel.label === "vio-effects") this.bindEffectChannel(event.channel);
+		};
+		return local;
+	}
+	bindEffectChannel(channel) {
+		this.effectChannel = channel;
+		channel.onmessage = (evt) => {
+			if (this.disposed || typeof evt.data !== "string") return;
+			try {
+				const parsed = sanitizeEffectEvent(JSON.parse(evt.data));
+				if (parsed) this.callbacks.onEffectEvent?.(parsed);
+			} catch {}
+		};
+	}
+	sendEffectEvent(event) {
+		if (!this.effectChannel || this.effectChannel.readyState !== "open") return false;
+		try {
+			this.effectChannel.send(JSON.stringify(event));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	async replaceAudioTrack(nextTrack) {
+		if (!this.pc || this.disposed) return;
+		const sender = this.pc.getSenders().find((s) => s.track?.kind === "audio");
+		if (!sender) return;
+		const target = nextTrack || this.localStream?.getAudioTracks()[0] || null;
+		if (!target) return;
+		try {
+			await sender.replaceTrack(target);
+		} catch {}
+	}
+	async createOffer() {
+		if (!this.pc) throw new Error("Peer connection not initialized.");
+		try {
+			const channel = this.pc.createDataChannel("vio-effects", { ordered: true });
+			this.bindEffectChannel(channel);
+		} catch {}
+		const offer = await this.pc.createOffer({
+			offerToReceiveAudio: true,
+			offerToReceiveVideo: Boolean(this.localStream?.getVideoTracks().length)
+		});
+		await this.pc.setLocalDescription(offer);
+		return offer;
+	}
+	async createAnswer(remoteOffer) {
+		if (!this.pc || this.disposed || this.pc.signalingState === "closed") throw new Error("Peer connection not initialized.");
+		await this.pc.setRemoteDescription(new RTCSessionDescription(remoteOffer));
+		await this.flushPendingCandidates();
+		const answer = await this.pc.createAnswer();
+		await this.pc.setLocalDescription(answer);
+		return answer;
+	}
+	async applyRemoteAnswer(remoteAnswer) {
+		if (!this.pc || this.disposed || this.pc.signalingState === "closed") return;
+		if (this.pc.currentRemoteDescription) return;
+		await this.pc.setRemoteDescription(new RTCSessionDescription(remoteAnswer));
+		await this.flushPendingCandidates();
+	}
+	async addRemoteIceCandidate(candidate) {
+		if (this.disposed || !this.pc || this.pc.signalingState === "closed") return;
+		if (!this.pc.remoteDescription) {
+			this.pendingCandidates.push(candidate);
+			return;
+		}
+		try {
+			await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+		} catch {}
+	}
+	async flushPendingCandidates() {
+		if (!this.pc || !this.pc.remoteDescription) return;
+		const queued = [...this.pendingCandidates];
+		this.pendingCandidates = [];
+		for (const c of queued) try {
+			await this.pc.addIceCandidate(new RTCIceCandidate(c));
+		} catch {}
+	}
+	setAudioMuted(muted) {
+		this.localStream?.getAudioTracks().forEach((track) => {
+			track.enabled = !muted;
+		});
+	}
+	setVideoOff(off) {
+		this.localStream?.getVideoTracks().forEach((track) => {
+			track.enabled = !off;
+		});
+	}
+	async switchCamera() {
+		if (!this.pc || !this.localStream) throw new Error("No active video call to switch camera.");
+		const nextFacing = this.currentFacingMode === "user" ? "environment" : "user";
+		const nextStream = await navigator.mediaDevices.getUserMedia({
+			video: {
+				facingMode: { exact: nextFacing },
+				width: { ideal: 1280 },
+				height: { ideal: 720 }
+			},
+			audio: false
+		}).catch(() => navigator.mediaDevices.getUserMedia({
+			video: { facingMode: nextFacing },
+			audio: false
+		}));
+		const nextVideoTrack = nextStream.getVideoTracks()[0];
+		if (!nextVideoTrack) {
+			nextStream.getTracks().forEach((t) => t.stop());
+			throw new Error("Could not access the alternate camera.");
+		}
+		const oldVideoTrack = this.localStream.getVideoTracks()[0];
+		if (oldVideoTrack) nextVideoTrack.enabled = oldVideoTrack.enabled;
+		const sender = this.pc.getSenders().find((s) => s.track?.kind === "video");
+		if (sender) await sender.replaceTrack(nextVideoTrack);
+		if (oldVideoTrack) {
+			this.localStream.removeTrack(oldVideoTrack);
+			oldVideoTrack.stop();
+		}
+		this.localStream.addTrack(nextVideoTrack);
+		this.currentFacingMode = nextFacing;
+		this.callbacks.onLocalStream(this.localStream);
+		return nextFacing;
+	}
+	clearDisconnectTimer() {
+		if (this.disconnectTimer !== null) {
+			window.clearTimeout(this.disconnectTimer);
+			this.disconnectTimer = null;
+		}
+	}
+	dispose() {
+		this.disposed = true;
+		this.clearDisconnectTimer();
+		this.pendingCandidates = [];
+		if (this.localStream) {
+			this.localStream.getTracks().forEach((track) => track.stop());
+			this.localStream = null;
+		}
+		if (this.remoteStream) {
+			this.remoteStream.getTracks().forEach((track) => track.stop());
+			this.remoteStream = null;
+		}
+		if (this.effectChannel) {
+			try {
+				this.effectChannel.onmessage = null;
+				this.effectChannel.close();
+			} catch {}
+			this.effectChannel = null;
+		}
+		if (this.pc) {
+			this.pc.ontrack = null;
+			this.pc.onicecandidate = null;
+			this.pc.oniceconnectionstatechange = null;
+			this.pc.onconnectionstatechange = null;
+			this.pc.ondatachannel = null;
+			try {
+				this.pc.close();
+			} catch {}
+			this.pc = null;
+		}
+	}
+};
+// src/hooks/useCallManager.ts
+function useCallManager({ currentUser, blockedUserIds }) {
+	const [activeCall, setActiveCall] = (0, import_react.useState)(null);
+	const [callNotice, setCallNotice] = (0, import_react.useState)(null);
+	const [remoteEffectEvent, setRemoteEffectEvent] = (0, import_react.useState)(null);
+	const controllerRef = (0, import_react.useRef)(null);
+	const activeCallIdRef = (0, import_react.useRef)(null);
+	const callDocUnsubRef = (0, import_react.useRef)(null);
+	const iceUnsubRef = (0, import_react.useRef)(null);
+	const ringTimeoutRef = (0, import_react.useRef)(null);
+	const dismissTimerRef = (0, import_react.useRef)(null);
+	const durationTimerRef = (0, import_react.useRef)(null);
+	const startedAtRef = (0, import_react.useRef)(null);
+	const incomingDocRef = (0, import_react.useRef)(null);
+	const blockedIdsRef = (0, import_react.useRef)(blockedUserIds);
+	const handledBusyCallIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+	(0, import_react.useEffect)(() => {
+		blockedIdsRef.current = blockedUserIds;
+	}, [blockedUserIds]);
+	const showNotice = (0, import_react.useCallback)((text, tone = "info") => {
+		setCallNotice({
+			text,
+			tone
+		});
+		window.setTimeout(() => {
+			setCallNotice((prev) => prev?.text === text ? null : prev);
+		}, 4500);
+	}, []);
+	const clearTimers = (0, import_react.useCallback)(() => {
+		if (ringTimeoutRef.current !== null) {
+			window.clearTimeout(ringTimeoutRef.current);
+			ringTimeoutRef.current = null;
+		}
+		if (dismissTimerRef.current !== null) {
+			window.clearTimeout(dismissTimerRef.current);
+			dismissTimerRef.current = null;
+		}
+		if (durationTimerRef.current !== null) {
+			window.clearInterval(durationTimerRef.current);
+			durationTimerRef.current = null;
+		}
+		startedAtRef.current = null;
+	}, []);
+	const cleanupTransport = (0, import_react.useCallback)(() => {
+		clearTimers();
+		if (callDocUnsubRef.current) {
+			callDocUnsubRef.current();
+			callDocUnsubRef.current = null;
+		}
+		if (iceUnsubRef.current) {
+			iceUnsubRef.current();
+			iceUnsubRef.current = null;
+		}
+		if (controllerRef.current) {
+			controllerRef.current.dispose();
+			controllerRef.current = null;
+		}
+	}, [clearTimers]);
+	const startDurationTimer = (0, import_react.useCallback)(() => {
+		if (durationTimerRef.current !== null) return;
+		startedAtRef.current = Date.now();
+		durationTimerRef.current = window.setInterval(() => {
+			if (!startedAtRef.current) return;
+			const elapsed = Math.floor((Date.now() - startedAtRef.current) / 1e3);
+			setActiveCall((prev) => prev ? {
+				...prev,
+				durationSeconds: elapsed
+			} : prev);
+		}, 1e3);
+	}, []);
+	const finishCallUi = (0, import_react.useCallback)((statusText, errorText = null) => {
+		cleanupTransport();
+		incomingDocRef.current = null;
+		setActiveCall((prev) => prev ? {
+			...prev,
+			phase: "ended",
+			statusText,
+			errorText,
+			localStream: null,
+			remoteStream: null
+		} : null);
+		dismissTimerRef.current = window.setTimeout(() => {
+			activeCallIdRef.current = null;
+			setActiveCall(null);
+		}, errorText ? CALL_TERMINAL_DISMISS_MS + 1200 : CALL_TERMINAL_DISMISS_MS);
+	}, [cleanupTransport]);
+	const mapTerminalLabel = (endReason, status) => {
+		if (endReason === "rejected") return "Call declined";
+		if (endReason === "busy") return "User is busy on another call";
+		if (endReason === "missed") return "No answer";
+		if (endReason === "cancelled") return "Call cancelled";
+		if (endReason === "permission_denied") return "Permission denied";
+		if (endReason === "network_error" || status === "failed") return "Connection failed";
+		return "Call ended";
+	};
+	(0, import_react.useEffect)(() => {
+		const uid = currentUser?.uid;
+		if (!uid) {
+			cleanupTransport();
+			activeCallIdRef.current = null;
+			incomingDocRef.current = null;
+			setActiveCall(null);
+			return;
+		}
+		const unsub = subscribeIncomingCalls(uid, (incomingList) => {
+			for (const call of incomingList) {
+				const decision = shouldSurfaceIncomingCall({
+					call,
+					currentUserId: uid,
+					activeCallId: activeCallIdRef.current,
+					blockedUserIds: blockedIdsRef.current
+				});
+				if (decision === "busy" && !handledBusyCallIdsRef.current.has(call.id)) {
+					handledBusyCallIdsRef.current.add(call.id);
+					updateCallStatusDoc(call.id, "rejected", "busy").catch(() => {});
+					continue;
+				}
+				if (decision === "ring" && activeCallIdRef.current !== call.id) {
+					activeCallIdRef.current = call.id;
+					incomingDocRef.current = call;
+					setActiveCall({
+						callId: call.id,
+						conversationId: call.conversationId,
+						mode: call.mode,
+						direction: "incoming",
+						peer: call.callerProfile,
+						phase: "incoming",
+						statusText: call.mode === "video" ? "Incoming video call..." : "Incoming audio call...",
+						errorText: null,
+						turnConfigured: false,
+						isAudioMuted: false,
+						isVideoOff: call.mode === "audio",
+						isSpeakerOn: true,
+						facingMode: "user",
+						durationSeconds: 0,
+						localStream: null,
+						remoteStream: null
+					});
+					if (callDocUnsubRef.current) callDocUnsubRef.current();
+					callDocUnsubRef.current = subscribeCallDoc(call.id, (updated) => {
+						if (!updated || activeCallIdRef.current !== call.id) return;
+						incomingDocRef.current = updated;
+						if (isTerminalCallStatus(updated.status)) finishCallUi(mapTerminalLabel(updated.endReason, updated.status));
+					});
+					break;
+				}
+			}
+		}, () => {});
+		return () => {
+			unsub();
+		};
+	}, [
+		currentUser?.uid,
+		cleanupTransport,
+		finishCallUi
+	]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			cleanupTransport();
+		};
+	}, [cleanupTransport]);
+	const startCall = (0, import_react.useCallback)(async (params) => {
+		const check = canStartCall({
+			callerId: currentUser?.uid,
+			calleeId: params.callee.uid,
+			conversationId: params.conversationId,
+			hasActiveCall: Boolean(activeCallIdRef.current),
+			isBlocked: blockedIdsRef.current.has(params.callee.uid),
+			isOnline: typeof navigator !== "undefined" ? navigator.onLine : true
+		});
+		if (!check.ok) {
+			showNotice(check.reason, "error");
+			return;
+		}
+		if (!currentUser) return;
+		const callId = generateCallId(params.conversationId);
+		activeCallIdRef.current = callId;
+		cleanupTransport();
+		setActiveCall({
+			callId,
+			conversationId: params.conversationId,
+			mode: params.mode,
+			direction: "outgoing",
+			peer: params.callee,
+			phase: "outgoing",
+			statusText: "Calling...",
+			errorText: null,
+			turnConfigured: false,
+			isAudioMuted: false,
+			isVideoOff: params.mode === "audio",
+			isSpeakerOn: true,
+			facingMode: "user",
+			durationSeconds: 0,
+			localStream: null,
+			remoteStream: null
+		});
+		try {
+			const iceConfig = await fetchIceServers();
+			if (activeCallIdRef.current !== callId) return;
+			setActiveCall((prev) => prev && prev.callId === callId ? {
+				...prev,
+				turnConfigured: iceConfig.turnConfigured
+			} : prev);
+			const controller = new WebRtcCallController({
+				onLocalStream: (stream) => {
+					setActiveCall((prev) => prev && prev.callId === callId ? {
+						...prev,
+						localStream: stream
+					} : prev);
+				},
+				onRemoteStream: (stream) => {
+					setActiveCall((prev) => prev && prev.callId === callId ? {
+						...prev,
+						remoteStream: stream
+					} : prev);
+				},
+				onConnectionState: (state) => {
+					if (activeCallIdRef.current !== callId) return;
+					if (state === "connected") {
+						startDurationTimer();
+						setActiveCall((prev) => prev ? {
+							...prev,
+							phase: "connected",
+							statusText: "Connected"
+						} : prev);
+					} else if (state === "reconnecting") setActiveCall((prev) => prev ? {
+						...prev,
+						phase: "reconnecting",
+						statusText: "Reconnecting..."
+					} : prev);
+					else if (state === "failed") {
+						updateCallStatusDoc(callId, "failed", "network_error").catch(() => {});
+						finishCallUi("Connection failed", "Could not establish a media connection. Check network or TURN setup.");
+					}
+				},
+				onLocalIceCandidate: (candidate) => {
+					addIceCandidateDoc(callId, "caller", candidate).catch(() => {});
+				},
+				onEffectEvent: (evt) => {
+					if (activeCallIdRef.current === callId) setRemoteEffectEvent({ ...evt });
+				}
+			});
+			controllerRef.current = controller;
+			await controller.init(params.mode, iceConfig.iceServers);
+			if (activeCallIdRef.current !== callId) {
+				controller.dispose();
+				return;
+			}
+			const offer = await controller.createOffer();
+			await createCallOfferDoc({
+				callId,
+				conversationId: params.conversationId,
+				caller: currentUser,
+				callee: params.callee,
+				mode: params.mode,
+				offer
+			});
+			setActiveCall((prev) => prev && prev.callId === callId ? {
+				...prev,
+				statusText: "Ringing..."
+			} : prev);
+			ringTimeoutRef.current = window.setTimeout(() => {
+				if (activeCallIdRef.current !== callId) return;
+				updateCallStatusDoc(callId, "missed", "missed").catch(() => {});
+				finishCallUi("No answer");
+			}, CALL_RING_TIMEOUT_MS);
+			iceUnsubRef.current = subscribeRemoteIceCandidates(callId, "callee", (candidate) => {
+				controller.addRemoteIceCandidate(candidate);
+			});
+			callDocUnsubRef.current = subscribeCallDoc(callId, (docData) => {
+				if (!docData || activeCallIdRef.current !== callId) return;
+				if (docData.status === "accepted" && docData.answer) {
+					if (ringTimeoutRef.current !== null) {
+						window.clearTimeout(ringTimeoutRef.current);
+						ringTimeoutRef.current = null;
+					}
+					setActiveCall((prev) => prev && prev.phase === "outgoing" ? {
+						...prev,
+						phase: "connecting",
+						statusText: "Connecting..."
+					} : prev);
+					controller.applyRemoteAnswer(docData.answer);
+				} else if (isTerminalCallStatus(docData.status)) finishCallUi(mapTerminalLabel(docData.endReason, docData.status));
+			}, (err) => {
+				finishCallUi("Call failed", getCallErrorMessage(err, params.mode));
+			});
+		} catch (err) {
+			const message = getCallErrorMessage(err, params.mode);
+			finishCallUi("Unable to start call", message);
+			showNotice(message, "error");
+		}
+	}, [
+		currentUser,
+		cleanupTransport,
+		finishCallUi,
+		showNotice,
+		startDurationTimer
+	]);
+	const acceptIncomingCall = (0, import_react.useCallback)(async () => {
+		const incoming = incomingDocRef.current;
+		if (!incoming || activeCallIdRef.current !== incoming.id) return;
+		setActiveCall((prev) => prev && prev.callId === incoming.id ? {
+			...prev,
+			phase: "connecting",
+			statusText: "Connecting..."
+		} : prev);
+		try {
+			const iceConfig = await fetchIceServers();
+			if (activeCallIdRef.current !== incoming.id) return;
+			setActiveCall((prev) => prev && prev.callId === incoming.id ? {
+				...prev,
+				turnConfigured: iceConfig.turnConfigured
+			} : prev);
+			const controller = new WebRtcCallController({
+				onLocalStream: (stream) => {
+					setActiveCall((prev) => prev && prev.callId === incoming.id ? {
+						...prev,
+						localStream: stream
+					} : prev);
+				},
+				onRemoteStream: (stream) => {
+					setActiveCall((prev) => prev && prev.callId === incoming.id ? {
+						...prev,
+						remoteStream: stream
+					} : prev);
+				},
+				onConnectionState: (state) => {
+					if (activeCallIdRef.current !== incoming.id) return;
+					if (state === "connected") {
+						startDurationTimer();
+						setActiveCall((prev) => prev ? {
+							...prev,
+							phase: "connected",
+							statusText: "Connected"
+						} : prev);
+					} else if (state === "reconnecting") setActiveCall((prev) => prev ? {
+						...prev,
+						phase: "reconnecting",
+						statusText: "Reconnecting..."
+					} : prev);
+					else if (state === "failed") {
+						updateCallStatusDoc(incoming.id, "failed", "network_error").catch(() => {});
+						finishCallUi("Connection failed", "Could not establish a media connection. Check network or TURN setup.");
+					}
+				},
+				onLocalIceCandidate: (candidate) => {
+					addIceCandidateDoc(incoming.id, "callee", candidate).catch(() => {});
+				},
+				onEffectEvent: (evt) => {
+					if (activeCallIdRef.current === incoming.id) setRemoteEffectEvent({ ...evt });
+				}
+			});
+			controllerRef.current = controller;
+			await controller.init(incoming.mode, iceConfig.iceServers);
+			if (activeCallIdRef.current !== incoming.id) {
+				controller.dispose();
+				return;
+			}
+			const answer = await controller.createAnswer(incoming.offer);
+			await acceptCallDoc(incoming.id, answer);
+			iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, "caller", (candidate) => {
+				controller.addRemoteIceCandidate(candidate);
+			});
+		} catch (err) {
+			const message = getCallErrorMessage(err, incoming.mode);
+			updateCallStatusDoc(incoming.id, "failed", "permission_denied").catch(() => {});
+			finishCallUi("Unable to join call", message);
+			showNotice(message, "error");
+		}
+	}, [
+		finishCallUi,
+		showNotice,
+		startDurationTimer
+	]);
+	const rejectIncomingCall = (0, import_react.useCallback)(async () => {
+		const callId = activeCallIdRef.current;
+		if (!callId) return;
+		updateCallStatusDoc(callId, "rejected", "rejected").catch(() => {});
+		finishCallUi("Call declined");
+	}, [finishCallUi]);
+	const endActiveCall = (0, import_react.useCallback)(async () => {
+		const callId = activeCallIdRef.current;
+		if (!callId) return;
+		const isRingingOutgoing = activeCall?.phase === "outgoing";
+		updateCallStatusDoc(callId, "ended", isRingingOutgoing ? "cancelled" : "completed").catch(() => {});
+		finishCallUi(isRingingOutgoing ? "Call cancelled" : "Call ended");
+	}, [activeCall?.phase, finishCallUi]);
+	const toggleMute = (0, import_react.useCallback)(() => {
+		setActiveCall((prev) => {
+			if (!prev) return prev;
+			const next = !prev.isAudioMuted;
+			controllerRef.current?.setAudioMuted(next);
+			return {
+				...prev,
+				isAudioMuted: next
+			};
+		});
+	}, []);
+	const toggleVideo = (0, import_react.useCallback)(() => {
+		setActiveCall((prev) => {
+			if (!prev || prev.mode !== "video") return prev;
+			const next = !prev.isVideoOff;
+			controllerRef.current?.setVideoOff(next);
+			return {
+				...prev,
+				isVideoOff: next
+			};
+		});
+	}, []);
+	const toggleSpeaker = (0, import_react.useCallback)(() => {
+		setActiveCall((prev) => prev ? {
+			...prev,
+			isSpeakerOn: !prev.isSpeakerOn
+		} : prev);
+	}, []);
+	const switchCamera = (0, import_react.useCallback)(async () => {
+		const controller = controllerRef.current;
+		if (!controller) return;
+		try {
+			const nextFacing = await controller.switchCamera();
+			setActiveCall((prev) => prev ? {
+				...prev,
+				facingMode: nextFacing
+			} : prev);
+		} catch (err) {
+			showNotice(err instanceof Error ? err.message : "Camera switching is not supported on this device.", "error");
+		}
+	}, [showNotice]);
+	const sendEffectEvent = (0, import_react.useCallback)((event) => {
+		return controllerRef.current?.sendEffectEvent(event) ?? false;
+	}, []);
+	const replaceAudioTrack = (0, import_react.useCallback)(async (track) => {
+		await controllerRef.current?.replaceAudioTrack(track);
+	}, []);
+	const dismissCallOverlay = (0, import_react.useCallback)(() => {
+		cleanupTransport();
+		activeCallIdRef.current = null;
+		incomingDocRef.current = null;
+		setRemoteEffectEvent(null);
+		setActiveCall(null);
+	}, [cleanupTransport]);
+	return {
+		activeCall,
+		callNotice,
+		remoteEffectEvent,
+		localUserId: currentUser?.uid || null,
+		startCall,
+		acceptIncomingCall,
+		rejectIncomingCall,
+		endActiveCall,
+		toggleMute,
+		toggleVideo,
+		toggleSpeaker,
+		switchCamera,
+		sendEffectEvent,
+		replaceAudioTrack,
+		dismissCallOverlay
+	};
+}
 // src/App.tsx
 var DEFAULT_FILTERS = {
 	brightness: 100,
@@ -121421,6 +124805,10 @@ function MainApp() {
 		verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified)
 	} : null;
 	const unreadDmCount = currentUser?.uid ? computeTotalUnreadDmCount(dmConversations, currentUser.uid, dmBlockedUserIds) : 0;
+	const callManager = useCallManager({
+		currentUser: dmCurrentParticipant,
+		blockedUserIds: dmBlockedUserIds
+	});
 	(0, import_react.useEffect)(() => {
 		const uid = currentUser?.uid;
 		if (!uid) {
@@ -123065,16 +126453,7 @@ function MainApp() {
 						top: 0,
 						behavior: "smooth"
 					});
-				},
-				onOpenMessages: () => {
-					setCurrentPage("messages");
-					setMobileMenuOpen(false);
-					window.scrollTo({
-						top: 0,
-						behavior: "smooth"
-					});
-				},
-				unreadDmCount
+				}
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex flex-1",
@@ -123467,7 +126846,8 @@ function MainApp() {
 							onPlayReel: (reelId) => {
 								setInitialReelId(reelId);
 								setCurrentPage("reels");
-							}
+							},
+							onStartCall: callManager.startCall
 						}),
 						currentPage === "trending" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "mx-auto max-w-[1680px] px-3.5 sm:px-6 py-5 sm:py-7 space-y-6",
@@ -123539,8 +126919,9 @@ function MainApp() {
 							},
 							onPlayQueue: handlePlayQueue,
 							isBlocked: blockedChannelsSet.has(viewingChannel.id),
+							isOwnChannel: Boolean(currentUser?.uid && (viewingChannel.ownerId === currentUser.uid || viewingChannel.id === `channel-${currentUser.uid}`)),
 							onToggleBlock: currentUser?.uid && viewingChannel.id !== `channel-${currentUser.uid}` ? handleToggleBlockChannel : void 0,
-							onMessageChannel: viewingChannel.id !== `channel-${currentUser?.uid}` ? handleMessageChannel : void 0
+							onMessageChannel: currentUser?.uid && (viewingChannel.ownerId === currentUser.uid || viewingChannel.id === `channel-${currentUser.uid}`) ? void 0 : handleMessageChannel
 						}),
 						(currentPage === "history" || currentPage === "liked" || currentPage === "watchLater" || currentPage === "playlists") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LibraryView, {
 							initialTab: currentPage,
@@ -123709,6 +127090,26 @@ function MainApp() {
 						children: dmToast.preview
 					})]
 				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CallOverlay, {
+				call: callManager.activeCall,
+				remoteEffectEvent: callManager.remoteEffectEvent,
+				localUserId: callManager.localUserId,
+				onAccept: () => void callManager.acceptIncomingCall(),
+				onReject: () => void callManager.rejectIncomingCall(),
+				onEnd: () => void callManager.endActiveCall(),
+				onToggleMute: callManager.toggleMute,
+				onToggleVideo: callManager.toggleVideo,
+				onToggleSpeaker: callManager.toggleSpeaker,
+				onSwitchCamera: () => void callManager.switchCamera(),
+				onSendEffectEvent: callManager.sendEffectEvent,
+				onReplaceAudioTrack: callManager.replaceAudioTrack,
+				onDismiss: callManager.dismissCallOverlay
+			}),
+			callManager.callNotice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				role: "status",
+				className: `fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] max-w-sm rounded-full px-4 py-2 text-xs font-semibold shadow-2xl border backdrop-blur-md ${callManager.callNotice.tone === "error" ? "bg-rose-600/95 text-white border-rose-300/40" : "bg-[#080D1C]/95 text-white border-[#00CFE8]/30"}`,
+				children: callManager.callNotice.text
 			})
 		]
 	});

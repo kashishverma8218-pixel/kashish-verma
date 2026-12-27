@@ -32,6 +32,7 @@ import {
   Video,
 } from 'lucide-react';
 import { CallMode } from '../../types/calls';
+import { SmartZoomImage } from '../SmartZoomImage';
 import {
   DM_EMOJI_PICKER_LIST,
   DM_MAX_TEXT_LENGTH,
@@ -2006,23 +2007,24 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         </div>
       )}
 
-      {/* MEDIA LIGHTBOX */}
+      {/* MEDIA LIGHTBOX (Smart Zoom: pinch, double-tap, pan & reset) */}
       {lightboxMedia && (
         <div
           onClick={() => setLightboxMedia(null)}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/92 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/95 p-3 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           <button
             type="button"
             onClick={() => setLightboxMedia(null)}
-            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+            aria-label="Close media preview"
+            className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-[96] flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
-          <img
+          <SmartZoomImage
             src={lightboxMedia.url}
             alt="Full preview"
-            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+            className="max-h-[88dvh] max-w-[94vw]"
           />
         </div>
       )}

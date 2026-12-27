@@ -62,6 +62,11 @@
 
   html, body {
     overflow-x: clip;
+    max-width: 100%;
+    touch-action: manipulation;
+    overscroll-behavior-y: contain;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -72,6 +77,14 @@
     color: var(--ink);
     transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
                 color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .dark body {

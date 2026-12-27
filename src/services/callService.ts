@@ -458,7 +458,9 @@ export class WebRtcCallController {
   }
 
   async createAnswer(remoteOffer: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> {
-    if (!this.pc) throw new Error('Peer connection not initialized.');
+    if (!this.pc || this.disposed || this.pc.signalingState === 'closed') {
+      throw new Error('Peer connection not initialized.');
+    }
     await this.pc.setRemoteDescription(new RTCSessionDescription(remoteOffer));
     await this.flushPendingCandidates();
     const answer = await this.pc.createAnswer();
@@ -467,14 +469,14 @@ export class WebRtcCallController {
   }
 
   async applyRemoteAnswer(remoteAnswer: RTCSessionDescriptionInit): Promise<void> {
-    if (!this.pc || this.disposed) return;
+    if (!this.pc || this.disposed || this.pc.signalingState === 'closed') return;
     if (this.pc.currentRemoteDescription) return;
     await this.pc.setRemoteDescription(new RTCSessionDescription(remoteAnswer));
     await this.flushPendingCandidates();
   }
 
   async addRemoteIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
-    if (this.disposed || !this.pc) return;
+    if (this.disposed || !this.pc || this.pc.signalingState === 'closed') return;
     if (!this.pc.remoteDescription) {
       this.pendingCandidates.push(candidate);
       return;

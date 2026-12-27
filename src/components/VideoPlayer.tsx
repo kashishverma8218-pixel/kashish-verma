@@ -73,6 +73,7 @@ import {
   getNextChapter,
   getPrevChapter,
 } from '../utils/chapterParser';
+import { useSmartMediaZoom } from '../hooks/useSmartMediaZoom';
 
 interface VideoPlayerProps {
   video: VideoItem;
@@ -179,6 +180,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const progressTrackRef = useRef<HTMLDivElement>(null);
   const hideControlsTimerRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
+  const mediaZoom = useSmartMediaZoom({
+    minScale: 1,
+    maxScale: 2.5,
+    enableDoubleTap: false, // Preserve native double-tap left/right 10s seek
+    resetKey: video.id,
+  });
 
   // Core Playback State
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -1442,6 +1449,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   // Mobile tap (show/hide controls + 3s auto-hide, double-tap left/right 10s seek) & desktop click
   const handleVideoTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    mediaZoom.zoomHandlers.onTouchEnd(e);
+    if (mediaZoom.isGestureActive || e.touches.length > 0) {
+      return;
+    }
     if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('input')) {
       return;
     }
@@ -1536,7 +1547,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }}
       onMouseUp={handleSeekEnd}
       className={`group relative select-none overflow-hidden bg-black transition-all ${
-        isFullscreen ? 'h-screen w-screen' : 'w-full rounded-xl sm:rounded-2xl shadow-2xl ring-1 ring-black/15 dark:ring-white/10'
+        isFullscreen ? 'h-[100dvh] w-full' : 'w-full rounded-xl sm:rounded-2xl shadow-2xl ring-1 ring-black/15 dark:ring-white/10'
       }`}
     >
       {/* Subtle Cinema Ambient Glow when enabled */}
@@ -1552,13 +1563,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         />
       )}
 
-      {/* Video Element */}
+      {/* Video Element (pinch-to-zoom supported; double-tap left/right seek preserved) */}
       <div
         onClick={handleVideoAreaClick}
         onDoubleClick={handleVideoDoubleClick}
+        onTouchStart={mediaZoom.zoomHandlers.onTouchStart}
+        onTouchMove={mediaZoom.zoomHandlers.onTouchMove}
         onTouchEnd={handleVideoTouchEnd}
+        onTouchCancel={mediaZoom.zoomHandlers.onTouchCancel}
         className={`relative flex w-full items-center justify-center overflow-hidden cursor-pointer ${getContainerAspectClasses()}`}
       >
+        {mediaZoom.isZoomed && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              mediaZoom.resetZoom();
+            }}
+            aria-label="Reset video zoom"
+            className="absolute right-3 top-3 z-30 inline-flex items-center gap-1 rounded-full bg-black/75 border border-white/25 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md shadow-lg cursor-pointer"
+          >
+            <span className="tabular-nums">{mediaZoom.scale.toFixed(1)}×</span>
+            <RotateCcw className="h-3 w-3 text-[#00CFE8]" />
+          </button>
+        )}
         <video
           ref={videoRef}
           src={isHlsActive ? undefined : (currentSrc || undefined)}
@@ -1567,7 +1595,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           muted={isMuted || Boolean(video.isMutedAudio)}
           loop={effectiveLoop}
           crossOrigin={enableCors ? 'anonymous' : undefined}
-          style={filterStyle}
+          style={{ ...filterStyle, ...mediaZoom.zoomStyle }}
           className={`transition-all duration-150 ${getVideoElementClasses()}`}
           onLoadStart={() => setIsLoadingMedia(true)}
           onCanPlay={() => setIsLoadingMedia(false)}

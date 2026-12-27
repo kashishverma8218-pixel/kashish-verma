@@ -642,7 +642,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className={`sticky top-0 z-40 w-full h-14 vio-glass sm:border-b border-[var(--border-subtle)] px-2.5 sm:px-5 transition-colors items-center ${
+      className={`sticky top-0 z-40 w-full min-h-14 pt-[env(safe-area-inset-top)] vio-glass sm:border-b border-[var(--border-subtle)] px-2.5 sm:px-5 transition-colors items-center ${
         hideOnMobile ? 'hidden md:flex' : 'flex'
       }`}
     >

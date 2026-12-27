@@ -49,10 +49,12 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, backPressedCallback);
 
         if (getBridge() != null) {
+            configureWebViewSettings(getBridge().getWebView());
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public void onPageLoaded(WebView webView) {
                     pageLoaded = true;
+                    configureWebViewSettings(webView);
                     injectNativeBuildFlags(webView);
                     flushPendingDeepLink(webView);
                 }
@@ -60,6 +62,21 @@ public class MainActivity extends BridgeActivity {
         }
 
         dispatchDeepLinkIntent(getIntent());
+    }
+
+    private void configureWebViewSettings(WebView webView) {
+        if (webView == null) return;
+        android.webkit.WebSettings settings = webView.getSettings();
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        float fontScale = getResources().getConfiguration().fontScale;
+        int clampedZoom = Math.max(85, Math.min(130, Math.round(fontScale * 100f)));
+        settings.setTextZoom(clampedZoom);
+        webView.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
     }
 
     @Override
