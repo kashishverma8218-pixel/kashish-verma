@@ -27,6 +27,8 @@ import { EmptyState } from './components/EmptyState';
 import { WorkspaceHubView } from './components/workspace/WorkspaceHubView';
 import { DirectMessagesView } from './components/messages/DirectMessagesView';
 import { ShareToDmModal } from './components/messages/ShareToDmModal';
+import { CallOverlay } from './components/messages/CallOverlay';
+import { useCallManager } from './hooks/useCallManager';
 import {
   DmConversation,
   DmIncomingNotification,
@@ -206,6 +208,11 @@ function MainApp() {
   const unreadDmCount = currentUser?.uid
     ? computeTotalUnreadDmCount(dmConversations, currentUser.uid, dmBlockedUserIds)
     : 0;
+
+  const callManager = useCallManager({
+    currentUser: dmCurrentParticipant,
+    blockedUserIds: dmBlockedUserIds,
+  });
 
   // Real-time DM subscriptions (conversations, blocks, presence)
   useEffect(() => {
@@ -2899,6 +2906,7 @@ function MainApp() {
                 setInitialReelId(reelId);
                 setCurrentPage('reels');
               }}
+              onStartCall={callManager.startCall}
             />
           )}
 
@@ -3198,6 +3206,32 @@ function MainApp() {
             <div className="text-[11px] text-white/80 truncate">{dmToast.preview}</div>
           </div>
         </button>
+      )}
+
+      {/* Global WebRTC Call Overlay (incoming rings on any screen) */}
+      <CallOverlay
+        call={callManager.activeCall}
+        onAccept={() => void callManager.acceptIncomingCall()}
+        onReject={() => void callManager.rejectIncomingCall()}
+        onEnd={() => void callManager.endActiveCall()}
+        onToggleMute={callManager.toggleMute}
+        onToggleVideo={callManager.toggleVideo}
+        onToggleSpeaker={callManager.toggleSpeaker}
+        onSwitchCamera={() => void callManager.switchCamera()}
+        onDismiss={callManager.dismissCallOverlay}
+      />
+
+      {callManager.callNotice && (
+        <div
+          role="status"
+          className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] max-w-sm rounded-full px-4 py-2 text-xs font-semibold shadow-2xl border backdrop-blur-md ${
+            callManager.callNotice.tone === 'error'
+              ? 'bg-rose-600/95 text-white border-rose-300/40'
+              : 'bg-[#080D1C]/95 text-white border-[#00CFE8]/30'
+          }`}
+        >
+          {callManager.callNotice.text}
+        </div>
       )}
     </div>
   );

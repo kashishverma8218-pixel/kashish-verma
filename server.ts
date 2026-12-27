@@ -311,6 +311,58 @@ async function startServer() {
     createInfrastructureStatusHandler({ runtimeTelemetry })
   );
 
+  // 1c. Authenticated WebRTC ICE/TURN Configuration (never exposes TURN secrets in frontend code)
+  app.get(
+    '/api/rtc/ice-servers',
+    verifyFirebaseAppCheck,
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.user?.uid;
+      if (!uid) {
+        return res.status(401).json({ error: 'Authenticated Firebase user required.' });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+
+      const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+      ];
+
+      const rawTurnUrls = (process.env.TURN_URLS || '')
+        .split(',')
+        .map((u) => u.trim())
+        .filter((u) => u.startsWith('turn:') || u.startsWith('turns:'));
+
+      const parsedTtl = Number.parseInt(process.env.TURN_TTL_SECONDS || '3600', 10);
+      const ttlSeconds = Number.isFinite(parsedTtl) && parsedTtl >= 60 && parsedTtl <= 86400 ? parsedTtl : 3600;
+      const sharedSecret = (process.env.TURN_SHARED_SECRET || '').trim();
+      const staticUser = (process.env.TURN_USERNAME || '').trim();
+      const staticCred = (process.env.TURN_CREDENTIAL || '').trim();
+
+      let turnConfigured = false;
+      if (rawTurnUrls.length > 0) {
+        if (sharedSecret) {
+          // coturn REST API time-limited HMAC-SHA1 ephemeral credentials
+          const expiresUnix = Math.floor(Date.now() / 1000) + ttlSeconds;
+          const safeUid = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          const username = `${expiresUnix}:${safeUid}`;
+          const credential = crypto.createHmac('sha1', sharedSecret).update(username).digest('base64');
+          iceServers.push({ urls: rawTurnUrls, username, credential });
+          turnConfigured = true;
+        } else if (staticUser && staticCred) {
+          iceServers.push({ urls: rawTurnUrls, username: staticUser, credential: staticCred });
+          turnConfigured = true;
+        }
+      }
+
+      return res.json({
+        iceServers,
+        turnConfigured,
+        ttlSeconds,
+      });
+    }
+  );
+
   // 2. Authorized Upload Session Creation (Google Cloud Storage Resumable Upload)
   app.post(
     '/api/uploads/session',

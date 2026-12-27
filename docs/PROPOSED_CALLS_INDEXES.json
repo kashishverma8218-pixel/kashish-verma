@@ -1,0 +1,15 @@
+{
+  "_comment": "PROPOSED ONLY — The current calls query in src/services/callService.ts filters by participantIds (array-contains) only and filters status/calleeId client-side, so it works with zero composite indexes. Add the index below only if you later move status filtering into the Firestore query.",
+  "indexes": [
+    {
+      "collectionGroup": "calls",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

@@ -28,7 +28,10 @@ import {
   Play,
   AlertCircle,
   User as UserIcon,
+  Phone,
+  Video,
 } from 'lucide-react';
+import { CallMode } from '../../types/calls';
 import {
   DM_EMOJI_PICKER_LIST,
   DM_MAX_TEXT_LENGTH,
@@ -89,6 +92,11 @@ interface DirectMessagesViewProps {
   onOpenChannel: (channelId: string) => void;
   onPlayVideo: (videoId: string) => void;
   onPlayReel: (reelId: string) => void;
+  onStartCall?: (params: {
+    conversationId: string;
+    callee: DmParticipantProfile;
+    mode: CallMode;
+  }) => void;
 }
 
 type InboxTab = 'primary' | 'requests' | 'unread';
@@ -113,6 +121,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   onOpenChannel,
   onPlayVideo,
   onPlayReel,
+  onStartCall,
 }) => {
   const [inboxTab, setInboxTab] = useState<InboxTab>('primary');
   const [searchQuery, setSearchQuery] = useState('');
@@ -131,6 +140,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [callMenuOpen, setCallMenuOpen] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<{ url: string; kind: 'image' | 'video' } | null>(null);
 
   const [newChatOpen, setNewChatOpen] = useState(false);
@@ -154,8 +164,24 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const callMenuRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const lastTypingSentRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!callMenuOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (callMenuRef.current && !callMenuRef.current.contains(e.target as Node)) {
+        setCallMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [callMenuOpen]);
 
   const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
     setToast({ text, tone });
@@ -886,16 +912,91 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   </button>
                 </div>
 
-                {/* Thread menu */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setHeaderMenuOpen((v) => !v)}
-                    aria-label="Conversation options"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
-                  >
-                    <MoreVertical className="h-5 w-5" />
-                  </button>
+                {/* Instagram-style Call Menu + Thread Menu */}
+                <div className="flex items-center gap-1 shrink-0">
+                  {onStartCall && !isOtherBlocked && !isIncomingRequest && (
+                    <div ref={callMenuRef} className="relative">
+                      <button
+                        type="button"
+                        disabled={!isOnline}
+                        onClick={() => {
+                          setHeaderMenuOpen(false);
+                          setCallMenuOpen((v) => !v);
+                        }}
+                        aria-label={`Call ${otherParticipant.name}`}
+                        aria-expanded={callMenuOpen}
+                        title={isOnline ? 'Audio or Video Call' : 'Reconnect to place a call'}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-45 transition-colors cursor-pointer"
+                      >
+                        <Phone className="h-[19px] w-[19px]" />
+                      </button>
+
+                      {callMenuOpen && (
+                        <div
+                          role="menu"
+                          aria-label="Call options"
+                          className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setCallMenuOpen(false);
+                              onStartCall({
+                                conversationId: selectedConv.id,
+                                callee: otherParticipant,
+                                mode: 'video',
+                              });
+                            }}
+                            className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer"
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white">
+                              <Video className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-[var(--ink)]">Video Call</div>
+                              <div className="text-[10px] text-[var(--ink-medium)]">Start a video call</div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setCallMenuOpen(false);
+                              onStartCall({
+                                conversationId: selectedConv.id,
+                                callee: otherParticipant,
+                                mode: 'audio',
+                              });
+                            }}
+                            className="mt-0.5 flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer"
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]">
+                              <Phone className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-[var(--ink)]">Audio Call</div>
+                              <div className="text-[10px] text-[var(--ink-medium)]">Start a voice call</div>
+                            </div>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCallMenuOpen(false);
+                        setHeaderMenuOpen((v) => !v);
+                      }}
+                      aria-label="Conversation options"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
+                    >
+                      <MoreVertical className="h-5 w-5" />
+                    </button>
                   {headerMenuOpen && (
                     <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs">
                       {otherParticipant.channelId && (
@@ -969,6 +1070,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                       </button>
                     </div>
                   )}
+                  </div>
                 </div>
               </div>
 
