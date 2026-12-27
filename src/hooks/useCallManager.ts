@@ -8,6 +8,7 @@ import {
   CallUiPhase,
 } from '../types/calls';
 import { DmParticipantProfile } from '../types/messages';
+import { CallEffectEvent } from '../types/callEffects';
 import {
   acceptCallDoc,
   addIceCandidateDoc,
@@ -52,6 +53,7 @@ interface UseCallManagerParams {
 export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerParams) {
   const [activeCall, setActiveCall] = useState<ActiveCallSnapshot | null>(null);
   const [callNotice, setCallNotice] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
+  const [remoteEffectEvent, setRemoteEffectEvent] = useState<CallEffectEvent | null>(null);
 
   const controllerRef = useRef<WebRtcCallController | null>(null);
   const activeCallIdRef = useRef<string | null>(null);
@@ -307,6 +309,11 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           onLocalIceCandidate: (candidate) => {
             void addIceCandidateDoc(callId, 'caller', candidate).catch(() => {});
           },
+          onEffectEvent: (evt) => {
+            if (activeCallIdRef.current === callId) {
+              setRemoteEffectEvent({ ...evt });
+            }
+          },
         });
         controllerRef.current = controller;
 
@@ -423,6 +430,11 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
         onLocalIceCandidate: (candidate) => {
           void addIceCandidateDoc(incoming.id, 'callee', candidate).catch(() => {});
         },
+        onEffectEvent: (evt) => {
+          if (activeCallIdRef.current === incoming.id) {
+            setRemoteEffectEvent({ ...evt });
+          }
+        },
       });
       controllerRef.current = controller;
 
@@ -497,16 +509,27 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     }
   }, [showNotice]);
 
+  const sendEffectEvent = useCallback((event: CallEffectEvent): boolean => {
+    return controllerRef.current?.sendEffectEvent(event) ?? false;
+  }, []);
+
+  const replaceAudioTrack = useCallback(async (track: MediaStreamTrack | null): Promise<void> => {
+    await controllerRef.current?.replaceAudioTrack(track);
+  }, []);
+
   const dismissCallOverlay = useCallback(() => {
     cleanupTransport();
     activeCallIdRef.current = null;
     incomingDocRef.current = null;
+    setRemoteEffectEvent(null);
     setActiveCall(null);
   }, [cleanupTransport]);
 
   return {
     activeCall,
     callNotice,
+    remoteEffectEvent,
+    localUserId: currentUser?.uid || null,
     startCall,
     acceptIncomingCall,
     rejectIncomingCall,
@@ -515,6 +538,8 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     toggleVideo,
     toggleSpeaker,
     switchCamera,
+    sendEffectEvent,
+    replaceAudioTrack,
     dismissCallOverlay,
   };
 }

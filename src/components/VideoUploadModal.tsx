@@ -2810,7 +2810,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             <DollarSign className="h-4 w-4 text-emerald-500 shrink-0" />
                             <div>
                               <div className="text-xs font-semibold">{t('upload.monetization', 'Enable Monetization')}</div>
-                              <div className="text-[11px] text-[var(--ink-medium)]">Earn 30% creator ad & Super Thanks revenue split</div>
+                              <div className="text-[11px] text-[var(--ink-medium)]">Earn from eligible videos &amp; viewer support</div>
                             </div>
                           </div>
                           <button

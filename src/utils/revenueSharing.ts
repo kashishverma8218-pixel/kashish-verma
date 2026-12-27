@@ -68,17 +68,40 @@ export interface WithdrawalRequestRecord {
   updatedAt: number;
 }
 
+export interface CreatorLedgerEntry {
+  id: string;
+  creatorUid: string;
+  sourceType: 'ad_revenue' | 'reels_bonus' | 'membership' | 'manual_adjustment';
+  settlementStatus?: LedgerSettlementStatus;
+  mediaId?: string;
+  mediaType?: 'video' | 'reel';
+  mediaTitle?: string;
+  creatorShareUsd: number;
+  netEarningsUsd?: number;
+  note?: string;
+  createdAt: number;
+}
+
+export interface CreatorMediaEarningsBreakdownItem {
+  mediaId: string;
+  mediaType: 'video' | 'reel';
+  title: string;
+  creatorShareUsd: number;
+  netEarningsUsd?: number;
+  pendingUsd: number;
+  availableUsd: number;
+  entriesCount: number;
+  lastUpdatedAt: number;
+}
+
 export interface MonetizationSummaryResponse {
   creatorUid: string;
   minimumWithdrawalUsd: number;
-  splitRatio: { creatorPercent: number; platformPercent: number };
   verifiedLedger: {
     storageAvailable: boolean;
     storageNote?: string | null;
-    grossEarnedUsd: number;
     creatorNetUsd: number;
     totalEarningsUsd?: number;
-    platformShareUsd: number;
     pendingLedgerUsd?: number;
     pendingWithdrawalsUsd?: number;
     pendingEarningsUsd?: number;
@@ -88,8 +111,8 @@ export interface MonetizationSummaryResponse {
     lifetimePaidUsd?: number;
     videoEarningsUsd?: number;
     reelsEarningsUsd?: number;
-    mediaBreakdown?: MediaEarningsBreakdownItem[];
-    entries: RevenueLedgerEntry[];
+    mediaBreakdown?: CreatorMediaEarningsBreakdownItem[];
+    entries: CreatorLedgerEntry[];
   };
   payoutProfile: PayoutProfile | null;
   withdrawalRequests: WithdrawalRequestRecord[];

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Phone,
   PhoneOff,
@@ -11,14 +11,46 @@ import {
   SwitchCamera,
   CheckCircle2,
   WifiOff,
+  Sparkles,
+  Eye,
+  EyeOff,
   X,
 } from 'lucide-react';
 import { ActiveCallSnapshot } from '../../hooks/useCallManager';
 import { formatCallDuration } from '../../services/callHelpers';
 import { DEFAULT_AVATAR_URL } from '../../utils/defaultAssets';
+import {
+  CallEffectEvent,
+  CallEffectsState,
+  DEFAULT_CALL_EFFECTS_STATE,
+  FloatingOverlayItem,
+  GESTURE_PRESETS,
+  GestureId,
+  PinnedStickerItem,
+  REACTION_PRESETS,
+  ReactionId,
+} from '../../types/callEffects';
+import {
+  buildCssFilterString,
+  countActiveEffects,
+  getActiveEffectSummaryLabel,
+  getAutoFrameScale,
+  getBackgroundBlurPx,
+  shouldUseLowPowerFallback,
+} from '../../services/callEffectsHelpers';
+import { CallAudioEffectsEngine } from '../../services/callAudioEffects';
+import { CallEffectsTray } from './CallEffectsTray';
+import {
+  ArOverlayLayer,
+  BackgroundAmbienceLayer,
+  FloatingReactionsLayer,
+  ScreenEdgeAmbientPulse,
+} from './CallEffectsOverlays';
 
 interface CallOverlayProps {
   call: ActiveCallSnapshot | null;
+  remoteEffectEvent?: CallEffectEvent | null;
+  localUserId?: string | null;
   onAccept: () => void;
   onReject: () => void;
   onEnd: () => void;
@@ -26,11 +58,15 @@ interface CallOverlayProps {
   onToggleVideo: () => void;
   onToggleSpeaker: () => void;
   onSwitchCamera: () => void;
+  onSendEffectEvent?: (event: CallEffectEvent) => boolean;
+  onReplaceAudioTrack?: (track: MediaStreamTrack | null) => Promise<void>;
   onDismiss: () => void;
 }
 
 export const CallOverlay: React.FC<CallOverlayProps> = ({
   call,
+  remoteEffectEvent = null,
+  localUserId = null,
   onAccept,
   onReject,
   onEnd,
@@ -38,11 +74,29 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
   onToggleVideo,
   onToggleSpeaker,
   onSwitchCamera,
+  onSendEffectEvent,
+  onReplaceAudioTrack,
   onDismiss,
 }) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
+  const audioEngineRef = useRef<CallAudioEffectsEngine | null>(null);
+  const lastRemoteEventTsRef = useRef<number>(0);
+
+  const [effectsOpen, setEffectsOpen] = useState(false);
+  const [effectState, setEffectState] = useState<CallEffectsState>(DEFAULT_CALL_EFFECTS_STATE);
+  const [floatingItems, setFloatingItems] = useState<FloatingOverlayItem[]>([]);
+  const [pinnedSticker, setPinnedSticker] = useState<PinnedStickerItem | null>(null);
+  const [waveActive, setWaveActive] = useState(false);
+  const [speakerVolume, setSpeakerVolume] = useState(0);
+  const [pulseColor, setPulseColor] = useState('#00CFE8');
+  const [bgError, setBgError] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [batteryInfo, setBatteryInfo] = useState<{ level: number | null; charging: boolean | null }>({
+    level: null,
+    charging: null,
+  });
 
   const isVideo = call?.mode === 'video';
   const isIncoming = call?.phase === 'incoming';
@@ -56,11 +110,71 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       call.remoteStream.getVideoTracks().some((t) => t.readyState === 'live')
   );
 
+  // Detect OS prefers-reduced-motion & low battery status
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const handler = (evt: MediaQueryListEvent) => setReducedMotion(evt.matches);
+    mq.addEventListener?.('change', handler);
+    return () => mq.removeEventListener?.('change', handler);
+  }, []);
+
+  useEffect(() => {
+    const nav = navigator as unknown as {
+      getBattery?: () => Promise<{
+        level: number;
+        charging: boolean;
+        addEventListener: (t: string, cb: () => void) => void;
+        removeEventListener: (t: string, cb: () => void) => void;
+      }>;
+    };
+    if (!nav.getBattery) return;
+    let active = true;
+    let batteryObj: Awaited<ReturnType<NonNullable<typeof nav.getBattery>>> | null = null;
+    const sync = () => {
+      if (!active || !batteryObj) return;
+      setBatteryInfo({ level: batteryObj.level, charging: batteryObj.charging });
+    };
+    nav
+      .getBattery()
+      .then((bat) => {
+        if (!active) return;
+        batteryObj = bat;
+        sync();
+        bat.addEventListener('levelchange', sync);
+        bat.addEventListener('chargingchange', sync);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      batteryObj?.removeEventListener('levelchange', sync);
+      batteryObj?.removeEventListener('chargingchange', sync);
+    };
+  }, []);
+
+  const deviceMemory =
+    typeof navigator !== 'undefined'
+      ? (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? null
+      : null;
+
+  const fallback = useMemo(
+    () =>
+      shouldUseLowPowerFallback({
+        reducedMotion,
+        batteryLevel: batteryInfo.level,
+        charging: batteryInfo.charging,
+        deviceMemory,
+      }),
+    [reducedMotion, batteryInfo.level, batteryInfo.charging, deviceMemory]
+  );
+
+  // Bind local & remote media streams
   useEffect(() => {
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = call?.localStream || null;
     }
-  }, [call?.localStream, call?.mode, call?.phase]);
+  }, [call?.localStream, call?.mode, call?.phase, effectState.splitMode, effectState.spotlightLocal]);
 
   useEffect(() => {
     if (remoteVideoRef.current) {
@@ -72,13 +186,297 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       remoteAudioRef.current.volume = call?.isSpeakerOn === false ? 0.3 : 1;
       void remoteAudioRef.current.play().catch(() => {});
     }
-  }, [call?.remoteStream, call?.isSpeakerOn, call?.phase, hasRemoteVideo]);
+  }, [call?.remoteStream, call?.isSpeakerOn, call?.phase, hasRemoteVideo, effectState.splitMode]);
+
+  // Attach local Web Audio API effects processor & speaker volume meter when call stream is live
+  useEffect(() => {
+    const stream = call?.localStream;
+    if (!stream || isEnded || !stream.getAudioTracks().length) {
+      audioEngineRef.current?.dispose();
+      audioEngineRef.current = null;
+      setSpeakerVolume(0);
+      return;
+    }
+    const engine = new CallAudioEffectsEngine();
+    audioEngineRef.current = engine;
+    const processedTrack = engine.attach(
+      stream,
+      effectState.rawBypass ? 'raw' : effectState.audioMode,
+      (lvl) => {
+        setSpeakerVolume(lvl);
+      }
+    );
+    if (processedTrack && onReplaceAudioTrack && !effectState.rawBypass && effectState.audioMode !== 'raw') {
+      void onReplaceAudioTrack(processedTrack);
+    }
+    return () => {
+      engine.dispose();
+      if (audioEngineRef.current === engine) {
+        audioEngineRef.current = null;
+      }
+    };
+  }, [call?.localStream, isEnded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Update Web Audio mode live without rebuilding AudioContext
+  useEffect(() => {
+    const targetMode = effectState.rawBypass ? 'raw' : effectState.audioMode;
+    audioEngineRef.current?.setMode(targetMode);
+    if (effectState.rawBypass || targetMode === 'raw') {
+      void onReplaceAudioTrack?.(null);
+    }
+  }, [effectState.audioMode, effectState.rawBypass, onReplaceAudioTrack]);
+
+  // Reset call effects & revoke custom background blob when call ends/closes
+  useEffect(() => {
+    if (!call || call.phase === 'ended') {
+      setEffectsOpen(false);
+      setFloatingItems([]);
+      setPinnedSticker(null);
+      setWaveActive(false);
+      setBgError(null);
+      setEffectState((prev) => {
+        if (prev.customBackgroundUrl && prev.customBackgroundUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(prev.customBackgroundUrl);
+        }
+        return DEFAULT_CALL_EFFECTS_STATE;
+      });
+    }
+  }, [call?.callId, call?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const spawnFloatingItem = useCallback(
+    (item: Omit<FloatingOverlayItem, 'id' | 'createdAt' | 'xPercent'>) => {
+      const id = `${item.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const xPercent = 18 + Math.round(Math.random() * 64);
+      const next: FloatingOverlayItem = { ...item, id, xPercent, createdAt: Date.now() };
+      setPulseColor(item.color);
+      setFloatingItems((prev) => [...prev.slice(-8), next]);
+      window.setTimeout(() => {
+        setFloatingItems((prev) => prev.filter((x) => x.id !== id));
+      }, item.durationMs + 150);
+    },
+    []
+  );
+
+  const displayReaction = useCallback(
+    (reactionId: ReactionId, fromPeer = false) => {
+      const preset = REACTION_PRESETS.find((r) => r.id === reactionId);
+      if (!preset) return;
+      spawnFloatingItem({
+        kind: 'reaction',
+        emoji: preset.emoji,
+        color: preset.color,
+        label: fromPeer ? `${call?.peer.name || 'Peer'} · ${preset.label}` : preset.label,
+        durationMs: fallback.lowPower ? 1800 : 2600,
+        fromPeer,
+      });
+    },
+    [spawnFloatingItem, fallback.lowPower, call?.peer.name]
+  );
+
+  const displayGesture = useCallback(
+    (gestureId: GestureId, fromPeer = false) => {
+      const preset = GESTURE_PRESETS.find((g) => g.id === gestureId);
+      if (!preset) return;
+      if (gestureId === 'wave') {
+        setWaveActive(true);
+        window.setTimeout(() => setWaveActive(false), 2200);
+      }
+      const bursts = fallback.lowPower || gestureId === 'wave' ? 1 : 3;
+      for (let i = 0; i < bursts; i += 1) {
+        window.setTimeout(() => {
+          spawnFloatingItem({
+            kind: 'gesture',
+            emoji: preset.emoji,
+            color: preset.color,
+            label: preset.effectLabel,
+            durationMs: fallback.lowPower ? 1800 : 2500 + i * 250,
+            fromPeer,
+          });
+        }, i * 160);
+      }
+    },
+    [spawnFloatingItem, fallback.lowPower]
+  );
+
+  const displaySticker = useCallback((emoji: string, senderLabel: string) => {
+    const id = `stk-${Date.now()}`;
+    const expiresAt = Date.now() + 5000;
+    setPinnedSticker({ id, emoji, senderLabel, expiresAt });
+    window.setTimeout(() => {
+      setPinnedSticker((prev) => (prev?.id === id ? null : prev));
+    }, 5000);
+  }, []);
+
+  // Consume live peer effect events from WebRTC DataChannel
+  useEffect(() => {
+    if (!remoteEffectEvent || remoteEffectEvent.ts <= lastRemoteEventTsRef.current) return;
+    lastRemoteEventTsRef.current = remoteEffectEvent.ts;
+    if (remoteEffectEvent.type === 'reaction') {
+      displayReaction(remoteEffectEvent.reaction, true);
+    } else if (remoteEffectEvent.type === 'gesture') {
+      displayGesture(remoteEffectEvent.gesture, true);
+    } else if (remoteEffectEvent.type === 'sticker') {
+      displaySticker(remoteEffectEvent.emoji, call?.peer.name || 'Peer');
+    } else if (remoteEffectEvent.type === 'layout') {
+      setEffectState((prev) => ({
+        ...prev,
+        splitMode: remoteEffectEvent.splitMode,
+      }));
+    }
+  }, [remoteEffectEvent, displayReaction, displayGesture, displaySticker, call?.peer.name]);
+
+  const handleUpdateEffects = useCallback((patch: Partial<CallEffectsState>) => {
+    setBgError(null);
+    setEffectState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleResetAllEffects = useCallback(() => {
+    setBgError(null);
+    setEffectState((prev) => {
+      if (prev.customBackgroundUrl && prev.customBackgroundUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.customBackgroundUrl);
+      }
+      return DEFAULT_CALL_EFFECTS_STATE;
+    });
+  }, []);
+
+  const handleTriggerReaction = useCallback(
+    (id: ReactionId) => {
+      displayReaction(id, false);
+      if (localUserId) {
+        onSendEffectEvent?.({ type: 'reaction', reaction: id, senderId: localUserId, ts: Date.now() });
+      }
+    },
+    [displayReaction, localUserId, onSendEffectEvent]
+  );
+
+  const handleTriggerGesture = useCallback(
+    (id: GestureId) => {
+      displayGesture(id, false);
+      if (localUserId) {
+        onSendEffectEvent?.({ type: 'gesture', gesture: id, senderId: localUserId, ts: Date.now() });
+      }
+    },
+    [displayGesture, localUserId, onSendEffectEvent]
+  );
+
+  const handleDropSticker = useCallback(
+    (emoji: string) => {
+      displaySticker(emoji, 'You');
+      if (localUserId) {
+        onSendEffectEvent?.({ type: 'sticker', emoji, senderId: localUserId, ts: Date.now() });
+      }
+    },
+    [displaySticker, localUserId, onSendEffectEvent]
+  );
+
+  const handleToggleSpotlight = useCallback(() => {
+    setEffectState((prev) => {
+      const nextSpotlight = !prev.spotlightLocal;
+      if (localUserId) {
+        onSendEffectEvent?.({
+          type: 'layout',
+          spotlight: nextSpotlight,
+          splitMode: prev.splitMode,
+          senderId: localUserId,
+          ts: Date.now(),
+        });
+      }
+      return { ...prev, spotlightLocal: nextSpotlight, rawBypass: false };
+    });
+  }, [localUserId, onSendEffectEvent]);
+
+  const handleToggleSplitMode = useCallback(() => {
+    setEffectState((prev) => {
+      const nextSplit = !prev.splitMode;
+      if (localUserId) {
+        onSendEffectEvent?.({
+          type: 'layout',
+          spotlight: prev.spotlightLocal,
+          splitMode: nextSplit,
+          senderId: localUserId,
+          ts: Date.now(),
+        });
+      }
+      return { ...prev, splitMode: nextSplit, rawBypass: false };
+    });
+  }, [localUserId, onSendEffectEvent]);
+
+  const cssFilter = useMemo(
+    () => buildCssFilterString(effectState, fallback.lowPower),
+    [effectState, fallback.lowPower]
+  );
+  const autoFrameScale = getAutoFrameScale(effectState.autoFraming, effectState.rawBypass);
+  const bgBlurPx = getBackgroundBlurPx(
+    effectState.background,
+    effectState.intensity,
+    effectState.rawBypass,
+    fallback.lowPower
+  );
+  const activeCount = countActiveEffects(effectState);
+  const effectChipLabel = getActiveEffectSummaryLabel(effectState);
 
   if (!call) return null;
 
   const subLabel = isConnected
     ? formatCallDuration(call.durationSeconds)
     : call.statusText;
+
+  const localVideoTransform = `${call.facingMode === 'user' ? 'scaleX(-1) ' : ''}scale(${autoFrameScale})`;
+
+  const renderLocalPreviewFrame = (containerClass: string) => (
+    <div className={containerClass}>
+      <BackgroundAmbienceLayer
+        background={effectState.background}
+        solidColor={effectState.solidStudioColor}
+        customUrl={effectState.customBackgroundUrl}
+        intensity={effectState.intensity}
+        rawBypass={effectState.rawBypass}
+        lowPower={fallback.lowPower}
+        mode="frame"
+      />
+      <video
+        ref={localVideoRef}
+        autoPlay
+        playsInline
+        muted
+        style={{
+          filter: cssFilter !== 'none' ? cssFilter : undefined,
+          transform: localVideoTransform,
+        }}
+        className={`h-full w-full object-cover transition-transform duration-300 ${
+          call.isVideoOff ? 'opacity-0' : 'opacity-100'
+        }`}
+      />
+      {bgBlurPx > 0 && !call.isVideoOff && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backdropFilter: `blur(${bgBlurPx}px)`,
+            WebkitBackdropFilter: `blur(${bgBlurPx}px)`,
+            maskImage: 'radial-gradient(ellipse at center, transparent 42%, black 88%)',
+            WebkitMaskImage: 'radial-gradient(ellipse at center, transparent 42%, black 88%)',
+          }}
+          aria-hidden="true"
+        />
+      )}
+      <ArOverlayLayer
+        overlay={effectState.arOverlay}
+        intensity={effectState.intensity}
+        rawBypass={effectState.rawBypass}
+        lowPower={fallback.lowPower}
+      />
+      {call.isVideoOff && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#0F172D] text-white/70">
+          <VideoOff className="h-6 w-6" />
+          <span className="text-[10px] font-medium">Camera off</span>
+        </div>
+      )}
+      {effectState.spotlightLocal && !effectState.rawBypass && (
+        <div className="pointer-events-none absolute inset-0 border-2 border-[#00CFE8] shadow-[inset_0_0_24px_rgba(0,207,232,0.35)]" />
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -90,8 +488,35 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       {/* Hidden audio sink for voice-only calls and consistent speaker control */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
-      {/* Background ambient glow or full-bleed remote video */}
-      {hasRemoteVideo ? (
+      {/* Active Speaker / Reaction Screen-Edge Ambient Pulse */}
+      <ScreenEdgeAmbientPulse
+        volume={speakerVolume}
+        accentColor={pulseColor}
+        lowPower={fallback.lowPower}
+      />
+
+      {/* Live Floating Reactions, Gestures & Pinned Sticker Drop */}
+      <FloatingReactionsLayer
+        items={floatingItems}
+        pinnedSticker={pinnedSticker}
+        waveActive={waveActive}
+        lowPower={fallback.lowPower}
+      />
+
+      {/* Background ambient glow, Split View, or full-bleed remote video */}
+      {isVideo && effectState.splitMode && hasRemoteVideo && !isIncoming && !isEnded ? (
+        <div className="absolute inset-0 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#080D1C] p-1">
+          <div className="relative overflow-hidden rounded-2xl bg-[#0F172D]">
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="h-full w-full object-cover"
+            />
+          </div>
+          {renderLocalPreviewFrame('relative overflow-hidden rounded-2xl bg-[#0F172D]')}
+        </div>
+      ) : hasRemoteVideo ? (
         <video
           ref={remoteVideoRef}
           autoPlay
@@ -103,6 +528,17 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
           <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-[#155EEF]/35 blur-3xl" />
           <div className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-[#713BFF]/30 blur-3xl" />
           <div className="absolute -bottom-24 left-1/3 h-80 w-80 rounded-full bg-[#00CFE8]/20 blur-3xl" />
+          {!isVideo && (
+            <BackgroundAmbienceLayer
+              background={effectState.background}
+              solidColor={effectState.solidStudioColor}
+              customUrl={effectState.customBackgroundUrl}
+              intensity={effectState.intensity}
+              rawBypass={effectState.rawBypass}
+              lowPower={fallback.lowPower}
+              mode="ambient"
+            />
+          )}
         </div>
       )}
 
@@ -111,8 +547,8 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#080D1C]/90 via-[#080D1C]/50 to-transparent" />
 
       {/* Top Bar */}
-      <div className="relative z-10 flex items-center justify-between px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="relative z-20 flex items-center justify-between gap-2 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <div className="flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white/90 border border-white/15">
             {isReconnecting ? (
               <WifiOff className="h-3.5 w-3.5 text-amber-300" />
@@ -128,6 +564,23 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
               {formatCallDuration(call.durationSeconds)}
             </span>
           )}
+          {/* Active Effect On-Screen Indicator with One-Tap Bypass to Raw Feed */}
+          {!isIncoming && !isEnded && (activeCount > 0 || effectState.rawBypass) && (
+            <button
+              type="button"
+              onClick={() => handleUpdateEffects({ rawBypass: !effectState.rawBypass })}
+              aria-label={effectState.rawBypass ? 'Re-enable call effects' : 'Bypass effects to raw feed'}
+              title={effectState.rawBypass ? 'Tap to re-enable effects' : 'Tap to preview raw feed'}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md border cursor-pointer transition-colors ${
+                effectState.rawBypass
+                  ? 'bg-amber-500/20 border-amber-300/40 text-amber-200'
+                  : 'bg-[#155EEF]/35 border-[#00CFE8]/45 text-white'
+              }`}
+            >
+              {effectState.rawBypass ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3 text-[#00CFE8]" />}
+              <span>{effectChipLabel}</span>
+            </button>
+          )}
         </div>
 
         {isEnded && (
@@ -142,26 +595,18 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
         )}
       </div>
 
-      {/* Floating PiP Local Video Preview (for outgoing/active video calls) */}
-      {isVideo && !isIncoming && !isEnded && (
-        <div className="absolute right-4 top-20 z-20 h-40 w-28 sm:h-48 sm:w-32 overflow-hidden rounded-2xl border border-white/25 bg-[#0F172D] shadow-2xl">
-          <video
-            ref={localVideoRef}
-            autoPlay
-            playsInline
-            muted
-            className={`h-full w-full object-cover ${call.facingMode === 'user' ? 'scale-x-[-1]' : ''} ${
-              call.isVideoOff ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
-          {call.isVideoOff && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#0F172D] text-white/70">
-              <VideoOff className="h-6 w-6" />
-              <span className="text-[10px] font-medium">Camera off</span>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Floating PiP Local Video Preview (hidden when Split View renders both side-by-side) */}
+      {isVideo &&
+        !isIncoming &&
+        !isEnded &&
+        !(effectState.splitMode && hasRemoteVideo) &&
+        renderLocalPreviewFrame(
+          `absolute right-4 top-20 z-20 overflow-hidden rounded-2xl border border-white/25 bg-[#0F172D] shadow-2xl transition-all duration-300 ${
+            effectState.spotlightLocal
+              ? 'h-52 w-36 sm:h-64 sm:w-44'
+              : 'h-40 w-28 sm:h-48 sm:w-32'
+          }`
+        )}
 
       {/* Center Peer Identity (always visible for audio/ringing/ended/no-remote-video) */}
       {!hasRemoteVideo && (
@@ -203,8 +648,8 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       )}
 
       {/* Remote video overlay name badge when connected */}
-      {hasRemoteVideo && (
-        <div className="relative z-10 mt-auto px-5 pb-4">
+      {hasRemoteVideo && !effectsOpen && (
+        <div className="relative z-10 mt-auto px-5 pb-2">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-sm font-bold">
             <span>{call.peer.name}</span>
             {call.peer.verified && <CheckCircle2 className="h-4 w-4 text-[#00CFE8]" />}
@@ -215,8 +660,34 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
         </div>
       )}
 
+      {/* Background upload validation toast */}
+      {bgError && (
+        <div className="relative z-30 mx-auto mb-2 max-w-sm rounded-full bg-rose-600/90 px-4 py-1.5 text-[11px] font-semibold text-white shadow-xl">
+          {bgError}
+        </div>
+      )}
+
+      {/* Translucent Glassmorphic Half-Sheet Effects Tray (without leaving/shrinking call) */}
+      {!isIncoming && !isEnded && (
+        <CallEffectsTray
+          isOpen={effectsOpen}
+          isVideoCall={isVideo}
+          state={effectState}
+          lowPowerReason={fallback.reason}
+          onClose={() => setEffectsOpen(false)}
+          onUpdate={handleUpdateEffects}
+          onResetAll={handleResetAllEffects}
+          onTriggerReaction={handleTriggerReaction}
+          onTriggerGesture={handleTriggerGesture}
+          onDropSticker={handleDropSticker}
+          onToggleSpotlight={handleToggleSpotlight}
+          onToggleSplitMode={handleToggleSplitMode}
+          onBgError={setBgError}
+        />
+      )}
+
       {/* Bottom Controls Dock */}
-      <div className="relative z-20 px-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-4">
+      <div className="relative z-20 px-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-2">
         {isIncoming ? (
           <div className="mx-auto flex max-w-xs items-center justify-around">
             <button
@@ -254,13 +725,13 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
             </button>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-md items-center justify-center gap-3 sm:gap-4 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 px-4 py-3 shadow-2xl">
+          <div className="mx-auto flex max-w-lg items-center justify-center gap-2.5 sm:gap-3.5 rounded-full bg-white/10 backdrop-blur-xl border border-white/15 px-3.5 py-2.5 shadow-2xl">
             <button
               type="button"
               onClick={onToggleMute}
               aria-label={call.isAudioMuted ? 'Unmute microphone' : 'Mute microphone'}
               title={call.isAudioMuted ? 'Unmute' : 'Mute'}
-              className={`flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
+              className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
                 call.isAudioMuted ? 'bg-white text-[#080D1C]' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
@@ -272,7 +743,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
               onClick={onToggleSpeaker}
               aria-label={call.isSpeakerOn ? 'Turn speaker off' : 'Turn speaker on'}
               title={call.isSpeakerOn ? 'Speaker on' : 'Speaker quiet'}
-              className={`flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
+              className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
                 call.isSpeakerOn ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-white text-[#080D1C]'
               }`}
             >
@@ -286,7 +757,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
                   onClick={onToggleVideo}
                   aria-label={call.isVideoOff ? 'Turn camera on' : 'Turn camera off'}
                   title={call.isVideoOff ? 'Camera on' : 'Camera off'}
-                  className={`flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
+                  className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
                     call.isVideoOff ? 'bg-white text-[#080D1C]' : 'bg-white/15 hover:bg-white/25 text-white'
                   }`}
                 >
@@ -298,7 +769,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
                   onClick={onSwitchCamera}
                   aria-label="Switch camera"
                   title="Switch camera"
-                  className="flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-all cursor-pointer active:scale-95"
+                  className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-all cursor-pointer active:scale-95"
                 >
                   <SwitchCamera className="h-5 w-5" />
                 </button>
@@ -307,10 +778,30 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
 
             <button
               type="button"
+              onClick={() => setEffectsOpen((prev) => !prev)}
+              aria-label="Call effects and reactions"
+              aria-expanded={effectsOpen}
+              title="Effects"
+              className={`relative flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
+                effectsOpen || activeCount > 0
+                  ? 'bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white ring-2 ring-[#00CFE8]/70 shadow-lg shadow-[#155EEF]/40'
+                  : 'bg-white/15 hover:bg-white/25 text-white'
+              }`}
+            >
+              <Sparkles className="h-5 w-5" />
+              {activeCount > 0 && !effectState.rawBypass && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#00CFE8] text-[9px] font-black text-[#080D1C]">
+                  {activeCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={onEnd}
               aria-label="End call"
               title="End call"
-              className="flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/50 transition-all cursor-pointer active:scale-95"
+              className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/50 transition-all cursor-pointer active:scale-95"
             >
               <PhoneOff className="h-5 w-5" />
             </button>

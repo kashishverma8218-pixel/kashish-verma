@@ -840,17 +840,40 @@ export function createManagementRouter(): express.Router {
           mediaTitlesById,
         });
 
+        const sanitizedCreatorMediaBreakdown = (computed.mediaBreakdown || []).map((m) => ({
+          mediaId: m.mediaId,
+          mediaType: m.mediaType,
+          title: m.title,
+          creatorShareUsd: m.creatorShareUsd,
+          netEarningsUsd: m.creatorShareUsd,
+          pendingUsd: m.pendingUsd,
+          availableUsd: m.availableUsd,
+          entriesCount: m.entriesCount,
+          lastUpdatedAt: m.lastUpdatedAt,
+        }));
+
+        const sanitizedCreatorEntries = ledgerEntries.map((entry: any) => ({
+          id: entry.id,
+          creatorUid: entry.creatorUid,
+          sourceType: entry.sourceType,
+          settlementStatus: entry.settlementStatus,
+          mediaId: entry.mediaId,
+          mediaType: entry.mediaType,
+          mediaTitle: entry.mediaTitle,
+          creatorShareUsd: Number(entry.creatorShareUsd ?? 0),
+          netEarningsUsd: Number(entry.creatorShareUsd ?? 0),
+          note: entry.note,
+          createdAt: entry.createdAt,
+        }));
+
         return res.json({
           creatorUid: uid,
           minimumWithdrawalUsd: MIN_WITHDRAWAL_USD,
-          splitRatio: { creatorPercent: 30, platformPercent: 70 },
           verifiedLedger: {
             storageAvailable: ledgerStorageAvailable,
             storageNote: ledgerStorageNote,
-            grossEarnedUsd: computed.grossEarnedUsd,
             creatorNetUsd: computed.creatorNetUsd,
             totalEarningsUsd: computed.totalEarningsUsd,
-            platformShareUsd: computed.platformShareUsd,
             pendingLedgerUsd: computed.pendingLedgerUsd,
             pendingWithdrawalsUsd: computed.pendingWithdrawalsUsd,
             pendingEarningsUsd: computed.pendingEarningsUsd,
@@ -860,8 +883,8 @@ export function createManagementRouter(): express.Router {
             lifetimePaidUsd: computed.lifetimePaidUsd,
             videoEarningsUsd: computed.videoEarningsUsd,
             reelsEarningsUsd: computed.reelsEarningsUsd,
-            mediaBreakdown: computed.mediaBreakdown,
-            entries: ledgerEntries,
+            mediaBreakdown: sanitizedCreatorMediaBreakdown,
+            entries: sanitizedCreatorEntries,
           },
           payoutProfile,
           withdrawalRequests: computed.sanitizedWithdrawals,

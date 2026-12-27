@@ -395,7 +395,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-center justify-between p-3.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:bg-[var(--card-hover)] transition-colors">
                   <div>
                     <div className="text-xs font-semibold text-[var(--ink)]">Channel Monetization &amp; Ledger</div>
-                    <div className="text-[11px] text-[var(--ink-medium)]">Track 30% creator payouts &amp; verified ledger in Studio</div>
+                    <div className="text-[11px] text-[var(--ink-medium)]">Track your earnings &amp; payout history in Studio</div>
                   </div>
                   <span className="text-xs font-bold text-[#155EEF] dark:text-[#00CFE8]">
                     {currentUser ? 'Available in Studio' : 'Sign in required'}

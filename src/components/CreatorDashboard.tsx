@@ -53,7 +53,6 @@ import { sanitizePlayableVideoUrl } from '../services/streamingService';
 import { formatViews, formatSubscribers } from '../utils/formatters';
 import { EditVideoModal } from './EditVideoModal';
 import {
-  calculateRevenueSplit,
   estimateEarningsFromViews,
   formatUsdCurrency,
   MIN_WITHDRAWAL_THRESHOLD_USD,
@@ -119,7 +118,6 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
   const [isOwnerAdmin, setIsOwnerAdmin] = useState(false);
 
   // Server-backed Monetization & Payout State
-  const [calcEarningsInput, setCalcEarningsInput] = useState<number>(3500);
   const [monetizationSummary, setMonetizationSummary] = useState<MonetizationSummaryResponse | null>(null);
   const [monetizationLoading, setMonetizationLoading] = useState(false);
   const [monetizationError, setMonetizationError] = useState<string | null>(null);
@@ -1549,7 +1547,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         </div>
       )}
 
-      {/* TAB 6: SERVER-BACKED MONETIZATION LEDGER & PARTNER PROGRAM (30% Creator / 70% Platform Split) */}
+      {/* TAB 6: SERVER-BACKED CREATOR EARNINGS & PARTNER PROGRAM */}
       {activeTab === 'monetization' && (() => {
         const numericWatchHours = Number(totalWatchHours) || 0;
         const publicUploadsCount =
@@ -1571,8 +1569,8 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           .filter((r) => r.monetizationEnabled !== false)
           .reduce((acc, r) => acc + (r.views || 0), 0);
 
-        const projectedWatchSplit = estimateEarningsFromViews(monetizedVideoViews, 2.5);
-        const projectedReelsSplit = estimateEarningsFromViews(monetizedReelViews, 0.45);
+        const projectedWatchEst = estimateEarningsFromViews(monetizedVideoViews, 2.5);
+        const projectedReelsEst = estimateEarningsFromViews(monetizedReelViews, 0.45);
         const ledger = monetizationSummary?.verifiedLedger;
         const availableBalanceUsd = ledger?.availableBalanceUsd ?? 0;
         const totalEarningsUsd = ledger?.totalEarningsUsd ?? ledger?.creatorNetUsd ?? 0;
@@ -1580,8 +1578,6 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         const pendingLedgerUsd = ledger?.pendingLedgerUsd ?? 0;
         const pendingWithdrawalsUsd = ledger?.pendingWithdrawalsUsd ?? 0;
         const lifetimePaidUsd = ledger?.lifetimePaidUsd ?? 0;
-        const verifiedGrossUsd = ledger?.grossEarnedUsd ?? 0;
-        const verifiedPlatformUsd = ledger?.platformShareUsd ?? 0;
         const videoEarningsUsd = ledger?.videoEarningsUsd ?? 0;
         const reelsEarningsUsd = ledger?.reelsEarningsUsd ?? 0;
         const mediaBreakdownMap = new Map(
@@ -1589,7 +1585,6 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         );
         const payoutThresholdUsd = monetizationSummary?.minimumWithdrawalUsd ?? MIN_WITHDRAWAL_THRESHOLD_USD;
         const payoutThresholdPct = Math.min(100, Math.round((availableBalanceUsd / payoutThresholdUsd) * 100));
-        const calcSplit = calculateRevenueSplit(calcEarningsInput);
 
         const unifiedItems = [
           ...channelVideos.map((v) => ({
@@ -1666,9 +1661,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                      {t('monetization.subtitle', 'Track verified earnings, video & reels revenue split & payouts')} ·{' '}
-                      <strong className="text-[#155EEF] dark:text-[#00CFE8]">30% Creator</strong> /{' '}
-                      <strong className="text-[#713BFF] dark:text-[#A78BFA]">70% VIO Owner</strong>.
+                      {t('monetization.subtitle', 'Track your verified earnings, available balance, and payout history.')}
                     </p>
                   </div>
                 </div>
@@ -1703,14 +1696,14 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-[var(--ink-faint)] bg-[var(--surface)] p-5">
                 <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]">
-                  <span>Total Earnings (30%)</span>
+                  <span>Your Earnings</span>
                   <TrendingUp className="h-4 w-4 text-[#713BFF]" />
                 </div>
                 <div className="mt-2 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
                   {formatUsdCurrency(totalEarningsUsd)}
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                  Gross {formatUsdCurrency(verifiedGrossUsd)} · 70% VIO: {formatUsdCurrency(verifiedPlatformUsd)}
+                  Total verified credited earnings
                 </p>
               </div>
 
@@ -1762,13 +1755,13 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <div>
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
                     <Play className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
-                    <span>Verified Long Videos Earnings (30%)</span>
+                    <span>Long Videos Earnings</span>
                   </div>
                   <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
                     {formatUsdCurrency(videoEarningsUsd)}
                   </div>
                   <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                    {channelVideos.length} videos · Advisory est: {projectedWatchSplit.formattedCreatorShare} ({monetizedVideoViews.toLocaleString()} views)
+                    {channelVideos.length} videos · Est: {projectedWatchEst.formattedCreatorShare} ({monetizedVideoViews.toLocaleString()} views)
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#155EEF]/10 px-3 py-2 text-right">
@@ -1783,13 +1776,13 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                 <div>
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]">
                     <Clapperboard className="h-4 w-4 text-[#713BFF] dark:text-[#A78BFA]" />
-                    <span>Verified Reels Earnings (30%)</span>
+                    <span>Reels Earnings</span>
                   </div>
                   <div className="mt-1.5 text-2xl font-black font-mono tabular-nums text-[var(--ink)]">
                     {formatUsdCurrency(reelsEarningsUsd)}
                   </div>
                   <p className="mt-1 text-[11px] text-[var(--ink-medium)] tabular-nums">
-                    {channelReels.length} reels · Advisory est: {projectedReelsSplit.formattedCreatorShare} ({monetizedReelViews.toLocaleString()} views)
+                    {channelReels.length} reels · Est: {projectedReelsEst.formattedCreatorShare} ({monetizedReelViews.toLocaleString()} views)
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#713BFF]/10 px-3 py-2 text-right">
@@ -1811,7 +1804,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       Partner Program Eligibility Milestones
                     </h3>
                     <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                      Unlock Fan Funding at 500 followers and full Watch & Reels Ad Sharing at 1,000 followers.
+                      Unlock Fan Funding at 500 followers and Watch &amp; Reels monetization at 1,000 followers.
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-500 shrink-0">
@@ -2171,10 +2164,10 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                           </div>
                           <div className="text-right font-mono tabular-nums shrink-0">
                             <div className={`font-black ${isPendingEntry ? 'text-amber-500' : 'text-emerald-500'}`}>
-                              +{formatUsdCurrency(entry.creatorShareUsd)}
+                              +{formatUsdCurrency(entry.netEarningsUsd ?? entry.creatorShareUsd)}
                             </div>
                             <div className="text-[11px] text-[var(--ink-medium)]">
-                              Gross {formatUsdCurrency(entry.grossUsd)}
+                              {isPendingEntry ? 'Pending credit' : 'Credited'}
                             </div>
                           </div>
                         </div>
@@ -2187,7 +2180,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-[var(--ink-faint)] flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
-                    Withdrawal Status & History ({filteredWithdrawals.length})
+                    Payout History ({filteredWithdrawals.length})
                   </h3>
                   <div className="flex items-center gap-1">
                     {[
@@ -2265,96 +2258,15 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
               </div>
             </div>
 
-            {/* Interactive Revenue Split Simulator (Advisory Only) */}
-            <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--ink-faint)]">
-                <div>
-                  <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
-                    Interactive Revenue Split Simulator (30% Creator / 70% Platform)
-                  </h3>
-                  <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Projection tool only — calculate creator (30%) and platform (70%) shares for any gross amount.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {[500, 1500, 3500, 10000, 25000].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setCalcEarningsInput(amt)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer ${
-                        calcEarningsInput === amt
-                          ? 'bg-[#155EEF] text-white'
-                          : 'bg-[var(--bg)] hover:bg-[var(--card-hover)] border border-[var(--ink-faint)] text-[var(--ink)]'
-                      }`}
-                    >
-                      ${amt.toLocaleString()}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                <div>
-                  <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
-                    Simulated Gross Revenue (USD)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-2.5 text-[var(--ink-medium)] font-bold">$</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="50"
-                      value={calcEarningsInput}
-                      onChange={(e) => setCalcEarningsInput(Math.max(0, parseFloat(e.target.value) || 0))}
-                      className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] pl-8 pr-4 py-2 text-base sm:text-sm font-mono font-bold tabular-nums text-[var(--ink)] focus:border-[#155EEF] focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="mt-4 space-y-1.5">
-                    <div className="flex justify-between text-xs font-bold tabular-nums">
-                      <span className="text-[#155EEF] dark:text-[#00CFE8]">
-                        Creator Share: 30% ({calcSplit.formattedCreatorShare})
-                      </span>
-                      <span className="text-[var(--ink-medium)]">
-                        VIO Owner: 70% ({calcSplit.formattedPlatformShare})
-                      </span>
-                    </div>
-                    <div className="h-3 w-full rounded-full bg-[var(--bg)] border border-[var(--ink-faint)] overflow-hidden flex">
-                      <div style={{ width: '30%' }} className="h-full bg-[#155EEF] transition-all duration-300" />
-                      <div style={{ width: '70%' }} className="h-full bg-[#713BFF]/60 transition-all duration-300" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-[var(--bg)] p-4 border border-[var(--ink-faint)] space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1 border-b border-[var(--ink-faint)]">
-                    <span className="text-[var(--ink-medium)]">Simulated Gross:</span>
-                    <span className="font-mono font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedTotal}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-[var(--ink-faint)] text-[#155EEF] dark:text-[#00CFE8]">
-                    <span className="font-semibold">Creator Share (30%):</span>
-                    <span className="font-mono font-black tabular-nums">{calcSplit.formattedCreatorShare}</span>
-                  </div>
-                  <div className="flex justify-between py-1 text-[var(--ink-medium)]">
-                    <span>VIO Owner Share (70%):</span>
-                    <span className="font-mono font-bold tabular-nums text-[var(--ink)]">{calcSplit.formattedPlatformShare}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* Video-wise & Reels-wise Earnings + Monetization Controls Table */}
             <div className="rounded-3xl border border-[var(--ink-faint)] bg-[var(--surface)] overflow-hidden">
               <div className="p-5 border-b border-[var(--ink-faint)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-[var(--ink)]">
-                    Video-wise & Reels-wise Verified Earnings & Controls
+                    Video-wise &amp; Reels-wise Earnings &amp; Controls
                   </h3>
                   <p className="text-xs text-[var(--ink-medium)] mt-0.5">
-                    Server-verified 30% creator earnings per upload alongside advisory RPM estimates and monetization toggles.
+                    Your verified earnings per upload alongside estimated earnings and monetization toggles.
                   </p>
                 </div>
 
@@ -2387,24 +2299,22 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                       <th className="p-3.5 pl-5">Content</th>
                       <th className="p-3.5">Format</th>
                       <th className="p-3.5 text-right">Views</th>
-                      <th className="p-3.5 text-right">Verified Gross</th>
-                      <th className="p-3.5 text-right text-[#155EEF] dark:text-[#00CFE8]">Verified 30%</th>
-                      <th className="p-3.5 text-right">Est. RPM Split</th>
+                      <th className="p-3.5 text-right text-[#155EEF] dark:text-[#00CFE8]">Your Earnings</th>
+                      <th className="p-3.5 text-right">Est. Earnings</th>
                       <th className="p-3.5 pr-5 text-right">Monetization</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--ink-faint)]">
                     {unifiedItems.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-8 text-center text-xs text-[var(--ink-medium)]">
-                          No videos or reels uploaded yet. Publish content to track per-upload monetization.
+                        <td colSpan={6} className="p-8 text-center text-xs text-[var(--ink-medium)]">
+                          No videos or reels uploaded yet. Publish content to track per-upload earnings.
                         </td>
                       </tr>
                     ) : (
                       unifiedItems.map((item) => {
-                        const vSplit = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
-                        const verifiedGross = item.verifiedMedia?.grossUsd ?? 0;
-                        const verifiedCreator = item.verifiedMedia?.creatorShareUsd ?? 0;
+                        const vEst = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
+                        const verifiedCreator = item.verifiedMedia?.netEarningsUsd ?? item.verifiedMedia?.creatorShareUsd ?? 0;
                         return (
                           <tr key={`${item.kind}-${item.id}`} className="hover:bg-[var(--card-hover)] transition-colors">
                             <td className="p-3.5 pl-5">
@@ -2440,14 +2350,11 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                             <td className="p-3.5 text-right font-mono tabular-nums text-[var(--ink-medium)]">
                               {item.views.toLocaleString()}
                             </td>
-                            <td className="p-3.5 text-right font-mono font-bold tabular-nums text-[var(--ink)]">
-                              {formatUsdCurrency(verifiedGross)}
-                            </td>
                             <td className="p-3.5 text-right font-mono font-black tabular-nums text-emerald-500">
                               {formatUsdCurrency(verifiedCreator)}
                             </td>
                             <td className="p-3.5 text-right font-mono font-medium tabular-nums text-[var(--ink-medium)]">
-                              {vSplit.formattedCreatorShare}
+                              {vEst.formattedCreatorShare}
                             </td>
                             <td className="p-3.5 pr-5 text-right">
                               <button

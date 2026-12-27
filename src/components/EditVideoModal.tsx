@@ -225,7 +225,7 @@ export const EditVideoModal: React.FC<EditVideoModalProps> = ({
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] px-3.5 py-2.5 sm:mt-5">
               <div>
                 <div className="text-xs font-bold text-[var(--ink)]">Monetization</div>
-                <div className="text-[10px] text-[var(--ink-medium)]">Creator 30% revenue active</div>
+                <div className="text-[10px] text-[var(--ink-medium)]">Monetization active</div>
               </div>
               <button
                 type="button"

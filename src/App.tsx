@@ -3211,6 +3211,8 @@ function MainApp() {
       {/* Global WebRTC Call Overlay (incoming rings on any screen) */}
       <CallOverlay
         call={callManager.activeCall}
+        remoteEffectEvent={callManager.remoteEffectEvent}
+        localUserId={callManager.localUserId}
         onAccept={() => void callManager.acceptIncomingCall()}
         onReject={() => void callManager.rejectIncomingCall()}
         onEnd={() => void callManager.endActiveCall()}
@@ -3218,6 +3220,8 @@ function MainApp() {
         onToggleVideo={callManager.toggleVideo}
         onToggleSpeaker={callManager.toggleSpeaker}
         onSwitchCamera={() => void callManager.switchCamera()}
+        onSendEffectEvent={callManager.sendEffectEvent}
+        onReplaceAudioTrack={callManager.replaceAudioTrack}
         onDismiss={callManager.dismissCallOverlay}
       />
 

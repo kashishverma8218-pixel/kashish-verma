@@ -25,6 +25,8 @@ import {
   SerializedIceCandidate,
 } from '../types/calls';
 import { DmParticipantProfile } from '../types/messages';
+import { CallEffectEvent } from '../types/callEffects';
+import { sanitizeEffectEvent } from './callEffectsHelpers';
 import {
   buildDefaultIceServers,
   canStartCall,
@@ -271,6 +273,7 @@ export interface WebRtcCallbacks {
   onRemoteStream: (stream: MediaStream) => void;
   onConnectionState: (state: 'connecting' | 'connected' | 'reconnecting' | 'failed') => void;
   onLocalIceCandidate: (candidate: RTCIceCandidate) => void;
+  onEffectEvent?: (event: CallEffectEvent) => void;
 }
 
 /**
@@ -282,6 +285,7 @@ export interface WebRtcCallbacks {
  */
 export class WebRtcCallController {
   private pc: RTCPeerConnection | null = null;
+  private effectChannel: RTCDataChannel | null = null;
   private localStream: MediaStream | null = null;
   private remoteStream: MediaStream | null = null;
   private pendingCandidates: RTCIceCandidateInit[] = [];
@@ -392,12 +396,59 @@ export class WebRtcCallController {
 
     pc.oniceconnectionstatechange = handleStateChange;
     pc.onconnectionstatechange = handleStateChange;
+    pc.ondatachannel = (event) => {
+      if (event.channel.label === 'vio-effects') {
+        this.bindEffectChannel(event.channel);
+      }
+    };
 
     return local;
   }
 
+  private bindEffectChannel(channel: RTCDataChannel): void {
+    this.effectChannel = channel;
+    channel.onmessage = (evt) => {
+      if (this.disposed || typeof evt.data !== 'string') return;
+      try {
+        const parsed = sanitizeEffectEvent(JSON.parse(evt.data));
+        if (parsed) this.callbacks.onEffectEvent?.(parsed);
+      } catch {
+        // ignore malformed peer payloads
+      }
+    };
+  }
+
+  sendEffectEvent(event: CallEffectEvent): boolean {
+    if (!this.effectChannel || this.effectChannel.readyState !== 'open') return false;
+    try {
+      this.effectChannel.send(JSON.stringify(event));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async replaceAudioTrack(nextTrack: MediaStreamTrack | null): Promise<void> {
+    if (!this.pc || this.disposed) return;
+    const sender = this.pc.getSenders().find((s) => s.track?.kind === 'audio');
+    if (!sender) return;
+    const target = nextTrack || this.localStream?.getAudioTracks()[0] || null;
+    if (!target) return;
+    try {
+      await sender.replaceTrack(target);
+    } catch {
+      // keep existing track if replaceTrack is unsupported on this runtime
+    }
+  }
+
   async createOffer(): Promise<RTCSessionDescriptionInit> {
     if (!this.pc) throw new Error('Peer connection not initialized.');
+    try {
+      const channel = this.pc.createDataChannel('vio-effects', { ordered: true });
+      this.bindEffectChannel(channel);
+    } catch {
+      // DataChannel is optional for older WebViews
+    }
     const offer = await this.pc.createOffer({
       offerToReceiveAudio: true,
       offerToReceiveVideo: Boolean(this.localStream?.getVideoTracks().length),
@@ -525,11 +576,21 @@ export class WebRtcCallController {
       this.remoteStream.getTracks().forEach((track) => track.stop());
       this.remoteStream = null;
     }
+    if (this.effectChannel) {
+      try {
+        this.effectChannel.onmessage = null;
+        this.effectChannel.close();
+      } catch {
+        // already closed
+      }
+      this.effectChannel = null;
+    }
     if (this.pc) {
       this.pc.ontrack = null;
       this.pc.onicecandidate = null;
       this.pc.oniceconnectionstatechange = null;
       this.pc.onconnectionstatechange = null;
+      this.pc.ondatachannel = null;
       try {
         this.pc.close();
       } catch {
