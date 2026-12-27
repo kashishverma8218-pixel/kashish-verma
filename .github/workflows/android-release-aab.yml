@@ -118,13 +118,21 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Run full unit, architecture & security tests
+        run: npm run test:all
+
       - name: Build production web bundle
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_CDN_BASE_URL: ${{ secrets.VITE_CDN_BASE_URL }}
+          VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
+          VITE_ADMOB_BANNER_AD_UNIT_ID: ${{ secrets.VITE_ADMOB_BANNER_AD_UNIT_ID }}
+          VITE_ADMOB_USE_TEST_ADS: 'false'
         run: |
           rm -rf dist
           npm run build
           rm -rf dist/downloads
+          test -f dist/app-ads.txt
 
       - name: Sync web assets to Capacitor Android
         env:
@@ -132,6 +140,9 @@ jobs:
         run: |
           npx cap copy android
           test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/app-ads.txt
+          grep -q '@capacitor-community/admob' android/app/src/main/assets/capacitor.plugins.json
+          grep -q ':capacitor-community-admob' android/capacitor.settings.gradle
 
       - name: Decode Firebase google-services.json
         env:
@@ -160,6 +171,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_AD_UNIT_ID: ${{ secrets.ADMOB_BANNER_AD_UNIT_ID }}
         run: |
           cd android
           chmod +x gradlew

@@ -588,11 +588,12 @@ function MainApp() {
     };
   }, []);
 
-  // Show adaptive AdMob banner strictly on Home screen when no player, sheet, or modal is obstructing
+  // Show adaptive AdMob banner strictly on Home screen when no player, call, sheet, or modal is obstructing
   const shouldShowHomeAdBanner =
     currentPage === 'home' &&
     !showSplash &&
     !miniplayerVideo &&
+    !callManager.activeCall &&
     !mobileMenuOpen &&
     !mobileCreateSheetOpen &&
     !isCreateOpen &&

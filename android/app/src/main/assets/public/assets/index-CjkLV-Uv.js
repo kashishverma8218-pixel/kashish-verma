@@ -25177,7 +25177,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-CMW4ACEN.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-D2M_0ReX.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -119287,7 +119287,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-CWR-zDXB.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-D3wVMsDd.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -129738,7 +129738,7 @@ function MainApp() {
 			removeHomeBanner();
 		};
 	}, []);
-	const shouldShowHomeAdBanner = currentPage === "home" && !showSplash && !miniplayerVideo && !mobileMenuOpen && !mobileCreateSheetOpen && !isCreateOpen && !isAuthOpen && !isProfileOpen && !isFiltersOpen && !isInfoOpen && !isShortcutsOpen && !isSettingsOpen;
+	const shouldShowHomeAdBanner = currentPage === "home" && !showSplash && !miniplayerVideo && !callManager.activeCall && !mobileMenuOpen && !mobileCreateSheetOpen && !isCreateOpen && !isAuthOpen && !isProfileOpen && !isFiltersOpen && !isInfoOpen && !isShortcutsOpen && !isSettingsOpen;
 	(0, import_react.useEffect)(() => {
 		if (!shouldShowHomeAdBanner) {
 			hideHomeBanner();
