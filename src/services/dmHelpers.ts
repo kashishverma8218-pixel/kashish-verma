@@ -162,13 +162,19 @@ export function formatPresenceLabel(
   presence: DmPresenceSettings | null,
   now = Date.now()
 ): { online: boolean; text: string } {
-  if (!presence || !presence.showActivityStatus) {
+  if (!presence || presence.showActivityStatus === false) {
+    return { online: false, text: '' };
+  }
+  const allowOnline = presence.showOnlineStatus !== false;
+  const allowLastActive = presence.showLastActive !== false;
+  if (!allowOnline && !allowLastActive) {
     return { online: false, text: '' };
   }
   if (presence.online && now - presence.lastSeen < DM_ONLINE_WINDOW_MS) {
+    if (!allowOnline) return { online: false, text: '' };
     return { online: true, text: 'Active now' };
   }
-  if (!presence.lastSeen) return { online: false, text: '' };
+  if (!allowLastActive || !presence.lastSeen) return { online: false, text: '' };
   const diffMs = Math.max(0, now - presence.lastSeen);
   const diffMin = Math.floor(diffMs / 60_000);
   if (diffMin < 1) return { online: false, text: 'Active just now' };
@@ -178,6 +184,33 @@ export function formatPresenceLabel(
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return { online: false, text: `Active ${diffDay}d ago` };
   return { online: false, text: '' };
+}
+
+export function canUserSendMessageRequest(
+  recipientPrivacy: DmPresenceSettings | null,
+  isRecipientFollowingSender: boolean,
+  recipientName = 'This user'
+): { allowed: true } | { allowed: false; reason: string } {
+  if (!recipientPrivacy) return { allowed: true };
+  if (recipientPrivacy.allowMessageRequests === 'none') {
+    return {
+      allowed: false,
+      reason: `${recipientName} is not accepting new message requests right now.`,
+    };
+  }
+  if (recipientPrivacy.allowMessageRequests === 'following' && !isRecipientFollowingSender) {
+    return {
+      allowed: false,
+      reason: `${recipientName} only accepts messages from people they follow.`,
+    };
+  }
+  if (recipientPrivacy.allowUnknownRequests === false && !isRecipientFollowingSender) {
+    return {
+      allowed: false,
+      reason: `${recipientName} has disabled message requests from unknown users.`,
+    };
+  }
+  return { allowed: true };
 }
 
 export function formatMessagePreview(type: DmMessageType | 'unsent' | 'none', text: string): string {
@@ -242,8 +275,13 @@ export function createDefaultPresence(uid: string): DmPresenceSettings {
     online: true,
     lastSeen: Date.now(),
     showActivityStatus: true,
+    showOnlineStatus: true,
+    showLastActive: true,
+    showTypingIndicators: true,
     showReadReceipts: true,
     allowMessageRequests: 'everyone',
+    allowUnknownRequests: true,
+    allowGroupInvites: 'everyone',
     dmNotificationsEnabled: true,
     updatedAt: Date.now(),
   };

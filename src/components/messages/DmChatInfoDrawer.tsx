@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Ban,
   Bell,
@@ -14,6 +15,7 @@ import {
   Search,
   Shield,
   SlidersHorizontal,
+  Trash2,
   User as UserIcon,
   UserMinus,
   Users,
@@ -51,6 +53,7 @@ interface DmChatInfoDrawerProps {
   onRequestRestrict: () => void;
   onRequestBlock: () => void;
   onRequestReport: () => void;
+  onRequestDeleteConversation: () => void;
   onStartCall?: (mode: CallMode) => void;
   onOpenImage: (url: string) => void;
   onPlayVideo: (videoId: string) => void;
@@ -79,6 +82,7 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
   onRequestRestrict,
   onRequestBlock,
   onRequestReport,
+  onRequestDeleteConversation,
   onStartCall,
   onOpenImage,
   onPlayVideo,
@@ -86,6 +90,7 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
 }) => {
   const [showThemes, setShowThemes] = useState(false);
   const [showDisappearing, setShowDisappearing] = useState(false);
+  const [pendingDisappearing, setPendingDisappearing] = useState<'24h' | '7d' | null>(null);
   const [showGroupNotice, setShowGroupNotice] = useState(false);
 
   if (!open) return null;
@@ -161,7 +166,7 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
               )}
               {isRestricted && !isBlocked && (
                 <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5">
-                  Restricted on this device
+                  Restricted (private)
                 </p>
               )}
             </div>
@@ -357,7 +362,7 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
                 />
               </button>
               {showDisappearing && (
-                <div className="px-4 pb-3.5 pt-1 space-y-2">
+                <div className="px-4 pb-3.5 pt-1 space-y-2.5">
                   <div className="grid grid-cols-3 gap-1.5">
                     {(
                       [
@@ -369,10 +374,19 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => onSelectDisappearing(opt.id)}
+                        onClick={() => {
+                          if (opt.id === 'off') {
+                            setPendingDisappearing(null);
+                            onSelectDisappearing('off');
+                          } else if (disappearingMode !== opt.id) {
+                            setPendingDisappearing(opt.id);
+                          }
+                        }}
                         className={`rounded-xl py-2 text-xs font-semibold cursor-pointer ${
                           disappearingMode === opt.id
                             ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white'
+                            : pendingDisappearing === opt.id
+                            ? 'bg-[#713BFF]/15 text-[#713BFF] dark:text-[#00CFE8] ring-1 ring-[#713BFF]/40'
                             : 'bg-[var(--surface-elevated)] text-[var(--ink-medium)] hover:text-[var(--ink)]'
                         }`}
                       >
@@ -380,10 +394,42 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
                       </button>
                     ))}
                   </div>
+                  {pendingDisappearing && (
+                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2 text-[11px] text-[var(--ink)] leading-relaxed">
+                      <div className="flex items-start gap-2 font-bold text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>Before enabling {pendingDisappearing === '24h' ? '24 hours' : '7 days'}</span>
+                      </div>
+                      <p className="text-[var(--ink-medium)]">
+                        This is currently a <strong>local preview preference only</strong>. Messages
+                        are <strong>not</strong> automatically deleted from Firestore or backups,
+                        and the other participant may still keep or screenshot them.
+                      </p>
+                      <div className="flex justify-end gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPendingDisappearing(null)}
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = pendingDisappearing;
+                            setPendingDisappearing(null);
+                            onSelectDisappearing(next);
+                          }}
+                          className="rounded-lg bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Enable preview
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <p className="text-[10px] text-[var(--ink-medium)] leading-relaxed">
-                    Device preference preview only. Server-side automatic message expiration is not
-                    yet enabled, so existing messages remain stored in Firestore until manually
-                    unsent or deleted.
+                    Device preference preview only. Server-side automatic expiration and backup
+                    purging are not enabled. Use Unsend to remove your message text for both people.
                   </p>
                 </div>
               )}
@@ -484,7 +530,24 @@ export const DmChatInfoDrawer: React.FC<DmChatInfoDrawerProps> = ({
                 </span>
                 <ChevronRight className="h-4 w-4 text-amber-500" />
               </button>
+
+              <button
+                type="button"
+                onClick={onRequestDeleteConversation}
+                className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-rose-500/10 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-3 text-xs font-bold text-rose-500">
+                  <Trash2 className="h-4 w-4" />
+                  Delete conversation for me
+                </span>
+                <ChevronRight className="h-4 w-4 text-rose-400" />
+              </button>
             </div>
+            <p className="px-1 text-[10px] text-[var(--ink-medium)] leading-relaxed">
+              Deleting hides this chat from your inbox only and does not delete the other
+              person&apos;s copy. Messages are secured by participant-only rules over TLS, not
+              end-to-end encryption.
+            </p>
           </div>
 
           {/* Shared Media */}

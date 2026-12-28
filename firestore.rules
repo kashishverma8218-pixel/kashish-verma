@@ -1455,7 +1455,7 @@ service cloud.firestore {
           'id', 'participantIds', 'participantProfiles', 'status', 'initiatorId',
           'requestAcceptedBy', 'lastMessageId', 'lastMessageText', 'lastMessageType',
           'lastMessageSenderId', 'lastMessageAt', 'unreadCounts', 'lastReadAt',
-          'lastDeliveredAt', 'typing', 'mutedBy', 'createdAt', 'updatedAt'
+          'lastDeliveredAt', 'typing', 'mutedBy', 'hiddenFor', 'createdAt', 'updatedAt'
         ])
         && d.id == conversationId
         && d.participantIds is list
@@ -1496,7 +1496,7 @@ service cloud.firestore {
           'status', 'requestAcceptedBy', 'lastMessageId', 'lastMessageText',
           'lastMessageType', 'lastMessageSenderId', 'lastMessageAt',
           'unreadCounts', 'lastReadAt', 'lastDeliveredAt', 'typing',
-          'mutedBy', 'updatedAt'
+          'mutedBy', 'hiddenFor', 'updatedAt'
         ])
         && (!changed.hasAny(['lastMessageText']) || (
           request.resource.data.lastMessageText is string
@@ -1517,6 +1517,11 @@ service cloud.firestore {
           request.resource.data.mutedBy is list
           && request.resource.data.mutedBy.toSet().difference(resource.data.mutedBy.toSet()).hasOnly([request.auth.uid])
           && resource.data.mutedBy.toSet().difference(request.resource.data.mutedBy.toSet()).hasOnly([request.auth.uid])
+        ))
+        && (!changed.hasAny(['hiddenFor']) || (
+          request.resource.data.hiddenFor is list
+          && request.resource.data.hiddenFor.size() <= 2
+          && request.resource.data.hiddenFor.toSet().difference(resource.data.get('hiddenFor', []).toSet()).hasOnly([request.auth.uid])
         ));
     }
 
@@ -1612,17 +1617,42 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.keys().hasOnly([
           'uid', 'online', 'lastSeen', 'showActivityStatus',
-          'showReadReceipts', 'allowMessageRequests',
-          'dmNotificationsEnabled', 'updatedAt'
+          'showOnlineStatus', 'showLastActive', 'showTypingIndicators',
+          'showReadReceipts', 'allowMessageRequests', 'allowUnknownRequests',
+          'allowGroupInvites', 'dmNotificationsEnabled',
+          'updatedAt'
         ])
         && (!('online' in request.resource.data) || request.resource.data.online is bool)
         && (!('lastSeen' in request.resource.data) || request.resource.data.lastSeen is int)
         && (!('showActivityStatus' in request.resource.data) || request.resource.data.showActivityStatus is bool)
+        && (!('showOnlineStatus' in request.resource.data) || request.resource.data.showOnlineStatus is bool)
+        && (!('showLastActive' in request.resource.data) || request.resource.data.showLastActive is bool)
+        && (!('showTypingIndicators' in request.resource.data) || request.resource.data.showTypingIndicators is bool)
         && (!('showReadReceipts' in request.resource.data) || request.resource.data.showReadReceipts is bool)
+        && (!('allowUnknownRequests' in request.resource.data) || request.resource.data.allowUnknownRequests is bool)
         && (!('dmNotificationsEnabled' in request.resource.data) || request.resource.data.dmNotificationsEnabled is bool)
         && (!('allowMessageRequests' in request.resource.data) || request.resource.data.allowMessageRequests in ['everyone', 'following', 'none'])
+        && (!('allowGroupInvites' in request.resource.data) || request.resource.data.allowGroupInvites in ['everyone', 'following', 'none'])
         && request.resource.data.updatedAt is int;
       allow delete: if isOwner(uid) || isAdmin();
+
+      // Strictly private per-user DM safety settings (never readable by other users)
+      match /private/{docId} {
+        allow get: if isOwner(uid) || isAdmin();
+        allow list: if false;
+        allow create, update: if isOwner(uid)
+          && docId == 'settings'
+          && request.resource.data.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'restrictedUserIds', 'updatedAt'])
+          && request.resource.data.restrictedUserIds is list
+          && request.resource.data.restrictedUserIds.size() <= 200
+          && (request.resource.data.restrictedUserIds.size() == 0 || (
+            request.resource.data.restrictedUserIds[0] is string
+            && request.resource.data.restrictedUserIds[0].size() <= 128
+          ))
+          && request.resource.data.updatedAt is int;
+        allow delete: if isOwner(uid) || isAdmin();
+      }
     }
 
     match /dmBlocks/{blockId} {

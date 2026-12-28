@@ -84,6 +84,31 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
+    // DIRECT MESSAGE ATTACHMENTS (Participant-only read/write matching dm_{uidA}_{uidB})
+    match /dmMedia/{conversationId}/{uid}/{allPaths=**} {
+      allow read: if signedIn() && (
+        conversationId.matches('^dm_' + request.auth.uid + '_[a-zA-Z0-9_-]+$')
+        || conversationId.matches('^dm_[a-zA-Z0-9_-]+_' + request.auth.uid + '$')
+        || isAdmin()
+      );
+
+      allow create, update: if isOwner(uid)
+        && (
+          conversationId.matches('^dm_' + request.auth.uid + '_[a-zA-Z0-9_-]+$')
+          || conversationId.matches('^dm_[a-zA-Z0-9_-]+_' + request.auth.uid + '$')
+        )
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.contentType != null
+        && (
+          (request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)') && request.resource.size <= 5 * 1024 * 1024)
+          || (request.resource.contentType.matches('video/(mp4|quicktime|webm|x-m4v)') && request.resource.size <= 50 * 1024 * 1024)
+          || (request.resource.contentType.matches('audio/(webm|mp4|mpeg|ogg|wav)') && request.resource.size <= 10 * 1024 * 1024)
+        );
+
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
     // DEFAULT SECURITY
     match /{allPaths=**} {
       allow read, write: if false;

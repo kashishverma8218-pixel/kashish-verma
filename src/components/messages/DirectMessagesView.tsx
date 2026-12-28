@@ -14,9 +14,7 @@ import {
   Ban,
   Flag,
   BellOff,
-  Bell,
   Shield,
-  MoreVertical,
   ArrowLeft,
   Check,
   CheckCheck,
@@ -27,8 +25,6 @@ import {
   Sparkles,
   Play,
   AlertCircle,
-  User as UserIcon,
-  UserMinus,
   Phone,
   PhoneIncoming,
   PhoneMissed,
@@ -59,6 +55,7 @@ import { CallMode, CallSessionDocument } from '../../types/calls';
 import { subscribeConversationCallHistory } from '../../services/callService';
 import { SmartZoomImage } from '../SmartZoomImage';
 import { DmChatInfoDrawer } from './DmChatInfoDrawer';
+import { DmPrivacyModal } from './DmPrivacyModal';
 import {
   DM_STICKER_LIST,
   DisappearingMode,
@@ -84,7 +81,6 @@ import {
   DmConversation,
   DmDirectoryUser,
   DmMessage,
-  DmMessageRequestSetting,
   DmParticipantProfile,
   DmPresenceSettings,
   DmReplyPreview,
@@ -95,6 +91,7 @@ import {
   blockUserDm,
   createDefaultPresence,
   declineMessageRequest,
+  deleteConversationForMe,
   deleteMessageForMe,
   deriveMessageDeliveryState,
   fetchMessageableUsers,
@@ -110,7 +107,9 @@ import {
   sendDmMessage,
   setTypingStatus,
   subscribeMessages,
+  subscribeRestrictedUsers,
   subscribeUserPresence,
+  syncRestrictedUsers,
   toggleMessageReaction,
   toggleMuteConversation,
   unblockUserDm,
@@ -186,18 +185,18 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [sharePickerTab, setSharePickerTab] = useState<'videos' | 'reels'>('videos');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<{ url: string; kind: 'image' | 'video' } | null>(null);
 
-  // Per-chat local visual customization & safety state
+  // Per-chat local visual customization & cross-device safety state
   const [chatThemeId, setChatThemeId] = useState<DmChatThemeId>('vio_classic');
   const [disappearingMode, setDisappearingMode] = useState<DisappearingMode>('off');
   const [restrictedUserIds, setRestrictedUserIds] = useState<Set<string>>(() => new Set());
   const [safetyConfirm, setSafetyConfirm] = useState<{
-    action: 'restrict' | 'unrestrict' | 'block' | 'unblock';
+    action: 'restrict' | 'unrestrict' | 'block' | 'unblock' | 'delete_conversation';
     uid: string;
     name: string;
+    conversationId?: string;
   } | null>(null);
 
   // Call history (read-only from existing calls collection)
@@ -250,7 +249,6 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const headerMenuRef = useRef<HTMLDivElement>(null);
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const lastTypingSentRef = useRef<number>(0);
@@ -263,12 +261,9 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [isFlushingQueue, setIsFlushingQueue] = useState(false);
 
   useEffect(() => {
-    if (!headerMenuOpen && !showAttachMenu) return;
+    if (!showAttachMenu) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (headerMenuOpen && headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
-        setHeaderMenuOpen(false);
-      }
-      if (showAttachMenu && attachMenuRef.current && !attachMenuRef.current.contains(e.target as Node)) {
+      if (attachMenuRef.current && !attachMenuRef.current.contains(e.target as Node)) {
         setShowAttachMenu(false);
       }
     };
@@ -278,7 +273,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
     };
-  }, [headerMenuOpen, showAttachMenu]);
+  }, [showAttachMenu]);
 
   // Adapt height to Android soft keyboard using VisualViewport API
   useEffect(() => {
@@ -297,13 +292,18 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     };
   }, []);
 
-  // Load restricted users locally per signed-in user
+  // Load & sync restricted users privately per signed-in user across devices
   useEffect(() => {
     if (!currentUser?.uid) {
       setRestrictedUserIds(new Set());
       return;
     }
-    setRestrictedUserIds(loadRestrictedUserIds(currentUser.uid));
+    const uid = currentUser.uid;
+    setRestrictedUserIds(loadRestrictedUserIds(uid));
+    return subscribeRestrictedUsers(uid, (remoteIds) => {
+      setRestrictedUserIds(remoteIds);
+      saveRestrictedUserIds(uid, remoteIds);
+    });
   }, [currentUser?.uid]);
 
   // Load per-conversation theme & disappearing preference
@@ -370,7 +370,11 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       selectedConv.initiatorId !== currentUser.uid
   );
   const isMuted = Boolean(selectedConv && currentUser && selectedConv.mutedBy?.includes(currentUser.uid));
-  const otherTyping = Boolean(currentUser && isOtherUserTyping(selectedConv, currentUser.uid));
+  const otherTyping = Boolean(
+    currentUser &&
+      otherPresence?.showTypingIndicators !== false &&
+      isOtherUserTyping(selectedConv, currentUser.uid)
+  );
   const activeTheme = useMemo(() => getDmChatTheme(chatThemeId), [chatThemeId]);
 
   // Subscribe to active conversation messages with instant offline cache + outbox hydration
@@ -588,6 +592,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     const requests: DmConversation[] = [];
     const unread: DmConversation[] = [];
     for (const c of conversations) {
+      if (c.hiddenFor?.includes(currentUser.uid)) continue;
       const other = getParticipantOtherThan(c, currentUser.uid);
       if (other && blockedUserIds.has(other.uid)) continue;
       const isReq =
@@ -677,20 +682,30 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
 
   const handleConfirmSafetyAction = useCallback(async () => {
     if (!safetyConfirm || !currentUser?.uid) return;
-    const { action, uid, name } = safetyConfirm;
+    const { action, uid, name, conversationId } = safetyConfirm;
     setSafetyConfirm(null);
     if (action === 'restrict') {
       const next = new Set(restrictedUserIds);
       next.add(uid);
       setRestrictedUserIds(next);
       saveRestrictedUserIds(currentUser.uid, next);
-      showToast(`${name} restricted on this device. Moved to Requests.`);
+      try {
+        await syncRestrictedUsers(currentUser.uid, next);
+        showToast(`${name} restricted privately and moved to Requests.`);
+      } catch {
+        showToast(`${name} restricted on this device (sync pending).`);
+      }
     } else if (action === 'unrestrict') {
       const next = new Set(restrictedUserIds);
       next.delete(uid);
       setRestrictedUserIds(next);
       saveRestrictedUserIds(currentUser.uid, next);
-      showToast(`${name} unrestricted.`);
+      try {
+        await syncRestrictedUsers(currentUser.uid, next);
+        showToast(`${name} unrestricted.`);
+      } catch {
+        showToast(`${name} unrestricted on this device (sync pending).`);
+      }
     } else if (action === 'block') {
       await blockUserDm(currentUser.uid, uid);
       setChatInfoOpen(false);
@@ -698,6 +713,15 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     } else if (action === 'unblock') {
       await unblockUserDm(currentUser.uid, uid);
       showToast(`Unblocked ${name}.`);
+    } else if (action === 'delete_conversation' && conversationId) {
+      try {
+        await deleteConversationForMe(conversationId, currentUser.uid);
+        setChatInfoOpen(false);
+        setSelectedConvId(null);
+        showToast('Conversation deleted from your inbox.');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not delete conversation.', 'error');
+      }
     }
   }, [safetyConfirm, currentUser?.uid, restrictedUserIds, showToast]);
 
@@ -844,6 +868,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       composerRef.current.style.height = `${Math.min(110, composerRef.current.scrollHeight)}px`;
     }
     if (!selectedConv || !currentUser?.uid || isOtherBlocked) return;
+    if (myPresence?.showTypingIndicators === false) return;
     const now = Date.now();
     if (value.trim() && now - lastTypingSentRef.current > 2500) {
       lastTypingSentRef.current = now;
@@ -1060,23 +1085,33 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
 
   const handleOpenPrivacyModal = () => {
     if (!currentUser) return;
-    setPrivacyDraft(myPresence || createDefaultPresence(currentUser.uid));
+    const defaults = createDefaultPresence(currentUser.uid);
+    setPrivacyDraft(myPresence ? { ...defaults, ...myPresence } : defaults);
     setPrivacyModalOpen(true);
-    setHeaderMenuOpen(false);
   };
 
   const handleSavePrivacy = async () => {
     if (!currentUser || !privacyDraft) return;
     setSavingPrivacy(true);
     try {
+      const showOnline = privacyDraft.showOnlineStatus !== false;
+      const showLastActive = privacyDraft.showLastActive !== false;
       await saveDmPresenceAndPrivacy(currentUser.uid, {
-        showActivityStatus: privacyDraft.showActivityStatus,
+        showActivityStatus: showOnline || showLastActive,
+        showOnlineStatus: showOnline,
+        showLastActive,
+        showTypingIndicators: privacyDraft.showTypingIndicators !== false,
         showReadReceipts: privacyDraft.showReadReceipts,
         allowMessageRequests: privacyDraft.allowMessageRequests,
+        allowUnknownRequests: privacyDraft.allowUnknownRequests !== false,
+        allowGroupInvites: privacyDraft.allowGroupInvites || 'everyone',
         dmNotificationsEnabled: privacyDraft.dmNotificationsEnabled,
       });
+      if (privacyDraft.showTypingIndicators === false && selectedConv) {
+        void setTypingStatus(selectedConv.id, currentUser.uid, false);
+      }
       setPrivacyModalOpen(false);
-      showToast('Messaging privacy settings saved.');
+      showToast('Privacy settings saved across your devices.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not save settings.', 'error');
     } finally {
@@ -1547,122 +1582,15 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     </>
                   )}
 
-                  <div ref={headerMenuRef} className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setHeaderMenuOpen((v) => !v)}
-                      aria-label="Conversation options"
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
-                    >
-                      <MoreVertical className="h-5 w-5" />
-                    </button>
-                    {headerMenuOpen && (
-                      <div className="absolute right-0 top-11 z-40 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            setChatInfoOpen(true);
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                        >
-                          <Info className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
-                          <span className="font-semibold">Chat Details & Media</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            setInChatSearchOpen(true);
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                        >
-                          <Search className="h-4 w-4 text-[var(--ink-medium)]" />
-                          <span>Search in Conversation</span>
-                        </button>
-                        {otherParticipant.channelId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setHeaderMenuOpen(false);
-                              onOpenChannel(otherParticipant.channelId!);
-                            }}
-                            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                          >
-                            <UserIcon className="h-4 w-4 text-[var(--ink-medium)]" />
-                            <span>View Profile</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            void toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() =>
-                              showToast(isMuted ? 'Notifications unmuted.' : 'Conversation muted.')
-                            );
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                        >
-                          {isMuted ? <Bell className="h-4 w-4 text-[var(--ink-medium)]" /> : <BellOff className="h-4 w-4 text-[var(--ink-medium)]" />}
-                          <span>{isMuted ? 'Unmute Notifications' : 'Mute Notifications'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleOpenPrivacyModal}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                        >
-                          <Shield className="h-4 w-4 text-[var(--ink-medium)]" />
-                          <span>Privacy Controls</span>
-                        </button>
-                        <div className="my-1 border-t border-[var(--border-subtle)]" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            setSafetyConfirm({
-                              action: isOtherRestricted ? 'unrestrict' : 'restrict',
-                              uid: otherParticipant.uid,
-                              name: otherParticipant.name,
-                            });
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer"
-                        >
-                          <UserMinus className="h-4 w-4 text-amber-500" />
-                          <span>{isOtherRestricted ? 'Unrestrict User' : 'Restrict User'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            setReportTarget({
-                              id: otherParticipant.uid,
-                              type: 'user',
-                              label: otherParticipant.name,
-                            });
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer"
-                        >
-                          <Flag className="h-4 w-4" />
-                          <span>Report User</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderMenuOpen(false);
-                            setSafetyConfirm({
-                              action: isOtherBlocked ? 'unblock' : 'block',
-                              uid: otherParticipant.uid,
-                              name: otherParticipant.name,
-                            });
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer"
-                        >
-                          <Ban className="h-4 w-4" />
-                          <span>{isOtherBlocked ? 'Unblock User' : 'Block User'}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setChatInfoOpen(true)}
+                    aria-label="Conversation info and privacy"
+                    title="Chat Details & Privacy"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
+                  >
+                    <Info className="h-[20px] w-[20px]" />
+                  </button>
                 </div>
               </div>
 
@@ -2599,34 +2527,36 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                                   type="button"
                                   onClick={() => {
                                     setShowAttachMenu(false);
+                                    setSharePickerTab('videos');
                                     setShowSharePicker(true);
                                   }}
                                   className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
                                 >
-                                  <Film className="h-4 w-4 text-[#713BFF]" />
-                                  <span className="font-semibold">Share VIO Video / Reel</span>
+                                  <Film className="h-4 w-4 text-[#155EEF]" />
+                                  <span className="font-semibold">Share VIO Video</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setShowAttachMenu(false);
-                                    fileInputRef.current?.click();
+                                    setSharePickerTab('reels');
+                                    setShowSharePicker(true);
                                   }}
                                   className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
                                 >
-                                  <ImageIcon className="h-4 w-4 text-[#155EEF]" />
-                                  <span className="font-semibold">Upload Photo or Video</span>
+                                  <Sparkles className="h-4 w-4 text-[#713BFF]" />
+                                  <span className="font-semibold">Share VIO Reel</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setShowAttachMenu(false);
-                                    cameraInputRef.current?.click();
+                                    setChatInfoOpen(true);
                                   }}
                                   className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
                                 >
-                                  <Camera className="h-4 w-4 text-[#00CFE8]" />
-                                  <span className="font-semibold">Take Photo or Video</span>
+                                  <Shield className="h-4 w-4 text-[#00CFE8]" />
+                                  <span className="font-semibold">Chat Details &amp; Privacy</span>
                                 </button>
                               </div>
                             )}
@@ -2838,106 +2768,17 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         </div>
       )}
 
-      {/* PRIVACY SETTINGS MODAL */}
-      {privacyModalOpen && privacyDraft && (
-        <div
-          onClick={() => setPrivacyModalOpen(false)}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 shadow-2xl space-y-5"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-[var(--ink)]">Messaging Privacy</h3>
-              <button
-                type="button"
-                onClick={() => setPrivacyModalOpen(false)}
-                className="rounded-full p-1 text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-sm">
-              <label className="flex items-center justify-between gap-3 cursor-pointer">
-                <div>
-                  <div className="font-semibold text-[var(--ink)]">Show activity status</div>
-                  <div className="text-xs text-[var(--ink-medium)]">Let others see when you are online or last seen</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacyDraft.showActivityStatus}
-                  onChange={(e) => setPrivacyDraft({ ...privacyDraft, showActivityStatus: e.target.checked })}
-                  className="h-4 w-4 accent-[#155EEF]"
-                />
-              </label>
-
-              <label className="flex items-center justify-between gap-3 cursor-pointer">
-                <div>
-                  <div className="font-semibold text-[var(--ink)]">Read receipts</div>
-                  <div className="text-xs text-[var(--ink-medium)]">Show when you have seen incoming messages</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacyDraft.showReadReceipts}
-                  onChange={(e) => setPrivacyDraft({ ...privacyDraft, showReadReceipts: e.target.checked })}
-                  className="h-4 w-4 accent-[#155EEF]"
-                />
-              </label>
-
-              <label className="flex items-center justify-between gap-3 cursor-pointer">
-                <div>
-                  <div className="font-semibold text-[var(--ink)]">Message notifications</div>
-                  <div className="text-xs text-[var(--ink-medium)]">Receive live in-app alerts for new DMs</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacyDraft.dmNotificationsEnabled}
-                  onChange={(e) => setPrivacyDraft({ ...privacyDraft, dmNotificationsEnabled: e.target.checked })}
-                  className="h-4 w-4 accent-[#155EEF]"
-                />
-              </label>
-
-              <div className="space-y-1.5">
-                <label className="block font-semibold text-[var(--ink)]">Who can send message requests</label>
-                <select
-                  value={privacyDraft.allowMessageRequests}
-                  onChange={(e) =>
-                    setPrivacyDraft({
-                      ...privacyDraft,
-                      allowMessageRequests: e.target.value as DmMessageRequestSetting,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)]"
-                >
-                  <option value="everyone">Everyone on VIO Streaming</option>
-                  <option value="following">Only people I follow</option>
-                  <option value="none">Do not receive new requests</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPrivacyModalOpen(false)}
-                className="rounded-xl border border-[var(--ink-faint)] px-4 py-2 text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={savingPrivacy}
-                onClick={() => void handleSavePrivacy()}
-                className="rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-              >
-                {savingPrivacy ? 'Saving...' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ADVANCED PRIVACY SETTINGS MODAL */}
+      <DmPrivacyModal
+        open={privacyModalOpen}
+        draft={privacyDraft}
+        blockedCount={blockedUserIds.size}
+        restrictedCount={restrictedUserIds.size}
+        saving={savingPrivacy}
+        onChange={setPrivacyDraft}
+        onClose={() => setPrivacyModalOpen(false)}
+        onSave={() => void handleSavePrivacy()}
+      />
 
       {/* UNSEND CONFIRM MODAL */}
       {unsendConfirmMsg && selectedConv && (
@@ -3079,6 +2920,14 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               label: otherParticipant.name,
             })
           }
+          onRequestDeleteConversation={() =>
+            setSafetyConfirm({
+              action: 'delete_conversation',
+              uid: otherParticipant.uid,
+              name: otherParticipant.name,
+              conversationId: selectedConv.id,
+            })
+          }
           onStartCall={
             onStartCall
               ? (mode) =>
@@ -3095,7 +2944,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         />
       )}
 
-      {/* SAFETY CONFIRMATION DIALOG (Restrict / Block / Unblock / Unrestrict) */}
+      {/* SAFETY CONFIRMATION DIALOG (Restrict / Block / Unblock / Unrestrict / Delete) */}
       {safetyConfirm && (
         <div
           onClick={() => setSafetyConfirm(null)}
@@ -3114,15 +2963,19 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 ? `Unrestrict ${safetyConfirm.name}?`
                 : safetyConfirm.action === 'block'
                 ? `Block ${safetyConfirm.name}?`
+                : safetyConfirm.action === 'delete_conversation'
+                ? 'Delete conversation?'
                 : `Unblock ${safetyConfirm.name}?`}
             </h3>
             <p className="text-xs text-[var(--ink-medium)] leading-relaxed">
               {safetyConfirm.action === 'restrict'
-                ? 'This chat moves out of your Primary inbox into Requests and silences unread badge counts on this device. No messages are deleted.'
+                ? 'This chat moves out of your Primary inbox into Requests and silences unread counts privately across your devices. They are not notified, and no messages are deleted.'
                 : safetyConfirm.action === 'unrestrict'
                 ? 'This chat will return to your Primary inbox with normal unread indicators.'
                 : safetyConfirm.action === 'block'
                 ? 'They will no longer be able to send you messages or start audio/video calls with you. You can unblock them anytime.'
+                : safetyConfirm.action === 'delete_conversation'
+                ? `Removes this conversation with ${safetyConfirm.name} from your inbox only. Their copy is not deleted, and a new message will reopen the thread.`
                 : 'They will be able to message and call you again.'}
             </p>
             <div className="flex justify-end gap-2">
@@ -3137,7 +2990,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 type="button"
                 onClick={() => void handleConfirmSafetyAction()}
                 className={`rounded-xl px-4 py-2 text-xs font-semibold text-white cursor-pointer ${
-                  safetyConfirm.action === 'block'
+                  safetyConfirm.action === 'block' || safetyConfirm.action === 'delete_conversation'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : safetyConfirm.action === 'restrict'
                     ? 'bg-amber-600 hover:bg-amber-700'
@@ -3150,6 +3003,8 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   ? 'Unrestrict'
                   : safetyConfirm.action === 'block'
                   ? 'Block'
+                  : safetyConfirm.action === 'delete_conversation'
+                  ? 'Delete'
                   : 'Unblock'}
               </button>
             </div>

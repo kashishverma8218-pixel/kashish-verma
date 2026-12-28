@@ -32,6 +32,7 @@ import {
   DmSharedContent,
 } from '../types/messages';
 import {
+  canUserSendMessageRequest,
   defaultDmRateLimiter,
   formatMessagePreview,
   getDirectConversationId,
@@ -43,6 +44,7 @@ import { Channel } from '../types/video';
 import { handleFirestoreError, OperationType } from './firebaseDatabaseService';
 
 export {
+  canUserSendMessageRequest,
   computeTotalUnreadDmCount,
   createDefaultPresence,
   defaultDmRateLimiter,
@@ -313,13 +315,15 @@ export async function getOrCreateConversation(params: {
     return { ...(existing.data() as DmConversation), id: existing.id };
   }
 
-  // Respect recipient message request privacy control
+  // Respect recipient message privacy & unknown-request settings
   const recipientPrivacy = await fetchUserPresence(recipient.uid);
-  if (recipientPrivacy?.allowMessageRequests === 'none') {
-    throw new Error(`${recipient.name} is not accepting new message requests right now.`);
-  }
-  if (recipientPrivacy?.allowMessageRequests === 'following' && !isRecipientFollowingSender) {
-    throw new Error(`${recipient.name} only accepts message requests from people they follow.`);
+  const privacyCheck = canUserSendMessageRequest(
+    recipientPrivacy,
+    isRecipientFollowingSender,
+    recipient.name
+  );
+  if (!privacyCheck.allowed) {
+    throw new Error(privacyCheck.reason);
   }
 
   const now = Date.now();
@@ -517,6 +521,7 @@ export async function sendDmMessage(params: {
       [`unreadCounts.${recipientId}`]: increment(1),
       [`unreadCounts.${params.senderId}`]: 0,
       [`typing.${params.senderId}`]: 0,
+      hiddenFor: arrayRemove(params.senderId, recipientId),
       updatedAt: now,
     });
     await batch.commit();
@@ -693,6 +698,82 @@ export async function toggleMuteConversation(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${DM_COLLECTIONS.CONVERSATIONS}/${conversationId}`);
+  }
+}
+
+/**
+ * Hides a 1-to-1 conversation from the signed-in user's inbox without destroying the
+ * other participant's copy. Any new message automatically restores the thread.
+ */
+export async function deleteConversationForMe(
+  conversationId: string,
+  uid: string
+): Promise<void> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return;
+  try {
+    await updateDoc(doc(db, DM_COLLECTIONS.CONVERSATIONS, conversationId), {
+      hiddenFor: arrayUnion(uid),
+      [`unreadCounts.${uid}`]: 0,
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${DM_COLLECTIONS.CONVERSATIONS}/${conversationId}`);
+  }
+}
+
+export function subscribeRestrictedUsers(
+  uid: string,
+  onData: (restrictedIds: Set<string>) => void
+): Unsubscribe {
+  const refDoc = doc(db, DM_COLLECTIONS.PRESENCE, uid, 'private', 'settings');
+  return onSnapshot(
+    refDoc,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { restrictedUserIds?: unknown };
+      if (Array.isArray(data.restrictedUserIds)) {
+        onData(
+          new Set(
+            data.restrictedUserIds.filter(
+              (id): id is string => typeof id === 'string' && id.length > 0 && id !== uid
+            )
+          )
+        );
+      } else {
+        onData(new Set());
+      }
+    },
+    () => {
+      // Keep cached/local state on transient read error
+    }
+  );
+}
+
+export async function syncRestrictedUsers(
+  uid: string,
+  restrictedIds: Set<string>
+): Promise<void> {
+  if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return;
+  const bounded = Array.from(restrictedIds)
+    .filter((id) => typeof id === 'string' && id.length > 0 && id !== uid)
+    .slice(0, 200);
+  const refDoc = doc(db, DM_COLLECTIONS.PRESENCE, uid, 'private', 'settings');
+  try {
+    await setDoc(
+      refDoc,
+      {
+        uid,
+        restrictedUserIds: bounded,
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${DM_COLLECTIONS.PRESENCE}/${uid}/private/settings`
+    );
   }
 }
 

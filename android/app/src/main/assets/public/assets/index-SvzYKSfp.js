@@ -25391,7 +25391,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DUonQ81O.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-m-5Spd4C.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -121875,7 +121875,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-CI1ysHxQ.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-BOqL-j_8.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -127467,9 +127467,10 @@ var DmSharedMediaPanel = ({ messages, onOpenImage, onPlayVideo, onPlayReel }) =>
 	});
 };
 // src/components/messages/DmChatInfoDrawer.tsx
-var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText, isMuted, isRestricted, isBlocked, canCall, themeId, disappearingMode, messages, onSelectTheme, onSelectDisappearing, onViewProfile, onStartSearch, onToggleMute, onOpenPrivacyControls, onRequestRestrict, onRequestBlock, onRequestReport, onStartCall, onOpenImage, onPlayVideo, onPlayReel }) => {
+var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText, isMuted, isRestricted, isBlocked, canCall, themeId, disappearingMode, messages, onSelectTheme, onSelectDisappearing, onViewProfile, onStartSearch, onToggleMute, onOpenPrivacyControls, onRequestRestrict, onRequestBlock, onRequestReport, onRequestDeleteConversation, onStartCall, onOpenImage, onPlayVideo, onPlayReel }) => {
 	const [showThemes, setShowThemes] = (0, import_react.useState)(false);
 	const [showDisappearing, setShowDisappearing] = (0, import_react.useState)(false);
+	const [pendingDisappearing, setPendingDisappearing] = (0, import_react.useState)(null);
 	const [showGroupNotice, setShowGroupNotice] = (0, import_react.useState)(false);
 	if (!open) return null;
 	const disappearingLabel = disappearingMode === "24h" ? "24 hours" : disappearingMode === "7d" ? "7 days" : "Off";
@@ -127538,7 +127539,7 @@ var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText
 								}),
 								isRestricted && !isBlocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5",
-									children: "Restricted on this device"
+									children: "Restricted (private)"
 								})
 							] }),
 							participant.channelId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -127703,32 +127704,77 @@ var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: `h-4 w-4 text-[var(--ink-medium)] transition-transform ${showDisappearing ? "rotate-90" : ""}` })]
 							}), showDisappearing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "px-4 pb-3.5 pt-1 space-y-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "grid grid-cols-3 gap-1.5",
-									children: [
-										{
-											id: "off",
-											label: "Off"
-										},
-										{
-											id: "24h",
-											label: "24 hours"
-										},
-										{
-											id: "7d",
-											label: "7 days"
-										}
-									].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => onSelectDisappearing(opt.id),
-										className: `rounded-xl py-2 text-xs font-semibold cursor-pointer ${disappearingMode === opt.id ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white" : "bg-[var(--surface-elevated)] text-[var(--ink-medium)] hover:text-[var(--ink)]"}`,
-										children: opt.label
-									}, opt.id))
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-[10px] text-[var(--ink-medium)] leading-relaxed",
-									children: "Device preference preview only. Server-side automatic message expiration is not yet enabled, so existing messages remain stored in Firestore until manually unsent or deleted."
-								})]
+								className: "px-4 pb-3.5 pt-1 space-y-2.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "grid grid-cols-3 gap-1.5",
+										children: [
+											{
+												id: "off",
+												label: "Off"
+											},
+											{
+												id: "24h",
+												label: "24 hours"
+											},
+											{
+												id: "7d",
+												label: "7 days"
+											}
+										].map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => {
+												if (opt.id === "off") {
+													setPendingDisappearing(null);
+													onSelectDisappearing("off");
+												} else if (disappearingMode !== opt.id) setPendingDisappearing(opt.id);
+											},
+											className: `rounded-xl py-2 text-xs font-semibold cursor-pointer ${disappearingMode === opt.id ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white" : pendingDisappearing === opt.id ? "bg-[#713BFF]/15 text-[#713BFF] dark:text-[#00CFE8] ring-1 ring-[#713BFF]/40" : "bg-[var(--surface-elevated)] text-[var(--ink-medium)] hover:text-[var(--ink)]"}`,
+											children: opt.label
+										}, opt.id))
+									}),
+									pendingDisappearing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2 text-[11px] text-[var(--ink)] leading-relaxed",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-start gap-2 font-bold text-amber-700 dark:text-amber-300",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "h-3.5 w-3.5 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Before enabling ", pendingDisappearing === "24h" ? "24 hours" : "7 days"] })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-[var(--ink-medium)]",
+												children: [
+													"This is currently a ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "local preview preference only" }),
+													". Messages are ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "not" }),
+													" automatically deleted from Firestore or backups, and the other participant may still keep or screenshot them."
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex justify-end gap-1.5 pt-0.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setPendingDisappearing(null),
+													className: "rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer",
+													children: "Cancel"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => {
+														const next = pendingDisappearing;
+														setPendingDisappearing(null);
+														onSelectDisappearing(next);
+													},
+													className: "rounded-lg bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer",
+													children: "Enable preview"
+												})]
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[10px] text-[var(--ink-medium)] leading-relaxed",
+										children: "Device preference preview only. Server-side automatic expiration and backup purging are not enabled. Use Unsend to remove your message text for both people."
+									})
+								]
 							})] }),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
@@ -127779,51 +127825,67 @@ var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-							className: "px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]",
-							children: "Privacy & Safety"
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--border-subtle)]",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: onRequestRestrict,
-									className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[var(--card-hover)]/60 transition-colors cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "flex items-center gap-3 text-xs font-bold text-[var(--ink)]",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserMinus, { className: "h-4 w-4 text-amber-500" }),
-											isRestricted ? "Unrestrict" : "Restrict",
-											" ",
-											participant.name
-										]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-[var(--ink-medium)]" })]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: onRequestBlock,
-									className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-rose-500/10 transition-colors cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "flex items-center gap-3 text-xs font-bold text-rose-500",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" }),
-											isBlocked ? "Unblock" : "Block",
-											" ",
-											participant.name
-										]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-rose-400" })]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: onRequestReport,
-									className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-amber-500/10 transition-colors cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "flex items-center gap-3 text-xs font-bold text-amber-600 dark:text-amber-400",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-4 w-4" }), "Report conversation or user"]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-amber-500" })]
-								})
-							]
-						})]
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "px-1 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-medium)]",
+								children: "Privacy & Safety"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--border-subtle)]",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: onRequestRestrict,
+										className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-[var(--card-hover)]/60 transition-colors cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "flex items-center gap-3 text-xs font-bold text-[var(--ink)]",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserMinus, { className: "h-4 w-4 text-amber-500" }),
+												isRestricted ? "Unrestrict" : "Restrict",
+												" ",
+												participant.name
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-[var(--ink-medium)]" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: onRequestBlock,
+										className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-rose-500/10 transition-colors cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "flex items-center gap-3 text-xs font-bold text-rose-500",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" }),
+												isBlocked ? "Unblock" : "Block",
+												" ",
+												participant.name
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-rose-400" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: onRequestReport,
+										className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-amber-500/10 transition-colors cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "flex items-center gap-3 text-xs font-bold text-amber-600 dark:text-amber-400",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-4 w-4" }), "Report conversation or user"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-amber-500" })]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: onRequestDeleteConversation,
+										className: "w-full flex items-center justify-between px-4 py-3 text-left hover:bg-rose-500/10 transition-colors cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "flex items-center gap-3 text-xs font-bold text-rose-500",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-4 w-4" }), "Delete conversation for me"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-4 w-4 text-rose-400" })]
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "px-1 text-[10px] text-[var(--ink-medium)] leading-relaxed",
+								children: "Deleting hides this chat from your inbox only and does not delete the other person's copy. Messages are secured by participant-only rules over TLS, not end-to-end encryption."
+							})
+						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2",
@@ -127845,6 +127907,326 @@ var DmChatInfoDrawer = ({ open, onClose, participant, peerOnline, peerStatusText
 					})
 				]
 			})]
+		})
+	});
+};
+// src/components/messages/DmPrivacyModal.tsx
+var SwitchRow = ({ title, description, checked, onToggle }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+	type: "button",
+	role: "switch",
+	"aria-checked": checked,
+	onClick: () => onToggle(!checked),
+	className: "w-full flex items-center justify-between gap-4 py-3 text-left cursor-pointer group",
+	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "min-w-0",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "text-sm font-semibold text-[var(--ink)]",
+			children: title
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "text-xs text-[var(--ink-medium)] leading-snug mt-0.5",
+			children: description
+		})]
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		className: `relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${checked ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF]" : "bg-[var(--ink-faint)]"}`,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-[22px]" : "translate-x-[3px]"}` })
+	})]
+});
+var AUDIENCE_OPTIONS = [
+	{
+		value: "everyone",
+		label: "Everyone",
+		hint: "Anyone on VIO"
+	},
+	{
+		value: "following",
+		label: "Followers",
+		hint: "Only people you follow"
+	},
+	{
+		value: "none",
+		label: "Nobody",
+		hint: "Block new requests"
+	}
+];
+var DmPrivacyModal = ({ open, draft, blockedCount, restrictedCount, saving, onChange, onClose, onSave }) => {
+	if (!open || !draft) return null;
+	const showOnline = draft.showOnlineStatus !== false && draft.showActivityStatus !== false;
+	const showLastActive = draft.showLastActive !== false && draft.showActivityStatus !== false;
+	const showTyping = draft.showTypingIndicators !== false;
+	const allowUnknown = draft.allowUnknownRequests !== false;
+	const groupInvites = draft.allowGroupInvites || "everyone";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		onClick: onClose,
+		className: "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-[2px] p-0 sm:p-4",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			role: "dialog",
+			"aria-modal": "true",
+			"aria-label": "Advanced DM Privacy Settings",
+			onClick: (e) => e.stopPropagation(),
+			className: "w-full sm:max-w-lg max-h-[92dvh] rounded-t-3xl sm:rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] shadow-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border-subtle)] shrink-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5 min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white shadow-sm",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4.5 w-4.5" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "font-display text-base font-extrabold text-[var(--ink)] truncate",
+								children: "Privacy & Safety"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-[var(--ink-medium)] truncate",
+								children: "Saved to your account across devices"
+							})]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						"aria-label": "Close privacy settings",
+						className: "flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4.5 w-4.5" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex-1 overflow-y-auto px-5 py-4 space-y-6",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: "space-y-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+									className: "text-xs font-extrabold uppercase tracking-wider text-[var(--ink-medium)]",
+									children: "Message Privacy"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-4",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-2",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-sm font-semibold text-[var(--ink)]",
+												children: "Who can message me"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-3 gap-1.5",
+												children: AUDIENCE_OPTIONS.map((opt) => {
+													const active = draft.allowMessageRequests === opt.value;
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => onChange({
+															...draft,
+															allowMessageRequests: opt.value
+														}),
+														className: `rounded-xl border px-2 py-2 text-center transition-all cursor-pointer ${active ? "border-[#155EEF] bg-gradient-to-r from-[#155EEF]/15 to-[#713BFF]/15 text-[#155EEF] dark:text-[#00CFE8] font-bold" : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium"}`,
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-xs",
+															children: opt.label
+														})
+													}, opt.value);
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] text-[var(--ink-medium)]",
+												children: draft.allowMessageRequests === "everyone" ? "Anyone on VIO can start a new chat. People you do not follow land in Requests." : draft.allowMessageRequests === "following" ? "Only creators and accounts you follow can start a new chat with you." : "Blocks all new incoming message requests. Existing chats still work."
+											})
+										]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "border-t border-[var(--border-subtle)] pt-1",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+											title: "Allow requests from unknown users",
+											description: "Let people outside your follows send a message request for you to review.",
+											checked: allowUnknown && draft.allowMessageRequests !== "none",
+											onToggle: (next) => onChange({
+												...draft,
+												allowUnknownRequests: next
+											})
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "border-t border-[var(--border-subtle)] pt-3 space-y-2",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "flex items-center justify-between gap-2",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "h-3.5 w-3.5 text-[var(--ink-medium)]" }), "Who can add me to group chats"]
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-3 gap-1.5",
+												children: AUDIENCE_OPTIONS.map((opt) => {
+													const active = groupInvites === opt.value;
+													return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														type: "button",
+														onClick: () => onChange({
+															...draft,
+															allowGroupInvites: opt.value
+														}),
+														className: `rounded-xl border px-2 py-2 text-center transition-all cursor-pointer ${active ? "border-[#713BFF] bg-[#713BFF]/12 text-[#713BFF] dark:text-[#00CFE8] font-bold" : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium"}`,
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-xs",
+															children: opt.label
+														})
+													}, opt.value);
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] text-[var(--ink-medium)]",
+												children: "Saved to your account now. Group chats are coming soon and will honor this preference."
+											})
+										]
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: "space-y-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "h-4 w-4 text-[#713BFF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+									className: "text-xs font-extrabold uppercase tracking-wider text-[var(--ink-medium)]",
+									children: "Online Privacy"
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-4 divide-y divide-[var(--border-subtle)]",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+										title: "Show online status",
+										description: "Let others see a green dot when you are active right now.",
+										checked: showOnline,
+										onToggle: (next) => onChange({
+											...draft,
+											showOnlineStatus: next,
+											showActivityStatus: next || showLastActive
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+										title: "Show last active status",
+										description: "Share when you were last seen after going offline.",
+										checked: showLastActive,
+										onToggle: (next) => onChange({
+											...draft,
+											showLastActive: next,
+											showActivityStatus: showOnline || next
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+										title: "Typing indicators",
+										description: "Show “Typing...” when composing a reply in a conversation.",
+										checked: showTyping,
+										onToggle: (next) => onChange({
+											...draft,
+											showTypingIndicators: next
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+										title: "Read receipts (Seen)",
+										description: "Let others see when you have opened and read their messages.",
+										checked: draft.showReadReceipts,
+										onToggle: (next) => onChange({
+											...draft,
+											showReadReceipts: next
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SwitchRow, {
+										title: "Message notifications",
+										description: "Show live in-app banners when new direct messages arrive.",
+										checked: draft.dmNotificationsEnabled,
+										onToggle: (next) => onChange({
+											...draft,
+											dmNotificationsEnabled: next
+										})
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+							className: "space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "h-4 w-4 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+										className: "text-xs font-extrabold uppercase tracking-wider text-[var(--ink-medium)]",
+										children: "Security & Data Protection"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-2 gap-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-3 flex items-center gap-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500/12 text-rose-500",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-sm font-extrabold text-[var(--ink)]",
+												children: blockedCount
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-[11px] text-[var(--ink-medium)] truncate",
+												children: "Blocked users"
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-3 flex items-center gap-2.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/12 text-amber-500",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserMinus, { className: "h-4 w-4" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-sm font-extrabold text-[var(--ink)]",
+												children: restrictedCount
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-[11px] text-[var(--ink-medium)] truncate",
+												children: "Restricted (private)"
+											})]
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "rounded-2xl border border-[#155EEF]/20 bg-[#155EEF]/6 dark:bg-[#155EEF]/10 p-3.5 space-y-2 text-xs text-[var(--ink-medium)] leading-relaxed",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-start gap-2 text-[var(--ink)] font-semibold",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8] shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Participant-only backend access" })]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Private conversations, messages, and media paths are restricted to authenticated participants by Firestore and Storage security rules. Block lists are enforced on the backend, and your restricted list is stored in an owner-only private document." }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-[var(--ink-medium)]",
+											children: [
+												"Messages travel over HTTPS/TLS but are ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "not end-to-end encrypted" }),
+												". Do not share passwords or sensitive financial credentials in chat."
+											]
+										})
+									]
+								})
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] shrink-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						className: "rounded-full border border-[var(--border-subtle)] bg-[var(--surface)] hover:bg-[var(--card-hover)] px-4 py-2 text-xs font-semibold text-[var(--ink)] cursor-pointer",
+						children: "Cancel"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						disabled: saving,
+						onClick: onSave,
+						className: "rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 px-5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-50",
+						children: saving ? "Saving..." : "Save Settings"
+					})]
+				})
+			]
 		})
 	});
 };
@@ -128015,15 +128397,27 @@ function isOtherUserTyping(conversation, currentUserId, now = Date.now()) {
 	return typedAt > 0 && now - typedAt < 6e3;
 }
 function formatPresenceLabel(presence, now = Date.now()) {
-	if (!presence || !presence.showActivityStatus) return {
+	if (!presence || presence.showActivityStatus === false) return {
 		online: false,
 		text: ""
 	};
-	if (presence.online && now - presence.lastSeen < 12e4) return {
-		online: true,
-		text: "Active now"
+	const allowOnline = presence.showOnlineStatus !== false;
+	const allowLastActive = presence.showLastActive !== false;
+	if (!allowOnline && !allowLastActive) return {
+		online: false,
+		text: ""
 	};
-	if (!presence.lastSeen) return {
+	if (presence.online && now - presence.lastSeen < 12e4) {
+		if (!allowOnline) return {
+			online: false,
+			text: ""
+		};
+		return {
+			online: true,
+			text: "Active now"
+		};
+	}
+	if (!allowLastActive || !presence.lastSeen) return {
 		online: false,
 		text: ""
 	};
@@ -128051,6 +128445,22 @@ function formatPresenceLabel(presence, now = Date.now()) {
 		online: false,
 		text: ""
 	};
+}
+function canUserSendMessageRequest(recipientPrivacy, isRecipientFollowingSender, recipientName = "This user") {
+	if (!recipientPrivacy) return { allowed: true };
+	if (recipientPrivacy.allowMessageRequests === "none") return {
+		allowed: false,
+		reason: `${recipientName} is not accepting new message requests right now.`
+	};
+	if (recipientPrivacy.allowMessageRequests === "following" && !isRecipientFollowingSender) return {
+		allowed: false,
+		reason: `${recipientName} only accepts messages from people they follow.`
+	};
+	if (recipientPrivacy.allowUnknownRequests === false && !isRecipientFollowingSender) return {
+		allowed: false,
+		reason: `${recipientName} has disabled message requests from unknown users.`
+	};
+	return { allowed: true };
 }
 function formatMessagePreview(type, text) {
 	const snippet = text.trim().slice(0, 120);
@@ -128103,8 +128513,13 @@ function createDefaultPresence(uid) {
 		online: true,
 		lastSeen: Date.now(),
 		showActivityStatus: true,
+		showOnlineStatus: true,
+		showLastActive: true,
+		showTypingIndicators: true,
 		showReadReceipts: true,
 		allowMessageRequests: "everyone",
+		allowUnknownRequests: true,
+		allowGroupInvites: "everyone",
 		dmNotificationsEnabled: true,
 		updatedAt: Date.now()
 	};
@@ -128278,9 +128693,8 @@ async function getOrCreateConversation(params) {
 		...existing.data(),
 		id: existing.id
 	};
-	const recipientPrivacy = await fetchUserPresence(recipient.uid);
-	if (recipientPrivacy?.allowMessageRequests === "none") throw new Error(`${recipient.name} is not accepting new message requests right now.`);
-	if (recipientPrivacy?.allowMessageRequests === "following" && !isRecipientFollowingSender) throw new Error(`${recipient.name} only accepts message requests from people they follow.`);
+	const privacyCheck = canUserSendMessageRequest(await fetchUserPresence(recipient.uid), isRecipientFollowingSender, recipient.name);
+	if (!privacyCheck.allowed) throw new Error(privacyCheck.reason);
 	const now = Date.now();
 	const status = isRecipientFollowingSender ? "active" : "request";
 	const conversation = {
@@ -128421,6 +128835,7 @@ async function sendDmMessage(params) {
 			[`unreadCounts.${recipientId}`]: increment(1),
 			[`unreadCounts.${params.senderId}`]: 0,
 			[`typing.${params.senderId}`]: 0,
+			hiddenFor: arrayRemove(params.senderId, recipientId),
 			updatedAt: now
 		});
 		await batch.commit();
@@ -128538,6 +128953,44 @@ async function toggleMuteConversation(conversationId, uid, mute) {
 		handleFirestoreError(error, OperationType.UPDATE, `${DM_COLLECTIONS.CONVERSATIONS}/${conversationId}`);
 	}
 }
+/**
+* Hides a 1-to-1 conversation from the signed-in user's inbox without destroying the
+* other participant's copy. Any new message automatically restores the thread.
+*/
+async function deleteConversationForMe(conversationId, uid) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return;
+	try {
+		await updateDoc(doc(db, DM_COLLECTIONS.CONVERSATIONS, conversationId), {
+			hiddenFor: arrayUnion(uid),
+			[`unreadCounts.${uid}`]: 0,
+			updatedAt: Date.now()
+		});
+	} catch (error) {
+		handleFirestoreError(error, OperationType.UPDATE, `${DM_COLLECTIONS.CONVERSATIONS}/${conversationId}`);
+	}
+}
+function subscribeRestrictedUsers(uid, onData) {
+	return onSnapshot(doc(db, DM_COLLECTIONS.PRESENCE, uid, "private", "settings"), (snap) => {
+		if (!snap.exists()) return;
+		const data = snap.data();
+		if (Array.isArray(data.restrictedUserIds)) onData(new Set(data.restrictedUserIds.filter((id) => typeof id === "string" && id.length > 0 && id !== uid)));
+		else onData(/* @__PURE__ */ new Set());
+	}, () => {});
+}
+async function syncRestrictedUsers(uid, restrictedIds) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return;
+	const bounded = Array.from(restrictedIds).filter((id) => typeof id === "string" && id.length > 0 && id !== uid).slice(0, 200);
+	const refDoc = doc(db, DM_COLLECTIONS.PRESENCE, uid, "private", "settings");
+	try {
+		await setDoc(refDoc, {
+			uid,
+			restrictedUserIds: bounded,
+			updatedAt: Date.now()
+		}, { merge: true });
+	} catch (error) {
+		handleFirestoreError(error, OperationType.WRITE, `${DM_COLLECTIONS.PRESENCE}/${uid}/private/settings`);
+	}
+}
 async function reportDmTarget(params) {
 	if (!auth.currentUser?.uid) throw new Error("Please sign in to submit a report.");
 	const reportId = `report_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -128581,7 +129034,6 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const [sharePickerTab, setSharePickerTab] = (0, import_react.useState)("videos");
 	const [uploadProgress, setUploadProgress] = (0, import_react.useState)(null);
 	const [activeActionMsgId, setActiveActionMsgId] = (0, import_react.useState)(null);
-	const [headerMenuOpen, setHeaderMenuOpen] = (0, import_react.useState)(false);
 	const [chatInfoOpen, setChatInfoOpen] = (0, import_react.useState)(false);
 	const [lightboxMedia, setLightboxMedia] = (0, import_react.useState)(null);
 	const [chatThemeId, setChatThemeId] = (0, import_react.useState)("vio_classic");
@@ -128624,7 +129076,6 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const cameraInputRef = (0, import_react.useRef)(null);
 	const composerRef = (0, import_react.useRef)(null);
 	const messagesEndRef = (0, import_react.useRef)(null);
-	const headerMenuRef = (0, import_react.useRef)(null);
 	const attachMenuRef = (0, import_react.useRef)(null);
 	const typingTimeoutRef = (0, import_react.useRef)(null);
 	const lastTypingSentRef = (0, import_react.useRef)(0);
@@ -128639,10 +129090,9 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const [queuedTotalCount, setQueuedTotalCount] = (0, import_react.useState)(0);
 	const [isFlushingQueue, setIsFlushingQueue] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
-		if (!headerMenuOpen && !showAttachMenu) return;
+		if (!showAttachMenu) return;
 		const handleOutside = (e) => {
-			if (headerMenuOpen && headerMenuRef.current && !headerMenuRef.current.contains(e.target)) setHeaderMenuOpen(false);
-			if (showAttachMenu && attachMenuRef.current && !attachMenuRef.current.contains(e.target)) setShowAttachMenu(false);
+			if (attachMenuRef.current && !attachMenuRef.current.contains(e.target)) setShowAttachMenu(false);
 		};
 		document.addEventListener("mousedown", handleOutside);
 		document.addEventListener("touchstart", handleOutside);
@@ -128650,7 +129100,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			document.removeEventListener("mousedown", handleOutside);
 			document.removeEventListener("touchstart", handleOutside);
 		};
-	}, [headerMenuOpen, showAttachMenu]);
+	}, [showAttachMenu]);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined" || !window.visualViewport) return;
 		const vv = window.visualViewport;
@@ -128674,7 +129124,12 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			setRestrictedUserIds(/* @__PURE__ */ new Set());
 			return;
 		}
-		setRestrictedUserIds(loadRestrictedUserIds(currentUser.uid));
+		const uid = currentUser.uid;
+		setRestrictedUserIds(loadRestrictedUserIds(uid));
+		return subscribeRestrictedUsers(uid, (remoteIds) => {
+			setRestrictedUserIds(remoteIds);
+			saveRestrictedUserIds(uid, remoteIds);
+		});
 	}, [currentUser?.uid]);
 	(0, import_react.useEffect)(() => {
 		if (!selectedConvId) return;
@@ -128723,7 +129178,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const isOtherRestricted = Boolean(otherParticipant && restrictedUserIds.has(otherParticipant.uid));
 	const isIncomingRequest = Boolean(selectedConv && currentUser && selectedConv.status === "request" && selectedConv.initiatorId !== currentUser.uid);
 	const isMuted = Boolean(selectedConv && currentUser && selectedConv.mutedBy?.includes(currentUser.uid));
-	const otherTyping = Boolean(currentUser && isOtherUserTyping(selectedConv, currentUser.uid));
+	const otherTyping = Boolean(currentUser && otherPresence?.showTypingIndicators !== false && isOtherUserTyping(selectedConv, currentUser.uid));
 	const activeTheme = (0, import_react.useMemo)(() => getDmChatTheme(chatThemeId), [chatThemeId]);
 	(0, import_react.useEffect)(() => {
 		if (!selectedConvId || !currentUser?.uid) {
@@ -128908,6 +129363,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 		const requests = [];
 		const unread = [];
 		for (const c of conversations) {
+			if (c.hiddenFor?.includes(currentUser.uid)) continue;
 			const other = getParticipantOtherThan(c, currentUser.uid);
 			if (other && blockedUserIds.has(other.uid)) continue;
 			if (c.status === "request" && c.initiatorId !== currentUser.uid || Boolean(other && restrictedUserIds.has(other.uid))) requests.push(c);
@@ -128971,20 +129427,30 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	}, [selectedConvId, showToast]);
 	const handleConfirmSafetyAction = (0, import_react.useCallback)(async () => {
 		if (!safetyConfirm || !currentUser?.uid) return;
-		const { action, uid, name } = safetyConfirm;
+		const { action, uid, name, conversationId } = safetyConfirm;
 		setSafetyConfirm(null);
 		if (action === "restrict") {
 			const next = new Set(restrictedUserIds);
 			next.add(uid);
 			setRestrictedUserIds(next);
 			saveRestrictedUserIds(currentUser.uid, next);
-			showToast(`${name} restricted on this device. Moved to Requests.`);
+			try {
+				await syncRestrictedUsers(currentUser.uid, next);
+				showToast(`${name} restricted privately and moved to Requests.`);
+			} catch {
+				showToast(`${name} restricted on this device (sync pending).`);
+			}
 		} else if (action === "unrestrict") {
 			const next = new Set(restrictedUserIds);
 			next.delete(uid);
 			setRestrictedUserIds(next);
 			saveRestrictedUserIds(currentUser.uid, next);
-			showToast(`${name} unrestricted.`);
+			try {
+				await syncRestrictedUsers(currentUser.uid, next);
+				showToast(`${name} unrestricted.`);
+			} catch {
+				showToast(`${name} unrestricted on this device (sync pending).`);
+			}
 		} else if (action === "block") {
 			await blockUserDm(currentUser.uid, uid);
 			setChatInfoOpen(false);
@@ -128992,6 +129458,13 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 		} else if (action === "unblock") {
 			await unblockUserDm(currentUser.uid, uid);
 			showToast(`Unblocked ${name}.`);
+		} else if (action === "delete_conversation" && conversationId) try {
+			await deleteConversationForMe(conversationId, currentUser.uid);
+			setChatInfoOpen(false);
+			setSelectedConvId(null);
+			showToast("Conversation deleted from your inbox.");
+		} catch (err) {
+			showToast(err instanceof Error ? err.message : "Could not delete conversation.", "error");
 		}
 	}, [
 		safetyConfirm,
@@ -129124,6 +129597,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			composerRef.current.style.height = `${Math.min(110, composerRef.current.scrollHeight)}px`;
 		}
 		if (!selectedConv || !currentUser?.uid || isOtherBlocked) return;
+		if (myPresence?.showTypingIndicators === false) return;
 		const now = Date.now();
 		if (value.trim() && now - lastTypingSentRef.current > 2500) {
 			lastTypingSentRef.current = now;
@@ -129320,22 +129794,33 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	};
 	const handleOpenPrivacyModal = () => {
 		if (!currentUser) return;
-		setPrivacyDraft(myPresence || createDefaultPresence(currentUser.uid));
+		const defaults = createDefaultPresence(currentUser.uid);
+		setPrivacyDraft(myPresence ? {
+			...defaults,
+			...myPresence
+		} : defaults);
 		setPrivacyModalOpen(true);
-		setHeaderMenuOpen(false);
 	};
 	const handleSavePrivacy = async () => {
 		if (!currentUser || !privacyDraft) return;
 		setSavingPrivacy(true);
 		try {
+			const showOnline = privacyDraft.showOnlineStatus !== false;
+			const showLastActive = privacyDraft.showLastActive !== false;
 			await saveDmPresenceAndPrivacy(currentUser.uid, {
-				showActivityStatus: privacyDraft.showActivityStatus,
+				showActivityStatus: showOnline || showLastActive,
+				showOnlineStatus: showOnline,
+				showLastActive,
+				showTypingIndicators: privacyDraft.showTypingIndicators !== false,
 				showReadReceipts: privacyDraft.showReadReceipts,
 				allowMessageRequests: privacyDraft.allowMessageRequests,
+				allowUnknownRequests: privacyDraft.allowUnknownRequests !== false,
+				allowGroupInvites: privacyDraft.allowGroupInvites || "everyone",
 				dmNotificationsEnabled: privacyDraft.dmNotificationsEnabled
 			});
+			if (privacyDraft.showTypingIndicators === false && selectedConv) setTypingStatus(selectedConv.id, currentUser.uid, false);
 			setPrivacyModalOpen(false);
-			showToast("Messaging privacy settings saved.");
+			showToast("Privacy settings saved across your devices.");
 		} catch (err) {
 			showToast(err instanceof Error ? err.message : "Could not save settings.", "error");
 		} finally {
@@ -129683,105 +130168,13 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 									title: isOnline ? "Video Call" : "Reconnect to place a call",
 									className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-40 transition-colors cursor-pointer",
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-[21px] w-[21px]" })
-								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									ref: headerMenuRef,
-									className: "relative",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => setHeaderMenuOpen((v) => !v),
-										"aria-label": "Conversation options",
-										className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "h-5 w-5" })
-									}), headerMenuOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "absolute right-0 top-11 z-40 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													setChatInfoOpen(true);
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Info, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-semibold",
-													children: "Chat Details & Media"
-												})]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													setInChatSearchOpen(true);
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Search in Conversation" })]
-											}),
-											otherParticipant.channelId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													onOpenChannel(otherParticipant.channelId);
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(User$1, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "View Profile" })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() => showToast(isMuted ? "Notifications unmuted." : "Conversation muted."));
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-												children: [isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Bell, { className: "h-4 w-4 text-[var(--ink-medium)]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellOff, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isMuted ? "Unmute Notifications" : "Mute Notifications" })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: handleOpenPrivacyModal,
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4 text-[var(--ink-medium)]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Privacy Controls" })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "my-1 border-t border-[var(--border-subtle)]" }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													setSafetyConfirm({
-														action: isOtherRestricted ? "unrestrict" : "restrict",
-														uid: otherParticipant.uid,
-														name: otherParticipant.name
-													});
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserMinus, { className: "h-4 w-4 text-amber-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isOtherRestricted ? "Unrestrict User" : "Restrict User" })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													setReportTarget({
-														id: otherParticipant.uid,
-														type: "user",
-														label: otherParticipant.name
-													});
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Report User" })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												onClick: () => {
-													setHeaderMenuOpen(false);
-													setSafetyConfirm({
-														action: isOtherBlocked ? "unblock" : "block",
-														uid: otherParticipant.uid,
-														name: otherParticipant.name
-													});
-												},
-												className: "flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isOtherBlocked ? "Unblock User" : "Block User" })]
-											})
-										]
-									})]
+								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setChatInfoOpen(true),
+									"aria-label": "Conversation info and privacy",
+									title: "Chat Details & Privacy",
+									className: "flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Info, { className: "h-[20px] w-[20px]" })
 								})]
 							})]
 						}),
@@ -130509,36 +130902,38 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 																type: "button",
 																onClick: () => {
 																	setShowAttachMenu(false);
+																	setSharePickerTab("videos");
 																	setShowSharePicker(true);
 																},
 																className: "flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Film$1, { className: "h-4 w-4 text-[#713BFF]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Film$1, { className: "h-4 w-4 text-[#155EEF]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 																	className: "font-semibold",
-																	children: "Share VIO Video / Reel"
+																	children: "Share VIO Video"
 																})]
 															}),
 															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 																type: "button",
 																onClick: () => {
 																	setShowAttachMenu(false);
-																	fileInputRef.current?.click();
+																	setSharePickerTab("reels");
+																	setShowSharePicker(true);
 																},
 																className: "flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image$1, { className: "h-4 w-4 text-[#155EEF]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-4 w-4 text-[#713BFF]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 																	className: "font-semibold",
-																	children: "Upload Photo or Video"
+																	children: "Share VIO Reel"
 																})]
 															}),
 															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 																type: "button",
 																onClick: () => {
 																	setShowAttachMenu(false);
-																	cameraInputRef.current?.click();
+																	setChatInfoOpen(true);
 																},
 																className: "flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-4 w-4 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 																	className: "font-semibold",
-																	children: "Take Photo or Video"
+																	children: "Chat Details & Privacy"
 																})]
 															})
 														]
@@ -130744,129 +131139,15 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 					]
 				})
 			}),
-			privacyModalOpen && privacyDraft && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				onClick: () => setPrivacyModalOpen(false),
-				className: "fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					onClick: (e) => e.stopPropagation(),
-					className: "w-full max-w-md rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 shadow-2xl space-y-5",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-between",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-								className: "font-display text-lg font-bold text-[var(--ink)]",
-								children: "Messaging Privacy"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setPrivacyModalOpen(false),
-								className: "rounded-full p-1 text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4 w-4" })
-							})]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-4 text-sm",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-									className: "flex items-center justify-between gap-3 cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "font-semibold text-[var(--ink)]",
-										children: "Show activity status"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "text-xs text-[var(--ink-medium)]",
-										children: "Let others see when you are online or last seen"
-									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-										type: "checkbox",
-										checked: privacyDraft.showActivityStatus,
-										onChange: (e) => setPrivacyDraft({
-											...privacyDraft,
-											showActivityStatus: e.target.checked
-										}),
-										className: "h-4 w-4 accent-[#155EEF]"
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-									className: "flex items-center justify-between gap-3 cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "font-semibold text-[var(--ink)]",
-										children: "Read receipts"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "text-xs text-[var(--ink-medium)]",
-										children: "Show when you have seen incoming messages"
-									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-										type: "checkbox",
-										checked: privacyDraft.showReadReceipts,
-										onChange: (e) => setPrivacyDraft({
-											...privacyDraft,
-											showReadReceipts: e.target.checked
-										}),
-										className: "h-4 w-4 accent-[#155EEF]"
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
-									className: "flex items-center justify-between gap-3 cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "font-semibold text-[var(--ink)]",
-										children: "Message notifications"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "text-xs text-[var(--ink-medium)]",
-										children: "Receive live in-app alerts for new DMs"
-									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-										type: "checkbox",
-										checked: privacyDraft.dmNotificationsEnabled,
-										onChange: (e) => setPrivacyDraft({
-											...privacyDraft,
-											dmNotificationsEnabled: e.target.checked
-										}),
-										className: "h-4 w-4 accent-[#155EEF]"
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "space-y-1.5",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-										className: "block font-semibold text-[var(--ink)]",
-										children: "Who can send message requests"
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-										value: privacyDraft.allowMessageRequests,
-										onChange: (e) => setPrivacyDraft({
-											...privacyDraft,
-											allowMessageRequests: e.target.value
-										}),
-										className: "w-full rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)]",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-												value: "everyone",
-												children: "Everyone on VIO Streaming"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-												value: "following",
-												children: "Only people I follow"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-												value: "none",
-												children: "Do not receive new requests"
-											})
-										]
-									})]
-								})
-							]
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex justify-end gap-2 pt-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setPrivacyModalOpen(false),
-								className: "rounded-xl border border-[var(--ink-faint)] px-4 py-2 text-xs font-semibold cursor-pointer",
-								children: "Cancel"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								disabled: savingPrivacy,
-								onClick: () => void handleSavePrivacy(),
-								className: "rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50",
-								children: savingPrivacy ? "Saving..." : "Save"
-							})]
-						})
-					]
-				})
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DmPrivacyModal, {
+				open: privacyModalOpen,
+				draft: privacyDraft,
+				blockedCount: blockedUserIds.size,
+				restrictedCount: restrictedUserIds.size,
+				saving: savingPrivacy,
+				onChange: setPrivacyDraft,
+				onClose: () => setPrivacyModalOpen(false),
+				onSave: () => void handleSavePrivacy()
 			}),
 			unsendConfirmMsg && selectedConv && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				onClick: () => setUnsendConfirmMsg(null),
@@ -130990,6 +131271,12 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 					type: "user",
 					label: otherParticipant.name
 				}),
+				onRequestDeleteConversation: () => setSafetyConfirm({
+					action: "delete_conversation",
+					uid: otherParticipant.uid,
+					name: otherParticipant.name,
+					conversationId: selectedConv.id
+				}),
 				onStartCall: onStartCall ? (mode) => onStartCall({
 					conversationId: selectedConv.id,
 					callee: otherParticipant,
@@ -131013,11 +131300,11 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 							className: "font-display text-base font-bold text-[var(--ink)]",
-							children: safetyConfirm.action === "restrict" ? `Restrict ${safetyConfirm.name}?` : safetyConfirm.action === "unrestrict" ? `Unrestrict ${safetyConfirm.name}?` : safetyConfirm.action === "block" ? `Block ${safetyConfirm.name}?` : `Unblock ${safetyConfirm.name}?`
+							children: safetyConfirm.action === "restrict" ? `Restrict ${safetyConfirm.name}?` : safetyConfirm.action === "unrestrict" ? `Unrestrict ${safetyConfirm.name}?` : safetyConfirm.action === "block" ? `Block ${safetyConfirm.name}?` : safetyConfirm.action === "delete_conversation" ? "Delete conversation?" : `Unblock ${safetyConfirm.name}?`
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs text-[var(--ink-medium)] leading-relaxed",
-							children: safetyConfirm.action === "restrict" ? "This chat moves out of your Primary inbox into Requests and silences unread badge counts on this device. No messages are deleted." : safetyConfirm.action === "unrestrict" ? "This chat will return to your Primary inbox with normal unread indicators." : safetyConfirm.action === "block" ? "They will no longer be able to send you messages or start audio/video calls with you. You can unblock them anytime." : "They will be able to message and call you again."
+							children: safetyConfirm.action === "restrict" ? "This chat moves out of your Primary inbox into Requests and silences unread counts privately across your devices. They are not notified, and no messages are deleted." : safetyConfirm.action === "unrestrict" ? "This chat will return to your Primary inbox with normal unread indicators." : safetyConfirm.action === "block" ? "They will no longer be able to send you messages or start audio/video calls with you. You can unblock them anytime." : safetyConfirm.action === "delete_conversation" ? `Removes this conversation with ${safetyConfirm.name} from your inbox only. Their copy is not deleted, and a new message will reopen the thread.` : "They will be able to message and call you again."
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex justify-end gap-2",
@@ -131029,8 +131316,8 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: () => void handleConfirmSafetyAction(),
-								className: `rounded-xl px-4 py-2 text-xs font-semibold text-white cursor-pointer ${safetyConfirm.action === "block" ? "bg-rose-600 hover:bg-rose-700" : safetyConfirm.action === "restrict" ? "bg-amber-600 hover:bg-amber-700" : "bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110"}`,
-								children: safetyConfirm.action === "restrict" ? "Restrict" : safetyConfirm.action === "unrestrict" ? "Unrestrict" : safetyConfirm.action === "block" ? "Block" : "Unblock"
+								className: `rounded-xl px-4 py-2 text-xs font-semibold text-white cursor-pointer ${safetyConfirm.action === "block" || safetyConfirm.action === "delete_conversation" ? "bg-rose-600 hover:bg-rose-700" : safetyConfirm.action === "restrict" ? "bg-amber-600 hover:bg-amber-700" : "bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110"}`,
+								children: safetyConfirm.action === "restrict" ? "Restrict" : safetyConfirm.action === "unrestrict" ? "Unrestrict" : safetyConfirm.action === "block" ? "Block" : safetyConfirm.action === "delete_conversation" ? "Delete" : "Unblock"
 							})]
 						})
 					]

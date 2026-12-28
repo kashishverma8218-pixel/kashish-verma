@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
+  canUserSendMessageRequest,
   computeTotalUnreadDmCount,
+  createDefaultPresence,
   deriveMessageDeliveryState,
   DmRateLimiter,
   formatMessagePreview,
@@ -170,5 +172,49 @@ const convs: DmConversation[] = [
   makeConversation({ id: 'dm_userA_userE', participantIds: ['userA', 'userE'], unreadCounts: { userA: 2, userB: 0 }, mutedBy: [] }),
 ];
 assert.equal(computeTotalUnreadDmCount(convs, 'userA', new Set(['userD'])), 5);
+
+// 9. Independent online & last active privacy toggles
+assert.deepEqual(
+  formatPresenceLabel({ ...presenceBase, online: true, showOnlineStatus: false, showLastActive: true }, now),
+  { online: false, text: '' },
+  'Hiding online status should hide Active now even when last active is enabled'
+);
+assert.deepEqual(
+  formatPresenceLabel({ ...presenceBase, online: false, lastSeen: now - 5 * 60_000, showOnlineStatus: true, showLastActive: false }, now),
+  { online: false, text: '' },
+  'Hiding last active should hide Active Xm ago when offline'
+);
+assert.deepEqual(
+  formatPresenceLabel({ ...presenceBase, online: true, showOnlineStatus: true, showLastActive: false }, now),
+  { online: true, text: 'Active now' },
+  'Online status should still show when only last active is hidden'
+);
+assert.deepEqual(
+  formatPresenceLabel({ ...presenceBase, online: false, lastSeen: now - 5 * 60_000, showOnlineStatus: false, showLastActive: true }, now),
+  { online: false, text: 'Active 5m ago' },
+  'Last active should still show offline timestamp when only online status is hidden'
+);
+
+// 10. Message request privacy & unknown-user request blocking
+assert.deepEqual(canUserSendMessageRequest(null, false, 'Alex'), { allowed: true });
+assert.deepEqual(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'everyone', allowUnknownRequests: true }, false, 'Alex'), { allowed: true });
+assert.equal(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'none' }, true, 'Alex').allowed, false);
+assert.equal(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'following' }, false, 'Alex').allowed, false);
+assert.deepEqual(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'following' }, true, 'Alex'), { allowed: true });
+assert.equal(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'everyone', allowUnknownRequests: false }, false, 'Alex').allowed, false);
+assert.deepEqual(canUserSendMessageRequest({ ...presenceBase, allowMessageRequests: 'everyone', allowUnknownRequests: false }, true, 'Alex'), { allowed: true });
+
+// 11. Default privacy object & preview length cap under Firestore 200-char limit
+const defaults = createDefaultPresence('userX');
+assert.equal(defaults.showOnlineStatus, true);
+assert.equal(defaults.showLastActive, true);
+assert.equal(defaults.showTypingIndicators, true);
+assert.equal(defaults.showReadReceipts, true);
+assert.equal(defaults.allowMessageRequests, 'everyone');
+assert.equal(defaults.allowUnknownRequests, true);
+assert.equal(defaults.allowGroupInvites, 'everyone');
+assert.equal('restrictedUserIds' in defaults, false, 'Restricted list must not live in public-to-signed-in presence doc');
+assert.ok(formatMessagePreview('image', 'x'.repeat(500)).length <= 140, 'Preview must stay well below Firestore 200-char limit');
+assert.ok(formatMessagePreview('video_share', 'y'.repeat(500)).length <= 140, 'Share preview must stay well below Firestore 200-char limit');
 
 console.log('All dmService unit tests passed.');

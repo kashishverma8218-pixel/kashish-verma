@@ -76,6 +76,7 @@ export interface DmConversation {
   lastDeliveredAt: Record<string, number>;
   typing: Record<string, number>;
   mutedBy: string[];
+  hiddenFor?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -85,8 +86,13 @@ export interface DmPresenceSettings {
   online: boolean;
   lastSeen: number;
   showActivityStatus: boolean;
+  showOnlineStatus?: boolean;
+  showLastActive?: boolean;
+  showTypingIndicators?: boolean;
   showReadReceipts: boolean;
   allowMessageRequests: DmMessageRequestSetting;
+  allowUnknownRequests?: boolean;
+  allowGroupInvites?: DmMessageRequestSetting;
   dmNotificationsEnabled: boolean;
   updatedAt: number;
 }
