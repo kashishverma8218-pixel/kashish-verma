@@ -3513,6 +3513,7 @@ function MainApp() {
         onToggleScreenShare={() => void callManager.toggleScreenShare()}
         onSendEffectEvent={callManager.sendEffectEvent}
         onReplaceAudioTrack={callManager.replaceAudioTrack}
+        onReplaceVideoTrack={callManager.replaceVideoTrack}
         onDismiss={callManager.dismissCallOverlay}
       />
 

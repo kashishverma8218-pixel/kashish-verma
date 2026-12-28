@@ -109,4 +109,19 @@ assert.deepEqual(
   { type: 'layout', spotlight: true, splitMode: false, senderId: 'u3', ts: 4000 }
 );
 
+// Manual video adjust sliders work independently of preset intensity
+const adjOnlyState = {
+  ...DEFAULT_CALL_EFFECTS_STATE,
+  intensity: 0,
+  beautyLevel: 60,
+  faceEnhanceLevel: 40,
+  temperatureAdj: 25,
+};
+assert.equal(countActiveEffects(adjOnlyState), 1);
+assert.equal(getActiveEffectSummaryLabel(adjOnlyState), 'Adjust');
+const adjCss = buildCssFilterString(adjOnlyState, false);
+assert.ok(adjCss.includes('brightness('), 'Expected brightness boost from beauty/face adjust');
+assert.ok(adjCss.includes('sepia('), 'Expected warmth sepia shift from positive temperatureAdj');
+assert.equal(buildCssFilterString({ ...adjOnlyState, rawBypass: true }), 'none');
+
 console.log('ALL_CALL_EFFECTS_TESTS_PASSED');

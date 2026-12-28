@@ -18,6 +18,7 @@ import {
   savePipelineProfile,
   loadPipelineProfiles,
 } from '../utils/videoFilterPipeline';
+import { SHARED_VIDEO_FILTER_PRESETS } from '../types/videoFilters';
 
 interface FilterControlsProps {
   isOpen: boolean;
@@ -62,14 +63,30 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
   const applyPreset = (presetId: string) => {
     const preset = PIPELINE_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
+    const warmthToSepia = preset.config.warmth ? Math.round(Math.max(0, preset.config.warmth) * 0.5) : 0;
     onChangeFilters({
       brightness: preset.config.brightness ?? 100,
       contrast: preset.config.contrast ?? 100,
       saturate: preset.config.saturation ?? 100,
       grayscale: preset.config.grayscale ?? 0,
-      sepia: preset.config.sepia ?? 0,
+      sepia: Math.min(100, (preset.config.sepia ?? 0) + warmthToSepia),
       blur: preset.config.blur ?? 0,
       invert: preset.config.invert ?? 0,
+    });
+  };
+
+  const applySharedPreset = (presetId: string) => {
+    const shared = SHARED_VIDEO_FILTER_PRESETS.find((p) => p.id === presetId);
+    if (!shared) return;
+    const warmthSepia = Math.max(0, shared.temperature) * 28;
+    onChangeFilters({
+      brightness: Math.round(shared.brightness * 100),
+      contrast: Math.round(shared.contrast * 100),
+      saturate: Math.round(shared.saturation * 100),
+      grayscale: Math.round(shared.grayscale * 100),
+      sepia: Math.min(100, Math.round(shared.sepia * 100 + warmthSepia)),
+      blur: 0,
+      invert: 0,
     });
   };
 
@@ -181,6 +198,28 @@ export const FilterControls: React.FC<FilterControlsProps> = ({
                     </p>
                   </button>
                 ))}
+              </div>
+
+              <div className="pt-2 border-t border-[var(--ink-faint)]">
+                <span className="text-[11px] font-bold text-[var(--ink-medium)] block mb-2">
+                  Shared VIO Studio Presets
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {SHARED_VIDEO_FILTER_PRESETS.map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => applySharedPreset(sp.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#00CFE8]/70 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full shrink-0"
+                        style={{ background: sp.swatch }}
+                      />
+                      {sp.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Saved Custom User Profiles */}

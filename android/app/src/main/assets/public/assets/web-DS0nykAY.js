@@ -1,4 +1,4 @@
-import { n as WebPlugin, t as AdmobConsentStatus } from "./index-Cl_YSO_9.js";
+import { n as WebPlugin, t as AdmobConsentStatus } from "./index-CTUsZxs_.js";
 // node_modules/@capacitor-community/admob/dist/esm/consent/privacy-options-requirement-status.enum.js
 /**
 *  For more information:

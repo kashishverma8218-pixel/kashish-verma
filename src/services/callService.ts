@@ -331,6 +331,7 @@ export class WebRtcCallController {
   private screenStream: MediaStream | null = null;
   private savedCameraTrack: MediaStreamTrack | null = null;
   private isAudioMuted = false;
+  private isVideoOff = false;
   public currentFacingMode: 'user' | 'environment' = 'user';
   public isScreenSharing = false;
 
@@ -506,6 +507,27 @@ export class WebRtcCallController {
     }
   }
 
+  async replaceVideoTrack(nextTrack: MediaStreamTrack | null): Promise<void> {
+    if (!this.pc || this.disposed || this.isScreenSharing) return;
+    const sender = this.pc
+      .getSenders()
+      .find(
+        (s) =>
+          s.track?.kind === 'video' ||
+          (!s.track && Boolean(this.localStream?.getVideoTracks().length))
+      );
+    if (!sender) return;
+    const target = nextTrack || this.localStream?.getVideoTracks()[0] || null;
+    if (!target) return;
+    target.enabled = !this.isVideoOff;
+    if (sender.track === target) return;
+    try {
+      await sender.replaceTrack(target);
+    } catch {
+      // keep existing raw camera track if replaceTrack is unsupported on this runtime
+    }
+  }
+
   async createOffer(): Promise<RTCSessionDescriptionInit> {
     if (!this.pc) throw new Error('Peer connection not initialized.');
     try {
@@ -579,8 +601,14 @@ export class WebRtcCallController {
   }
 
   setVideoOff(off: boolean): void {
+    this.isVideoOff = off;
     this.localStream?.getVideoTracks().forEach((track) => {
       track.enabled = !off;
+    });
+    this.pc?.getSenders().forEach((sender) => {
+      if (sender.track && sender.track.kind === 'video') {
+        sender.track.enabled = !off;
+      }
     });
   }
 

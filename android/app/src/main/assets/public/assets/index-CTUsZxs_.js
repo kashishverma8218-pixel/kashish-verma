@@ -25480,7 +25480,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-CVLGhmR7.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DUcWht7y.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -111776,57 +111776,1396 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 		]
 	});
 };
-// src/components/VideoUploadModal.tsx
-var VIDEO_FILTER_PRESETS = [
+// src/types/videoFilters.ts
+var DEFAULT_VIDEO_FILTER_ADJUSTMENTS = {
+	presetId: "normal",
+	intensity: 100,
+	beauty: 0,
+	faceEnhance: 0,
+	brightness: 0,
+	contrast: 0,
+	saturation: 0,
+	temperature: 0,
+	backgroundBlur: 0,
+	vignette: 0,
+	grain: false
+};
+var SHARED_VIDEO_FILTER_PRESETS = [
 	{
 		id: "normal",
 		label: "Original",
-		css: "none",
-		swatch: "from-zinc-500 to-zinc-700"
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#334155,#0F172A)",
+		brightness: 1,
+		contrast: 1,
+		saturation: 1,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: 0,
+		beauty: 0,
+		faceEnhance: 0,
+		vignette: 0
 	},
 	{
-		id: "vivid",
+		id: "soft_beauty",
+		label: "Soft Beauty",
+		category: "beauty",
+		swatch: "linear-gradient(135deg,#FECACA,#FDE68A)",
+		brightness: 1.06,
+		contrast: .96,
+		saturation: 1.04,
+		sepia: .04,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .12,
+		beauty: .72,
+		faceEnhance: .35,
+		vignette: .05
+	},
+	{
+		id: "porcelain_glow",
+		label: "Porcelain",
+		category: "beauty",
+		swatch: "linear-gradient(135deg,#FCE7F3,#E0F2FE)",
+		brightness: 1.11,
+		contrast: .94,
+		saturation: .96,
+		sepia: .02,
+		grayscale: 0,
+		hueRotate: 2,
+		temperature: -.05,
+		beauty: .85,
+		faceEnhance: .45,
+		vignette: 0
+	},
+	{
+		id: "face_enhance",
+		label: "Face HD",
+		category: "face",
+		swatch: "linear-gradient(135deg,#BAE6FD,#155EEF)",
+		brightness: 1.07,
+		contrast: 1.08,
+		saturation: 1.06,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .06,
+		beauty: .4,
+		faceEnhance: .85,
+		vignette: .08
+	},
+	{
+		id: "soft_glow",
+		label: "Soft Glow",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#FDE68A,#FBCFE8)",
+		brightness: 1.12,
+		contrast: .95,
+		saturation: 1.08,
+		sepia: .06,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .15,
+		beauty: .25,
+		faceEnhance: .25,
+		vignette: .05
+	},
+	{
+		id: "daylight",
+		label: "Daylight",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#E0F2FE,#FEF9C3)",
+		brightness: 1.16,
+		contrast: 1.04,
+		saturation: 1.1,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .04,
+		beauty: 0,
+		faceEnhance: .2,
+		vignette: 0
+	},
+	{
+		id: "low_light",
+		label: "Low-Light",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#334155,#60A5FA)",
+		brightness: 1.24,
+		contrast: 1.05,
+		saturation: 1.02,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .05,
+		beauty: .35,
+		faceEnhance: .45,
+		vignette: 0
+	},
+	{
+		id: "golden_hour",
+		label: "Golden Hour",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#FDBA74,#EA580C)",
+		brightness: 1.08,
+		contrast: 1.06,
+		saturation: 1.24,
+		sepia: .24,
+		grayscale: 0,
+		hueRotate: -4,
+		temperature: .45,
+		beauty: .1,
+		faceEnhance: .15,
+		vignette: .16
+	},
+	{
+		id: "cool_studio",
+		label: "Cool Studio",
+		category: "lighting",
+		swatch: "linear-gradient(135deg,#38BDF8,#1D4ED8)",
+		brightness: 1.06,
+		contrast: 1.08,
+		saturation: .96,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 6,
+		temperature: -.35,
+		beauty: .1,
+		faceEnhance: .25,
+		vignette: .08
+	},
+	{
+		id: "vivid_hdr",
 		label: "Vivid HDR",
-		css: "saturate(1.45) contrast(1.12) brightness(1.04)",
-		swatch: "from-rose-500 to-amber-500"
+		category: "color",
+		swatch: "linear-gradient(135deg,#F43F5E,#F59E0B)",
+		brightness: 1.05,
+		contrast: 1.18,
+		saturation: 1.38,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .08,
+		beauty: 0,
+		faceEnhance: .35,
+		vignette: .05
 	},
 	{
-		id: "warm",
-		label: "Golden",
-		css: "sepia(0.28) saturate(1.35) contrast(1.06) brightness(1.05)",
-		swatch: "from-amber-400 to-orange-600"
+		id: "teal_orange",
+		label: "Teal & Orange",
+		category: "color",
+		swatch: "linear-gradient(135deg,#0891B2,#EA580C)",
+		brightness: 1.03,
+		contrast: 1.18,
+		saturation: 1.24,
+		sepia: .06,
+		grayscale: 0,
+		hueRotate: -9,
+		temperature: .22,
+		beauty: 0,
+		faceEnhance: .2,
+		vignette: .22
 	},
 	{
-		id: "cinema",
-		label: "Cinema Teal",
-		css: "contrast(1.18) saturate(1.15) hue-rotate(-10deg) brightness(0.96)",
-		swatch: "from-cyan-500 to-teal-700"
-	},
-	{
-		id: "noir",
-		label: "Noir B&W",
-		css: "grayscale(1) contrast(1.28) brightness(1.02)",
-		swatch: "from-neutral-300 to-neutral-900"
+		id: "warm_cinema",
+		label: "Warm Cinema",
+		category: "color",
+		swatch: "linear-gradient(135deg,#F59E0B,#7C2D12)",
+		brightness: 1.03,
+		contrast: 1.12,
+		saturation: 1.12,
+		sepia: .2,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: .32,
+		beauty: 0,
+		faceEnhance: .1,
+		vignette: .22
 	},
 	{
 		id: "frost",
 		label: "Cool Frost",
-		css: "hue-rotate(15deg) saturate(1.1) brightness(1.06) contrast(1.05)",
-		swatch: "from-sky-300 to-indigo-600"
+		category: "color",
+		swatch: "linear-gradient(135deg,#7DD3FC,#4F46E5)",
+		brightness: 1.06,
+		contrast: 1.06,
+		saturation: 1.08,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 12,
+		temperature: -.4,
+		beauty: 0,
+		faceEnhance: .1,
+		vignette: .1
+	},
+	{
+		id: "pastel_dream",
+		label: "Pastel Dream",
+		category: "color",
+		swatch: "linear-gradient(135deg,#FBCFE8,#C4B5FD)",
+		brightness: 1.1,
+		contrast: .9,
+		saturation: 1.16,
+		sepia: .05,
+		grayscale: 0,
+		hueRotate: 6,
+		temperature: .12,
+		beauty: .35,
+		faceEnhance: .15,
+		vignette: 0
 	},
 	{
 		id: "vintage",
 		label: "Vintage 90s",
-		css: "sepia(0.45) contrast(0.95) brightness(1.04) saturate(0.9)",
-		swatch: "from-yellow-600 to-amber-900"
+		category: "color",
+		swatch: "linear-gradient(135deg,#CA8A04,#78350F)",
+		brightness: 1.04,
+		contrast: .96,
+		saturation: .88,
+		sepia: .42,
+		grayscale: 0,
+		hueRotate: -2,
+		temperature: .25,
+		beauty: 0,
+		faceEnhance: 0,
+		vignette: .28,
+		grain: true
 	},
 	{
-		id: "neon",
-		label: "Cyber Neon",
-		css: "saturate(1.75) contrast(1.22) hue-rotate(24deg)",
-		swatch: "from-fuchsia-500 to-violet-700"
+		id: "neon_night",
+		label: "Neon Night",
+		category: "color",
+		swatch: "linear-gradient(135deg,#00CFE8,#713BFF)",
+		brightness: 1.04,
+		contrast: 1.24,
+		saturation: 1.46,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: -16,
+		temperature: -.25,
+		beauty: 0,
+		faceEnhance: .2,
+		vignette: .24
+	},
+	{
+		id: "crisp_hd",
+		label: "Crisp Studio",
+		category: "face",
+		swatch: "linear-gradient(135deg,#F8FAFC,#155EEF)",
+		brightness: 1.03,
+		contrast: 1.22,
+		saturation: 1.1,
+		sepia: 0,
+		grayscale: 0,
+		hueRotate: 0,
+		temperature: 0,
+		beauty: .15,
+		faceEnhance: .65,
+		vignette: .1
+	},
+	{
+		id: "noir",
+		label: "Noir B&W",
+		category: "color",
+		swatch: "linear-gradient(135deg,#F8FAFC,#18181B)",
+		brightness: 1.02,
+		contrast: 1.32,
+		saturation: 0,
+		sepia: .04,
+		grayscale: 1,
+		hueRotate: 0,
+		temperature: 0,
+		beauty: 0,
+		faceEnhance: .25,
+		vignette: .32,
+		grain: true
 	}
 ];
+function clampAdj(value, min, max) {
+	if (!Number.isFinite(value)) return 0;
+	return Math.max(min, Math.min(max, Math.round(value)));
+}
+function lerp$1(a, b, t) {
+	return a + (b - a) * t;
+}
+function getSharedFilterPreset(id) {
+	return SHARED_VIDEO_FILTER_PRESETS.find((p) => p.id === id) || SHARED_VIDEO_FILTER_PRESETS[0];
+}
+function sanitizeFilterAdjustments(raw) {
+	return {
+		presetId: getSharedFilterPreset(raw.presetId).id,
+		intensity: clampAdj(raw.intensity ?? 100, 0, 100),
+		beauty: clampAdj(raw.beauty ?? 0, 0, 100),
+		faceEnhance: clampAdj(raw.faceEnhance ?? 0, 0, 100),
+		brightness: clampAdj(raw.brightness ?? 0, -50, 50),
+		contrast: clampAdj(raw.contrast ?? 0, -50, 50),
+		saturation: clampAdj(raw.saturation ?? 0, -50, 50),
+		temperature: clampAdj(raw.temperature ?? 0, -50, 50),
+		backgroundBlur: clampAdj(raw.backgroundBlur ?? 0, 0, 100),
+		vignette: clampAdj(raw.vignette ?? 0, 0, 100),
+		grain: Boolean(raw.grain)
+	};
+}
+/**
+* Resolves preset + intensity + user adjustment sliders into exact normalized GPU shader uniforms.
+* Guarantees 1:1 parity between live WebGL preview, WebRTC call output, Reel recording, and exported videos.
+*/
+function resolveFilterUniforms(config) {
+	const safe = sanitizeFilterAdjustments(config);
+	const preset = getSharedFilterPreset(safe.presetId);
+	const t = safe.intensity / 100;
+	const brightness = Math.max(.35, Math.min(1.85, lerp$1(1, preset.brightness, t) * (1 + safe.brightness / 100)));
+	const contrast = Math.max(.35, Math.min(2, lerp$1(1, preset.contrast, t) * (1 + safe.contrast / 100)));
+	const saturation = Math.max(0, Math.min(2.4, lerp$1(1, preset.saturation, t) * (1 + safe.saturation / 100)));
+	const temperature = Math.max(-1, Math.min(1, preset.temperature * t + safe.temperature / 50));
+	const sepia = Math.max(0, Math.min(1, preset.sepia * t));
+	const grayscale = Math.max(0, Math.min(1, preset.grayscale * t));
+	const hueRotateDeg = preset.hueRotate * t;
+	const hueRotateRad = hueRotateDeg * Math.PI / 180;
+	const beauty = Math.max(0, Math.min(1, preset.beauty * t + safe.beauty / 100));
+	const faceEnhance = Math.max(0, Math.min(1, preset.faceEnhance * t + safe.faceEnhance / 100));
+	const backgroundBlur = Math.max(0, Math.min(1, safe.backgroundBlur / 100));
+	const vignette = Math.max(0, Math.min(1, preset.vignette * t + safe.vignette / 100));
+	const grain = safe.grain || preset.grain && t > .2 ? Math.max(.25, t) : 0;
+	const isNeutral = Math.abs(brightness - 1) < .005 && Math.abs(contrast - 1) < .005 && Math.abs(saturation - 1) < .005 && Math.abs(temperature) < .01 && sepia < .005 && grayscale < .005 && Math.abs(hueRotateDeg) < .2 && beauty < .01 && faceEnhance < .01 && backgroundBlur < .01 && vignette < .01 && grain < .01;
+	return {
+		brightness: Number(brightness.toFixed(4)),
+		contrast: Number(contrast.toFixed(4)),
+		saturation: Number(saturation.toFixed(4)),
+		temperature: Number(temperature.toFixed(4)),
+		sepia: Number(sepia.toFixed(4)),
+		grayscale: Number(grayscale.toFixed(4)),
+		hueRotateRad: Number(hueRotateRad.toFixed(5)),
+		hueRotateDeg: Number(hueRotateDeg.toFixed(2)),
+		beauty: Number(beauty.toFixed(4)),
+		faceEnhance: Number(faceEnhance.toFixed(4)),
+		backgroundBlur: Number(backgroundBlur.toFixed(4)),
+		vignette: Number(vignette.toFixed(4)),
+		grain: Number(grain.toFixed(4)),
+		isNeutral
+	};
+}
+function isFilterConfigNeutral(config) {
+	return resolveFilterUniforms(config).isNeutral;
+}
+/**
+* Generates an accurate CSS filter approximation for fast non-WebGL thumbnails & fallback previews.
+* Matches resolveFilterUniforms() closely (note: temperature/beauty/backgroundBlur are rendered natively by WebGL).
+*/
+function buildCssFilterFromAdjustments(config, lowPower = false) {
+	const u = resolveFilterUniforms(config);
+	if (u.isNeutral) return "none";
+	const parts = [];
+	const effBrightness = u.brightness + u.faceEnhance * .06;
+	const effContrast = u.contrast + u.faceEnhance * .05 - u.beauty * .03;
+	const effSepia = Math.min(1, u.sepia + Math.max(0, u.temperature) * .28);
+	const effHue = u.hueRotateDeg + (u.temperature < 0 ? Math.abs(u.temperature) * 14 : 0);
+	const softBlur = lowPower ? 0 : u.beauty * .6;
+	if (Math.abs(effBrightness - 1) > .005) parts.push(`brightness(${effBrightness.toFixed(2)})`);
+	if (Math.abs(effContrast - 1) > .005) parts.push(`contrast(${effContrast.toFixed(2)})`);
+	if (Math.abs(u.saturation - 1) > .005) parts.push(`saturate(${u.saturation.toFixed(2)})`);
+	if (effSepia > .005) parts.push(`sepia(${effSepia.toFixed(2)})`);
+	if (u.grayscale > .005) parts.push(`grayscale(${u.grayscale.toFixed(2)})`);
+	if (Math.abs(effHue) > .2) parts.push(`hue-rotate(${Math.round(effHue)}deg)`);
+	if (softBlur > .06) parts.push(`blur(${softBlur.toFixed(2)}px)`);
+	return parts.length ? parts.join(" ") : "none";
+}
+function describeActiveFilter(config) {
+	const preset = getSharedFilterPreset(config.presetId);
+	if (resolveFilterUniforms(config).isNeutral) return "Original";
+	const extras = [];
+	if (config.beauty > 0) extras.push(`Beauty ${config.beauty}%`);
+	if (config.faceEnhance > 0) extras.push(`Face ${config.faceEnhance}%`);
+	if (config.backgroundBlur > 0) extras.push(`Blur ${config.backgroundBlur}%`);
+	if (config.temperature !== 0) extras.push(config.temperature > 0 ? "Warm" : "Cool");
+	if (preset.id === "normal") return extras.length ? extras.join(" · ") : "Custom Adjust";
+	return extras.length ? `${preset.label} · ${extras[0]}` : `${preset.label}`;
+}
+/**
+* Maps legacy CallEffectsState (Video Calling overlay) into shared VideoFilterAdjustments
+* so Video Calls execute on the exact same WebGL/Canvas filter engine as Reels & Long Videos.
+*/
+function callEffectsStateToVideoAdjustments(state) {
+	if (state.rawBypass) return { ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS };
+	const t = clampAdj(state.intensity, 0, 100) / 100;
+	let presetId = "normal";
+	if (state.colorGrade === "teal_orange") presetId = "teal_orange";
+	else if (state.colorGrade === "monochrome_classic") presetId = "noir";
+	else if (state.colorGrade === "pastel_dream") presetId = "pastel_dream";
+	else if (state.colorGrade === "neon_night") presetId = "neon_night";
+	else if (state.colorGrade === "high_contrast_crisp") presetId = "crisp_hd";
+	else if (state.colorGrade === "film_grain") presetId = "vintage";
+	else if (state.lighting === "golden_hour") presetId = "golden_hour";
+	else if (state.lighting === "warm_cinema") presetId = "warm_cinema";
+	else if (state.lighting === "cool_studio") presetId = "cool_studio";
+	else if (state.lighting === "daylight_boost") presetId = "daylight";
+	else if (state.lighting === "soft_glow") presetId = "soft_glow";
+	else if (state.lighting === "low_light_denoise") presetId = "low_light";
+	else if (state.lighting === "auto_exposure") presetId = "daylight";
+	let beauty = clampAdj(state.beautyLevel ?? 0, 0, 100);
+	if (state.portrait === "skin_smoothing") beauty = Math.max(beauty, Math.round(75 * t));
+	if (state.portrait === "under_eye_soften") beauty = Math.max(beauty, Math.round(50 * t));
+	let faceEnhance = clampAdj(state.faceEnhanceLevel ?? 0, 0, 100);
+	if (state.portrait === "eye_brighten") faceEnhance = Math.max(faceEnhance, Math.round(75 * t));
+	if (state.portrait === "sharpness_clarity") faceEnhance = Math.max(faceEnhance, Math.round(80 * t));
+	let backgroundBlur = 0;
+	if (state.background === "soft_blur") backgroundBlur = Math.round(50 * t);
+	else if (state.background === "heavy_blur") backgroundBlur = Math.round(92 * t);
+	return sanitizeFilterAdjustments({
+		presetId,
+		intensity: presetId === "normal" ? 100 : clampAdj(state.intensity, 0, 100),
+		beauty,
+		faceEnhance,
+		brightness: state.brightnessAdj ?? 0,
+		contrast: state.contrastAdj ?? 0,
+		saturation: state.saturationAdj ?? 0,
+		temperature: state.temperatureAdj ?? 0,
+		backgroundBlur,
+		vignette: presetId === "noir" ? 25 : 0,
+		grain: state.colorGrade === "film_grain"
+	});
+}
+// src/services/vioFilterEngine.ts
+var VERTEX_SHADER_SRC = `
+attribute vec2 a_position;
+attribute vec2 a_texCoord;
+varying vec2 v_texCoord;
+uniform float u_mirror;
+void main() {
+  gl_Position = vec4(a_position, 0.0, 1.0);
+  float tx = u_mirror > 0.5 ? (1.0 - a_texCoord.x) : a_texCoord.x;
+  v_texCoord = vec2(tx, 1.0 - a_texCoord.y);
+}
+`;
+var FRAGMENT_SHADER_SRC = `
+precision mediump float;
+varying vec2 v_texCoord;
+
+uniform sampler2D u_texture;
+uniform vec2 u_texelSize;
+uniform float u_brightness;
+uniform float u_contrast;
+uniform float u_saturation;
+uniform float u_temperature;
+uniform float u_sepia;
+uniform float u_grayscale;
+uniform float u_hueCos;
+uniform float u_hueSin;
+uniform float u_beauty;
+uniform float u_faceEnhance;
+uniform float u_bgBlur;
+uniform float u_vignette;
+uniform float u_grain;
+uniform float u_time;
+
+float luma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+// Fast bilateral-style smoothing so edges/eyes stay sharp while skin noise softens
+vec3 applyBeautySmooth(vec2 uv, vec3 center, float amount) {
+  if (amount <= 0.01) return center;
+  vec2 stepUv = u_texelSize * (1.2 + amount * 1.4);
+  vec3 sum = center * 2.0;
+  float totalW = 2.0;
+  float threshold = 0.08 + amount * 0.12;
+
+  vec2 offsets[8];
+  offsets[0] = vec2(-1.0,  0.0);
+  offsets[1] = vec2( 1.0,  0.0);
+  offsets[2] = vec2( 0.0, -1.0);
+  offsets[3] = vec2( 0.0,  1.0);
+  offsets[4] = vec2(-1.0, -1.0);
+  offsets[5] = vec2( 1.0, -1.0);
+  offsets[6] = vec2(-1.0,  1.0);
+  offsets[7] = vec2( 1.0,  1.0);
+
+  for (int i = 0; i < 8; i++) {
+    vec3 sampleCol = texture2D(u_texture, clamp(uv + offsets[i] * stepUv, 0.0, 1.0)).rgb;
+    float diff = length(sampleCol - center);
+    float w = smoothstep(threshold, 0.0, diff);
+    sum += sampleCol * w;
+    totalW += w;
+  }
+  vec3 smoothed = sum / max(totalW, 0.001);
+  return mix(center, smoothed, amount * 0.85);
+}
+
+// Lightweight portrait background blur blended outside a soft centered ellipse
+vec3 applyPortraitBgBlur(vec2 uv, vec3 sharpCol, float amount) {
+  if (amount <= 0.01) return sharpCol;
+  vec2 centered = (uv - vec2(0.5, 0.44)) * vec2(1.45, 1.05);
+  float dist = length(centered);
+  float mask = smoothstep(0.36, 0.72, dist) * amount;
+  if (mask <= 0.01) return sharpCol;
+
+  float r = 2.5 + amount * 7.5;
+  vec2 s = u_texelSize * r;
+  vec3 blurred = sharpCol * 0.16;
+  blurred += texture2D(u_texture, clamp(uv + vec2( s.x,  0.0), 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2(-s.x,  0.0), 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2( 0.0,  s.y), 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2( 0.0, -s.y), 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2( s.x,  s.y) * 0.8, 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2(-s.x,  s.y) * 0.8, 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2( s.x, -s.y) * 0.8, 0.0, 1.0)).rgb * 0.105;
+  blurred += texture2D(u_texture, clamp(uv + vec2(-s.x, -s.y) * 0.8, 0.0, 1.0)).rgb * 0.105;
+  return mix(sharpCol, blurred, mask);
+}
+
+vec3 applyHueRotate(vec3 color, float cosA, float sinA) {
+  vec3 k = vec3(0.57735);
+  return color * cosA + cross(k, color) * sinA + k * dot(k, color) * (1.0 - cosA);
+}
+
+float rand(vec2 co) {
+  return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+  vec3 col = texture2D(u_texture, v_texCoord).rgb;
+
+  // 1. Beauty skin smoothing
+  if (u_beauty > 0.01) {
+    col = applyBeautySmooth(v_texCoord, col, u_beauty);
+  }
+
+  // 2. Portrait background blur
+  if (u_bgBlur > 0.01) {
+    col = applyPortraitBgBlur(v_texCoord, col, u_bgBlur);
+  }
+
+  // 3. Face enhancement (gentle midtone lift + crisp local micro-contrast)
+  if (u_faceEnhance > 0.01) {
+    vec3 blurRef = (
+      texture2D(u_texture, clamp(v_texCoord + vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb +
+      texture2D(u_texture, clamp(v_texCoord - vec2(u_texelSize.x, 0.0), 0.0, 1.0)).rgb +
+      texture2D(u_texture, clamp(v_texCoord + vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb +
+      texture2D(u_texture, clamp(v_texCoord - vec2(0.0, u_texelSize.y), 0.0, 1.0)).rgb
+    ) * 0.25;
+    vec3 detail = col - blurRef;
+    col += detail * (u_faceEnhance * 0.75);
+    float y = luma(col);
+    float midBoost = (1.0 - abs(y - 0.5) * 2.0) * u_faceEnhance * 0.09;
+    col += vec3(midBoost);
+  }
+
+  // 4. Brightness & Contrast
+  col *= u_brightness;
+  col = (col - 0.5) * u_contrast + 0.5;
+
+  // 5. Color Temperature (-1 cool cyan/blue to +1 warm amber)
+  if (abs(u_temperature) > 0.01) {
+    col.r += u_temperature * 0.11;
+    col.g += u_temperature * 0.02;
+    col.b -= u_temperature * 0.11;
+  }
+
+  // 6. Hue Rotate
+  if (abs(u_hueSin) > 0.002) {
+    col = applyHueRotate(col, u_hueCos, u_hueSin);
+  }
+
+  // 7. Saturation
+  float g = luma(col);
+  col = mix(vec3(g), col, u_saturation);
+
+  // 8. Sepia & Grayscale
+  if (u_sepia > 0.005) {
+    vec3 sep = vec3(
+      dot(col, vec3(0.393, 0.769, 0.189)),
+      dot(col, vec3(0.349, 0.686, 0.168)),
+      dot(col, vec3(0.272, 0.534, 0.131))
+    );
+    col = mix(col, sep, u_sepia);
+  }
+  if (u_grayscale > 0.005) {
+    float lum = luma(col);
+    col = mix(col, vec3(lum), u_grayscale);
+  }
+
+  // 9. Vignette
+  if (u_vignette > 0.01) {
+    float d = length(v_texCoord - 0.5) * 1.414;
+    float vig = smoothstep(0.5, 1.15, d);
+    col *= 1.0 - vig * u_vignette * 0.55;
+  }
+
+  // 10. Subtle Film Grain
+  if (u_grain > 0.01) {
+    float n = (rand(v_texCoord + vec2(u_time * 0.013, u_time * 0.019)) - 0.5) * 0.075 * u_grain;
+    col += vec3(n);
+  }
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+function compileShader(gl, type, src) {
+	const shader = gl.createShader(type);
+	if (!shader) return null;
+	gl.shaderSource(shader, src);
+	gl.compileShader(shader);
+	if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+		gl.deleteShader(shader);
+		return null;
+	}
+	return shader;
+}
+/**
+* Shared GPU/WebGL video filter renderer with automatic Canvas2D fallback for older Android WebViews.
+* Completely on-device — never uploads camera frames anywhere.
+*/
+var VioVideoFilterRenderer = class {
+	constructor(existingCanvas) {
+		this.gl = null;
+		this.ctx2d = null;
+		this.program = null;
+		this.texture = null;
+		this.uniforms = {};
+		this.startTime = performance.now();
+		this.disposed = false;
+		this.canvas = existingCanvas || document.createElement("canvas");
+		if (this.initWebGl()) this.backend = "webgl";
+		else {
+			this.backend = "canvas2d";
+			this.ctx2d = this.canvas.getContext("2d");
+		}
+	}
+	initWebGl() {
+		try {
+			const attrs = {
+				alpha: false,
+				antialias: false,
+				depth: false,
+				stencil: false,
+				preserveDrawingBuffer: true,
+				powerPreference: "low-power"
+			};
+			const gl = this.canvas.getContext("webgl", attrs) || this.canvas.getContext("experimental-webgl", attrs);
+			if (!gl) return false;
+			const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SRC);
+			const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC);
+			if (!vs || !fs) return false;
+			const prog = gl.createProgram();
+			if (!prog) return false;
+			gl.attachShader(prog, vs);
+			gl.attachShader(prog, fs);
+			gl.linkProgram(prog);
+			if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+				gl.deleteProgram(prog);
+				return false;
+			}
+			gl.useProgram(prog);
+			const posBuf = gl.createBuffer();
+			gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+			gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+				-1,
+				-1,
+				1,
+				-1,
+				-1,
+				1,
+				1,
+				1
+			]), gl.STATIC_DRAW);
+			const posLoc = gl.getAttribLocation(prog, "a_position");
+			gl.enableVertexAttribArray(posLoc);
+			gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+			const texBuf = gl.createBuffer();
+			gl.bindBuffer(gl.ARRAY_BUFFER, texBuf);
+			gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+				0,
+				0,
+				1,
+				0,
+				0,
+				1,
+				1,
+				1
+			]), gl.STATIC_DRAW);
+			const texLoc = gl.getAttribLocation(prog, "a_texCoord");
+			gl.enableVertexAttribArray(texLoc);
+			gl.vertexAttribPointer(texLoc, 2, gl.FLOAT, false, 0, 0);
+			const tex = gl.createTexture();
+			gl.bindTexture(gl.TEXTURE_2D, tex);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			this.gl = gl;
+			this.program = prog;
+			this.texture = tex;
+			for (const n of [
+				"u_texture",
+				"u_texelSize",
+				"u_mirror",
+				"u_brightness",
+				"u_contrast",
+				"u_saturation",
+				"u_temperature",
+				"u_sepia",
+				"u_grayscale",
+				"u_hueCos",
+				"u_hueSin",
+				"u_beauty",
+				"u_faceEnhance",
+				"u_bgBlur",
+				"u_vignette",
+				"u_grain",
+				"u_time"
+			]) this.uniforms[n] = gl.getUniformLocation(prog, n);
+			this.canvas.addEventListener("webglcontextlost", (e) => {
+				e.preventDefault();
+			});
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	getMaxTextureSize() {
+		if (!this.gl) return 2048;
+		try {
+			return Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE)) || 2048;
+		} catch {
+			return 2048;
+		}
+	}
+	renderFrame(source, config, options) {
+		if (this.disposed) return false;
+		const isVideo = typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement;
+		if (isVideo && source.readyState < 2) return false;
+		const srcW = isVideo ? source.videoWidth : source.width;
+		const srcH = isVideo ? source.videoHeight : source.height;
+		const targetW = Math.max(2, Math.round(options?.width || srcW || 640));
+		const targetH = Math.max(2, Math.round(options?.height || srcH || 360));
+		if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+			this.canvas.width = targetW;
+			this.canvas.height = targetH;
+		}
+		const mirror = Boolean(options?.mirror);
+		const lowPower = Boolean(options?.lowPower);
+		const u = resolveFilterUniforms(config);
+		if (this.backend === "webgl" && this.gl && this.program && this.texture && !this.gl.isContextLost()) {
+			const gl = this.gl;
+			gl.viewport(0, 0, targetW, targetH);
+			gl.useProgram(this.program);
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, this.texture);
+			try {
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			} catch {
+				return false;
+			}
+			gl.uniform1i(this.uniforms.u_texture, 0);
+			gl.uniform2f(this.uniforms.u_texelSize, 1 / targetW, 1 / targetH);
+			gl.uniform1f(this.uniforms.u_mirror, mirror ? 1 : 0);
+			gl.uniform1f(this.uniforms.u_brightness, u.brightness);
+			gl.uniform1f(this.uniforms.u_contrast, u.contrast);
+			gl.uniform1f(this.uniforms.u_saturation, u.saturation);
+			gl.uniform1f(this.uniforms.u_temperature, u.temperature);
+			gl.uniform1f(this.uniforms.u_sepia, u.sepia);
+			gl.uniform1f(this.uniforms.u_grayscale, u.grayscale);
+			gl.uniform1f(this.uniforms.u_hueCos, Math.cos(u.hueRotateRad));
+			gl.uniform1f(this.uniforms.u_hueSin, Math.sin(u.hueRotateRad));
+			gl.uniform1f(this.uniforms.u_beauty, lowPower ? u.beauty * .6 : u.beauty);
+			gl.uniform1f(this.uniforms.u_faceEnhance, u.faceEnhance);
+			gl.uniform1f(this.uniforms.u_bgBlur, lowPower ? Math.min(.65, u.backgroundBlur) : u.backgroundBlur);
+			gl.uniform1f(this.uniforms.u_vignette, u.vignette);
+			gl.uniform1f(this.uniforms.u_grain, lowPower ? 0 : u.grain);
+			gl.uniform1f(this.uniforms.u_time, (performance.now() - this.startTime) / 1e3 % 1e3);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			return true;
+		}
+		if (!this.ctx2d) this.ctx2d = this.canvas.getContext("2d");
+		const ctx = this.ctx2d;
+		if (!ctx) return false;
+		ctx.save();
+		if ("filter" in ctx) ctx.filter = buildCssFilterFromAdjustments(config, lowPower);
+		if (mirror) {
+			ctx.translate(targetW, 0);
+			ctx.scale(-1, 1);
+		}
+		ctx.drawImage(source, 0, 0, targetW, targetH);
+		ctx.restore();
+		if (u.vignette > .02) {
+			const grad = ctx.createRadialGradient(targetW / 2, targetH / 2, Math.min(targetW, targetH) * .28, targetW / 2, targetH / 2, Math.max(targetW, targetH) * .72);
+			grad.addColorStop(0, "rgba(0,0,0,0)");
+			grad.addColorStop(1, `rgba(0,0,0,${(u.vignette * .55).toFixed(2)})`);
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, targetW, targetH);
+		}
+		return true;
+	}
+	dispose() {
+		this.disposed = true;
+		if (this.gl) {
+			try {
+				if (this.texture) this.gl.deleteTexture(this.texture);
+				if (this.program) this.gl.deleteProgram(this.program);
+				this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+			} catch {}
+			this.gl = null;
+		}
+		this.ctx2d = null;
+	}
+};
+function scaleDimensionsKeepingAspect(srcW, srcH, maxLongEdge) {
+	const safeW = Math.max(2, srcW || 640);
+	const safeH = Math.max(2, srcH || 360);
+	const longEdge = Math.max(safeW, safeH);
+	if (longEdge <= maxLongEdge) return {
+		width: Math.max(2, Math.floor(safeW / 2) * 2),
+		height: Math.max(2, Math.floor(safeH / 2) * 2)
+	};
+	const scale = maxLongEdge / longEdge;
+	return {
+		width: Math.max(2, Math.floor(safeW * scale / 2) * 2),
+		height: Math.max(2, Math.floor(safeH * scale / 2) * 2)
+	};
+}
+/**
+* Real-time MediaStream video filter processor shared by Video Calls & Reel Camera Recording.
+* Dynamically updates shader uniforms without interrupting active WebRTC peer connections or MediaRecorder!
+*/
+var LiveStreamFilterProcessor = class {
+	constructor(initialConfig) {
+		this.renderer = null;
+		this.sourceVideo = null;
+		this.rafId = null;
+		this.outStream = null;
+		this.mirror = false;
+		this.lowPower = false;
+		this.maxEdge = 960;
+		this.targetFps = 24;
+		this.lastDrawMs = 0;
+		this.config = initialConfig;
+	}
+	get backend() {
+		return this.renderer?.backend || "css";
+	}
+	setConfig(next) {
+		this.config = next;
+	}
+	setOptions(opts) {
+		if (opts.mirror !== void 0) this.mirror = opts.mirror;
+		if (opts.lowPower !== void 0) this.lowPower = opts.lowPower;
+		if (opts.maxEdge !== void 0) this.maxEdge = Math.max(320, Math.min(1920, opts.maxEdge));
+		if (opts.targetFps !== void 0) this.targetFps = Math.max(12, Math.min(30, opts.targetFps));
+	}
+	attach(rawStream, opts) {
+		this.dispose();
+		if (!rawStream.getVideoTracks().length) return null;
+		if (opts) this.setOptions(opts);
+		try {
+			const renderer = new VioVideoFilterRenderer(opts?.canvas);
+			if (typeof renderer.canvas.captureStream !== "function") {
+				renderer.dispose();
+				return null;
+			}
+			this.renderer = renderer;
+			const video = document.createElement("video");
+			video.srcObject = rawStream;
+			video.muted = true;
+			video.playsInline = true;
+			video.autoplay = true;
+			this.sourceVideo = video;
+			video.play().catch(() => {});
+			const loop = (now) => {
+				if (!this.renderer || !this.sourceVideo) return;
+				const minInterval = 1e3 / this.targetFps;
+				if (now - this.lastDrawMs >= minInterval) {
+					if (this.sourceVideo.readyState >= 2) {
+						const dims = scaleDimensionsKeepingAspect(this.sourceVideo.videoWidth, this.sourceVideo.videoHeight, Math.min(this.maxEdge, this.renderer.getMaxTextureSize()));
+						this.renderer.renderFrame(this.sourceVideo, this.config, {
+							width: dims.width,
+							height: dims.height,
+							mirror: this.mirror,
+							lowPower: this.lowPower
+						});
+						this.lastDrawMs = now;
+					}
+				}
+				this.rafId = window.requestAnimationFrame(loop);
+			};
+			this.rafId = window.requestAnimationFrame(loop);
+			const canvasStream = renderer.canvas.captureStream(this.targetFps);
+			rawStream.getAudioTracks().forEach((t) => canvasStream.addTrack(t));
+			this.outStream = canvasStream;
+			return canvasStream;
+		} catch {
+			this.dispose();
+			return null;
+		}
+	}
+	getVideoTrack() {
+		return this.outStream?.getVideoTracks()[0] || null;
+	}
+	dispose() {
+		if (this.rafId !== null) {
+			window.cancelAnimationFrame(this.rafId);
+			this.rafId = null;
+		}
+		if (this.outStream) {
+			this.outStream.getVideoTracks().forEach((t) => {
+				try {
+					t.stop();
+				} catch {}
+			});
+			this.outStream = null;
+		}
+		if (this.sourceVideo) {
+			try {
+				this.sourceVideo.pause();
+				this.sourceVideo.srcObject = null;
+			} catch {}
+			this.sourceVideo = null;
+		}
+		if (this.renderer) {
+			this.renderer.dispose();
+			this.renderer = null;
+		}
+	}
+};
+function isVideoFilterExportSupported() {
+	if (typeof window === "undefined") return false;
+	return typeof document.createElement("canvas").captureStream === "function" && typeof MediaRecorder !== "undefined";
+}
+/**
+* Renders a filtered JPEG thumbnail data URL from a video element using the shared filter engine.
+*/
+function renderFilteredThumbnailDataUrl(videoEl, config, width = 640, height = 360) {
+	try {
+		const renderer = new VioVideoFilterRenderer();
+		const dataUrl = renderer.renderFrame(videoEl, config, {
+			width,
+			height
+		}) ? renderer.canvas.toDataURL("image/jpeg", .86) : null;
+		renderer.dispose();
+		return dataUrl;
+	} catch {
+		return null;
+	}
+}
+/**
+* Exports an uploaded Reel or Long Video File with all active GPU filters & adjustments permanently baked in.
+* Preserves native aspect ratio and high bitrate (up to 6 Mbps for Long Videos) + synchronized audio track.
+*/
+async function exportFilteredVideoToFile(params) {
+	if (!isVideoFilterExportSupported()) throw new Error("This browser/WebView does not support client-side video export. Filters remain saved as playback metadata.");
+	if (isFilterConfigNeutral(params.config)) return params.sourceFile;
+	const objUrl = URL.createObjectURL(params.sourceFile);
+	const videoEl = document.createElement("video");
+	videoEl.src = objUrl;
+	videoEl.playsInline = true;
+	videoEl.preload = "auto";
+	videoEl.muted = Boolean(params.isMutedAudio);
+	videoEl.crossOrigin = "anonymous";
+	let renderer = null;
+	let audioCtx = null;
+	let rafId = null;
+	try {
+		await new Promise((resolve, reject) => {
+			const cleanup = () => {
+				videoEl.removeEventListener("loadedmetadata", onReady);
+				videoEl.removeEventListener("error", onErr);
+			};
+			const onReady = () => {
+				cleanup();
+				resolve();
+			};
+			const onErr = () => {
+				cleanup();
+				reject(/* @__PURE__ */ new Error("Could not decode the selected video file for filter export."));
+			};
+			videoEl.addEventListener("loadedmetadata", onReady);
+			videoEl.addEventListener("error", onErr);
+			videoEl.load();
+		});
+		const rawDuration = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 1;
+		const startSec = Math.max(0, Math.min(rawDuration - .1, params.trimStartSec ?? 0));
+		const endSec = Math.max(startSec + .1, Math.min(rawDuration, params.trimEndSec ?? rawDuration));
+		const clipDuration = Math.max(.2, endSec - startSec);
+		renderer = new VioVideoFilterRenderer();
+		const maxEdge = Math.min(params.maxLongEdge ?? 1920, renderer.getMaxTextureSize());
+		const dims = scaleDimensionsKeepingAspect(videoEl.videoWidth, videoEl.videoHeight, maxEdge);
+		if (startSec > .05) await new Promise((resolve) => {
+			const done = () => {
+				videoEl.removeEventListener("seeked", done);
+				resolve();
+			};
+			videoEl.addEventListener("seeked", done);
+			videoEl.currentTime = startSec;
+		});
+		renderer.renderFrame(videoEl, params.config, {
+			width: dims.width,
+			height: dims.height
+		});
+		const combinedTracks = [...renderer.canvas.captureStream(30).getVideoTracks()];
+		if (!params.isMutedAudio) {
+			const AudioCtor = window.AudioContext || window.webkitAudioContext;
+			if (AudioCtor) try {
+				audioCtx = new AudioCtor();
+				if (audioCtx.state === "suspended") await audioCtx.resume();
+				const srcNode = audioCtx.createMediaElementSource(videoEl);
+				const destNode = audioCtx.createMediaStreamDestination();
+				srcNode.connect(destNode);
+				destNode.stream.getAudioTracks().forEach((t) => combinedTracks.push(t));
+			} catch {}
+		}
+		const preferredMime = [
+			"video/webm;codecs=vp9,opus",
+			"video/webm;codecs=vp8,opus",
+			"video/webm",
+			"video/mp4"
+		].find((m) => MediaRecorder.isTypeSupported(m));
+		const bps = params.videoBitsPerSecond ?? (Math.max(dims.width, dims.height) >= 1280 ? 55e5 : 32e5);
+		const combinedStream = new MediaStream(combinedTracks);
+		const recorder = preferredMime ? new MediaRecorder(combinedStream, {
+			mimeType: preferredMime,
+			videoBitsPerSecond: bps
+		}) : new MediaRecorder(combinedStream, { videoBitsPerSecond: bps });
+		const chunks = [];
+		recorder.ondataavailable = (ev) => {
+			if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+		};
+		const doneBlob = new Promise((resolve, reject) => {
+			recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || preferredMime || "video/webm" }));
+			recorder.onerror = () => reject(/* @__PURE__ */ new Error("MediaRecorder failed while exporting filtered video."));
+		});
+		let stopped = false;
+		const drawLoop = () => {
+			if (stopped || !renderer) return;
+			renderer.renderFrame(videoEl, params.config, {
+				width: dims.width,
+				height: dims.height
+			});
+			const elapsed = Math.max(0, videoEl.currentTime - startSec);
+			params.onProgress?.(Math.min(99, Math.round(elapsed / clipDuration * 100)));
+			if (videoEl.currentTime >= endSec - .03 || videoEl.ended) return;
+			rafId = window.requestAnimationFrame(drawLoop);
+		};
+		recorder.start(250);
+		await videoEl.play();
+		rafId = window.requestAnimationFrame(drawLoop);
+		await new Promise((resolve) => {
+			let finished = false;
+			const finish = () => {
+				if (finished) return;
+				finished = true;
+				window.clearTimeout(safetyTimer);
+				videoEl.removeEventListener("ended", finish);
+				videoEl.removeEventListener("timeupdate", checkEnd);
+				resolve();
+			};
+			const checkEnd = () => {
+				if (videoEl.currentTime >= endSec - .03) finish();
+			};
+			const safetyTimer = window.setTimeout(finish, Math.ceil((clipDuration + 1.5) * 1e3));
+			videoEl.addEventListener("ended", finish);
+			videoEl.addEventListener("timeupdate", checkEnd);
+		});
+		stopped = true;
+		if (rafId !== null) {
+			window.cancelAnimationFrame(rafId);
+			rafId = null;
+		}
+		videoEl.pause();
+		if (recorder.state !== "inactive") recorder.stop();
+		const blob = await doneBlob;
+		params.onProgress?.(100);
+		const ext = (preferredMime || "video/webm").includes("mp4") ? "mp4" : "webm";
+		const baseName = params.sourceFile.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 60) || "vio_video";
+		return new File([blob], `${baseName}_filtered.${ext}`, { type: blob.type || "video/webm" });
+	} finally {
+		if (rafId !== null) window.cancelAnimationFrame(rafId);
+		videoEl.pause();
+		if (audioCtx) await audioCtx.close().catch(() => {});
+		renderer?.dispose();
+		URL.revokeObjectURL(objUrl);
+	}
+}
+// src/components/SharedFilterEditorPanel.tsx
+var CATEGORY_TABS = [
+	{
+		id: "all",
+		label: "All"
+	},
+	{
+		id: "beauty",
+		label: "Beauty"
+	},
+	{
+		id: "lighting",
+		label: "Lighting"
+	},
+	{
+		id: "color",
+		label: "Color"
+	},
+	{
+		id: "face",
+		label: "Face"
+	}
+];
+var SharedFilterEditorPanel = ({ value, onChange, variant = "surface", compact = false, onExportFilteredVideo, isExporting = false, exportProgress = 0, exportStatusMessage = null, exportError = null, isBaked = false, exportLabel = "Apply Filters to Video File" }) => {
+	const [mode, setMode] = (0, import_react.useState)("filters");
+	const [category, setCategory] = (0, import_react.useState)("all");
+	const isDark = variant === "dark";
+	const isNeutral = (0, import_react.useMemo)(() => isFilterConfigNeutral(value), [value]);
+	const activeSummary = (0, import_react.useMemo)(() => describeActiveFilter(value), [value]);
+	const filteredPresets = (0, import_react.useMemo)(() => {
+		if (category === "all") return SHARED_VIDEO_FILTER_PRESETS;
+		return SHARED_VIDEO_FILTER_PRESETS.filter((p) => p.id === "normal" || p.category === category);
+	}, [category]);
+	const updateField = (key, nextVal) => {
+		onChange({
+			...value,
+			[key]: nextVal
+		});
+	};
+	const handleReset = () => {
+		onChange({ ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS });
+	};
+	const containerCls = isDark ? "rounded-2xl border border-white/15 bg-[#080D1C]/82 backdrop-blur-xl text-white p-2.5" : "rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] p-3";
+	const subtleTextCls = isDark ? "text-white/65" : "text-[var(--ink-medium)]";
+	const inactiveChipCls = isDark ? "bg-white/10 text-white/75 hover:bg-white/15 border-white/10" : "bg-[var(--surface)] text-[var(--ink-medium)] hover:text-[var(--ink)] border-[var(--ink-faint)]";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: containerCls,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between gap-2 flex-wrap",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `inline-flex items-center gap-1 rounded-full p-0.5 border ${isDark ? "bg-white/10 border-white/10" : "bg-[var(--surface)] border-[var(--ink-faint)]"}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						disabled: isExporting,
+						onClick: () => setMode("filters"),
+						className: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${mode === "filters" ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm" : subtleTextCls}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-3 w-3" }), "Filters"]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						disabled: isExporting,
+						onClick: () => setMode("adjust"),
+						className: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 ${mode === "adjust" ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-sm" : subtleTextCls}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "h-3 w-3" }), "Adjust"]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-1.5 min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: `inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold truncate max-w-[140px] border ${isNeutral ? isDark ? "bg-white/5 border-white/10 text-white/60" : "bg-[var(--surface)] border-[var(--ink-faint)] text-[var(--ink-medium)]" : "bg-[#00CFE8]/15 border-[#00CFE8]/40 text-[#00CFE8]"}`,
+						title: `Active filter: ${activeSummary}`,
+						children: activeSummary
+					}), !isNeutral && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						disabled: isExporting,
+						onClick: handleReset,
+						"aria-label": "Reset filters and adjustments",
+						className: `inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold border transition-colors cursor-pointer disabled:opacity-50 ${inactiveChipCls}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "h-3 w-3" }), "Reset"]
+					})]
+				})]
+			}),
+			mode === "filters" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: compact ? "mt-2 space-y-2" : "mt-2.5 space-y-2.5",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex items-center gap-1 overflow-x-auto no-scrollbar",
+						children: CATEGORY_TABS.map((cat) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							disabled: isExporting,
+							onClick: () => setCategory(cat.id),
+							className: `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 border transition-colors cursor-pointer disabled:opacity-50 ${category === cat.id ? isDark ? "bg-white text-[#080D1C] border-white" : "bg-[var(--ink)] text-[var(--bg)] border-[var(--ink)]" : inactiveChipCls}`,
+							children: cat.label
+						}, cat.id))
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar",
+						children: filteredPresets.map((preset) => {
+							const selected = value.presetId === preset.id;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: isExporting,
+								onClick: () => updateField("presetId", preset.id),
+								className: "flex flex-col items-center gap-1 shrink-0 w-14 cursor-pointer group disabled:opacity-50",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: `relative flex ${compact ? "h-9 w-9" : "h-11 w-11"} items-center justify-center rounded-full border-2 transition-all overflow-hidden ${selected ? "border-[#00CFE8] scale-105 shadow-[0_0_12px_rgba(0,207,232,0.45)]" : isDark ? "border-white/25 group-hover:border-white/60" : "border-[var(--ink-faint)] group-hover:border-[#155EEF]/60"}`,
+									style: { background: preset.swatch },
+									children: selected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-3.5 w-3.5 text-white drop-shadow" })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: `text-[10px] font-semibold text-center leading-tight line-clamp-1 ${selected ? "text-[#00CFE8]" : subtleTextCls}`,
+									children: preset.label
+								})]
+							}, preset.id);
+						})
+					}),
+					value.presetId !== "normal" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "pt-0.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between text-[10px] font-bold mb-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: subtleTextCls,
+								children: "Filter Intensity"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "font-mono tabular-nums text-[#00CFE8]",
+								children: [value.intensity, "%"]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "range",
+							min: 0,
+							max: 100,
+							step: 1,
+							disabled: isExporting,
+							value: value.intensity,
+							"aria-label": "Filter intensity",
+							onChange: (e) => updateField("intensity", Number(e.target.value)),
+							className: "w-full h-1.5 rounded-full accent-[#00CFE8] cursor-pointer"
+						})]
+					})
+				]
+			}),
+			mode === "adjust" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: `mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 ${compact ? "max-h-[150px] overflow-y-auto pr-1" : ""}`,
+				children: [[
+					{
+						key: "beauty",
+						label: "Beauty & Smooth",
+						min: 0,
+						max: 100,
+						suffix: "%",
+						val: value.beauty
+					},
+					{
+						key: "faceEnhance",
+						label: "Face Enhance",
+						min: 0,
+						max: 100,
+						suffix: "%",
+						val: value.faceEnhance
+					},
+					{
+						key: "brightness",
+						label: "Brightness",
+						min: -50,
+						max: 50,
+						suffix: "",
+						val: value.brightness
+					},
+					{
+						key: "contrast",
+						label: "Contrast",
+						min: -50,
+						max: 50,
+						suffix: "",
+						val: value.contrast
+					},
+					{
+						key: "saturation",
+						label: "Saturation",
+						min: -50,
+						max: 50,
+						suffix: "",
+						val: value.saturation
+					},
+					{
+						key: "temperature",
+						label: "Temperature",
+						min: -50,
+						max: 50,
+						suffix: "",
+						val: value.temperature
+					},
+					{
+						key: "backgroundBlur",
+						label: "Portrait Blur",
+						min: 0,
+						max: 100,
+						suffix: "%",
+						val: value.backgroundBlur
+					},
+					{
+						key: "vignette",
+						label: "Vignette",
+						min: 0,
+						max: 100,
+						suffix: "%",
+						val: value.vignette
+					}
+				].map((slider) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between text-[10px] font-bold mb-0.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: subtleTextCls,
+						children: slider.label
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "font-mono tabular-nums text-[#00CFE8]",
+						children: [slider.min < 0 && slider.val > 0 ? `+${slider.val}` : slider.val, slider.suffix]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "range",
+					min: slider.min,
+					max: slider.max,
+					step: 1,
+					disabled: isExporting,
+					value: slider.val,
+					"aria-label": slider.label,
+					onChange: (e) => updateField(slider.key, Number(e.target.value)),
+					className: "w-full h-1.5 rounded-full accent-[#155EEF] cursor-pointer"
+				})] }, slider.key)), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "sm:col-span-2 flex items-center justify-between pt-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: `inline-flex items-center gap-1.5 text-[11px] font-bold ${subtleTextCls}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Film$1, { className: "h-3.5 w-3.5 text-[#713BFF]" }), "Film Grain Texture"]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						disabled: isExporting,
+						onClick: () => updateField("grain", !value.grain),
+						className: `rounded-full px-3 py-1 text-[10px] font-bold border transition-all cursor-pointer disabled:opacity-50 ${value.grain ? "bg-[#713BFF] border-[#713BFF] text-white" : inactiveChipCls}`,
+						children: value.grain ? "On" : "Off"
+					})]
+				})]
+			}),
+			onExportFilteredVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: `mt-2.5 pt-2.5 border-t space-y-1.5 ${isDark ? "border-white/10" : "border-[var(--ink-faint)]"}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2 flex-wrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: `text-[10px] leading-snug ${subtleTextCls}`,
+							children: isBaked ? "Effects are baked directly into this video file." : isNeutral ? "Choose a filter or adjustment to bake into the exported file." : "Bake effects into the video file so every player preserves them."
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onExportFilteredVideo,
+							disabled: isExporting || isNeutral || isBaked,
+							className: "inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer shrink-0",
+							children: isExporting ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }),
+								"Encoding ",
+								exportProgress,
+								"%"
+							] }) : isBaked ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-3.5 w-3.5" }), "Baked in File"] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "h-3.5 w-3.5" }), exportLabel] })
+						})]
+					}),
+					isExporting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "h-1.5 w-full overflow-hidden rounded-full bg-black/15 dark:bg-white/15",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "h-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8] transition-all duration-150",
+							style: { width: `${Math.max(4, exportProgress)}%` }
+						})
+					}),
+					exportStatusMessage && !exportError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[10px] font-semibold text-emerald-500",
+						children: exportStatusMessage
+					}),
+					exportError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[10px] font-semibold text-rose-500",
+						children: exportError
+					})
+				]
+			})
+		]
+	});
+};
+// src/components/VideoUploadModal.tsx
 var STEPS = [
 	{
 		id: "details",
@@ -111874,7 +113213,12 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const [musicPickerSignal, setMusicPickerSignal] = (0, import_react.useState)(0);
 	const [previewMuted, setPreviewMuted] = (0, import_react.useState)(false);
 	const [hashtagsInput, setHashtagsInput] = (0, import_react.useState)(defaultTarget === "reel" ? "#shorts #reels #vio" : "");
-	const [selectedFilterId, setSelectedFilterId] = (0, import_react.useState)("normal");
+	const [filterAdjustments, setFilterAdjustments] = (0, import_react.useState)({ ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS });
+	const [isExportingFiltered, setIsExportingFiltered] = (0, import_react.useState)(false);
+	const [filterExportProgress, setFilterExportProgress] = (0, import_react.useState)(0);
+	const [filterExportMsg, setFilterExportMsg] = (0, import_react.useState)(null);
+	const [filterExportErr, setFilterExportErr] = (0, import_react.useState)(null);
+	const [cameraUsingCanvas, setCameraUsingCanvas] = (0, import_react.useState)(false);
 	const [cameraFacing, setCameraFacing] = (0, import_react.useState)("user");
 	const [cameraMicEnabled, setCameraMicEnabled] = (0, import_react.useState)(true);
 	const [cameraReady, setCameraReady] = (0, import_react.useState)(false);
@@ -111929,7 +113273,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const thumbInputRef = (0, import_react.useRef)(null);
 	const previewVideoRef = (0, import_react.useRef)(null);
 	const cameraVideoRef = (0, import_react.useRef)(null);
+	const cameraCanvasRef = (0, import_react.useRef)(null);
 	const cameraStreamRef = (0, import_react.useRef)(null);
+	const cameraProcessorRef = (0, import_react.useRef)(null);
+	const cameraProcessorStreamRef = (0, import_react.useRef)(null);
 	const mediaRecorderRef = (0, import_react.useRef)(null);
 	const resumableControllerRef = (0, import_react.useRef)(null);
 	const activeVideoIdRef = (0, import_react.useRef)(null);
@@ -111939,7 +113286,8 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const recordChunksRef = (0, import_react.useRef)([]);
 	const recordTimerRef = (0, import_react.useRef)(null);
 	const canvasLoopRef = (0, import_react.useRef)(null);
-	const selectedFilterCssRef = (0, import_react.useRef)("none");
+	const filterAdjustmentsRef = (0, import_react.useRef)(DEFAULT_VIDEO_FILTER_ADJUSTMENTS);
+	const everAppliedFilterDuringRecRef = (0, import_react.useRef)(false);
 	const closeTimeoutRef = (0, import_react.useRef)(null);
 	const blobUrlRef = (0, import_react.useRef)(null);
 	const publishedBlobUrlsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
@@ -111949,10 +113297,17 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		if (!humanized) return withoutExt || "New Video Stream";
 		return humanized.split(" ").filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
 	};
-	const activeFilterPreset = VIDEO_FILTER_PRESETS.find((f) => f.id === selectedFilterId) || VIDEO_FILTER_PRESETS[0];
+	const activeFilterCss = buildCssFilterFromAdjustments(filterAdjustments);
+	const activeFilterLabel = describeActiveFilter(filterAdjustments);
+	const activeFilterIsNeutral = isFilterConfigNeutral(filterAdjustments);
 	(0, import_react.useEffect)(() => {
-		selectedFilterCssRef.current = activeFilterPreset.css;
-	}, [activeFilterPreset.css]);
+		filterAdjustmentsRef.current = filterAdjustments;
+		if (cameraProcessorRef.current) cameraProcessorRef.current.setConfig(filterAdjustments);
+		if ((recordingState === "recording" || recordingState === "paused") && !isFilterConfigNeutral(filterAdjustments)) everAppliedFilterDuringRecRef.current = true;
+	}, [filterAdjustments, recordingState]);
+	(0, import_react.useEffect)(() => {
+		if (cameraProcessorRef.current) cameraProcessorRef.current.setOptions({ mirror: cameraFacing === "user" });
+	}, [cameraFacing]);
 	const stopCameraResources = (0, import_react.useCallback)(() => {
 		if (recordTimerRef.current) {
 			window.clearInterval(recordTimerRef.current);
@@ -111966,6 +113321,12 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			mediaRecorderRef.current.stop();
 		} catch {}
 		mediaRecorderRef.current = null;
+		if (cameraProcessorRef.current) {
+			cameraProcessorRef.current.dispose();
+			cameraProcessorRef.current = null;
+		}
+		cameraProcessorStreamRef.current = null;
+		setCameraUsingCanvas(false);
 		if (cameraStreamRef.current) {
 			cameraStreamRef.current.getTracks().forEach((tr) => tr.stop());
 			cameraStreamRef.current = null;
@@ -111997,6 +113358,23 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			if (cameraVideoRef.current) {
 				cameraVideoRef.current.srcObject = stream;
 				await cameraVideoRef.current.play().catch(() => {});
+			}
+			if (cameraCanvasRef.current) {
+				const processor = new LiveStreamFilterProcessor(filterAdjustmentsRef.current);
+				const processed = processor.attach(stream, {
+					mirror: cameraFacing === "user",
+					maxEdge: publishTarget === "reel" ? 1080 : 1280,
+					targetFps: 30,
+					canvas: cameraCanvasRef.current
+				});
+				if (processed) {
+					cameraProcessorRef.current = processor;
+					cameraProcessorStreamRef.current = processed;
+					setCameraUsingCanvas(true);
+				} else {
+					processor.dispose();
+					setCameraUsingCanvas(false);
+				}
 			}
 			setCameraReady(true);
 		} catch (err) {
@@ -112051,8 +113429,13 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			setResolvedVideoUrl("");
 			setTitle("");
 			setDescription("");
-			setSelectedFilterId("normal");
+			setFilterAdjustments({ ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS });
+			setFilterExportMsg(null);
+			setFilterExportErr(null);
+			setFilterExportProgress(0);
+			setIsExportingFiltered(false);
 			setRecordedBakedFilter(false);
+			everAppliedFilterDuringRecRef.current = false;
 			setRecordedBlob(null);
 			if (recordedPreviewUrl) URL.revokeObjectURL(recordedPreviewUrl);
 			setRecordedPreviewUrl(null);
@@ -112153,6 +113536,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		setSourceType("file");
 		setFile(selected);
 		setRecordedBakedFilter(Boolean(opts?.bakedFilter));
+		if (!opts?.bakedFilter) {
+			setFilterExportMsg(null);
+			setFilterExportErr(null);
+		}
 		if (blobUrlRef.current && !publishedBlobUrlsRef.current.has(blobUrlRef.current)) URL.revokeObjectURL(blobUrlRef.current);
 		const blobUrl = URL.createObjectURL(selected);
 		blobUrlRef.current = blobUrl;
@@ -112164,9 +113551,38 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		publishedMediaIdRef.current = null;
 		publishingLockRef.current = false;
 		setError(null);
-		setActiveStep("details");
+		if (!opts?.keepStep) setActiveStep("details");
 		stageSelectedSource(formatFileSize(selected.size), true);
 		extractThumbnails(blobUrl);
+	};
+	const handleExportFilteredVideo = async () => {
+		if (!file || isExportingFiltered || isFilterConfigNeutral(filterAdjustments)) return;
+		setIsExportingFiltered(true);
+		setFilterExportProgress(2);
+		setFilterExportMsg(null);
+		setFilterExportErr(null);
+		try {
+			const exported = await exportFilteredVideoToFile({
+				sourceFile: file,
+				config: filterAdjustments,
+				trimStartSec: trimStart,
+				trimEndSec: trimEnd > trimStart ? trimEnd : videoDuration,
+				isMutedAudio,
+				maxLongEdge: publishTarget === "reel" ? 1080 : 1920,
+				videoBitsPerSecond: publishTarget === "reel" ? 35e5 : 55e5,
+				onProgress: (pct) => setFilterExportProgress(pct)
+			});
+			applySelectedVideoFile(exported, {
+				preserveTitle: title.trim() || cleanTitleFromFileName(file.name),
+				bakedFilter: true,
+				keepStep: activeStep
+			});
+			setFilterExportMsg("Filters baked permanently into your exported video file.");
+		} catch (err) {
+			setFilterExportErr(err instanceof Error ? err.message : "Unable to export filtered video on this device.");
+		} finally {
+			setIsExportingFiltered(false);
+		}
 	};
 	const handleStartRecording = () => {
 		const rawStream = cameraStreamRef.current;
@@ -112180,18 +113596,22 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		setRecordSeconds(0);
 		let captureStream = rawStream;
 		let baked = false;
-		try {
+		everAppliedFilterDuringRecRef.current = !isFilterConfigNeutral(filterAdjustmentsRef.current);
+		if (cameraProcessorStreamRef.current) {
+			captureStream = cameraProcessorStreamRef.current;
+			baked = true;
+		} else try {
 			const vw = vidEl.videoWidth || (publishTarget === "reel" ? 720 : 1280);
 			const vh = vidEl.videoHeight || (publishTarget === "reel" ? 1280 : 720);
 			const canvas = document.createElement("canvas");
 			canvas.width = vw;
 			canvas.height = vh;
 			const ctx = canvas.getContext("2d");
-			if (ctx && typeof canvas.captureStream === "function" && "filter" in ctx) {
+			if (ctx && typeof canvas.captureStream === "function") {
 				const renderFrame = () => {
 					if (!cameraStreamRef.current) return;
 					ctx.save();
-					ctx.filter = selectedFilterCssRef.current || "none";
+					if ("filter" in ctx) ctx.filter = buildCssFilterFromAdjustments(filterAdjustmentsRef.current);
 					if (cameraFacing === "user") {
 						ctx.translate(canvas.width, 0);
 						ctx.scale(-1, 1);
@@ -112204,7 +113624,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 				const canvasStream = canvas.captureStream(30);
 				rawStream.getAudioTracks().forEach((tAudio) => canvasStream.addTrack(tAudio));
 				captureStream = canvasStream;
-				baked = selectedFilterId !== "normal";
+				baked = "filter" in ctx;
 			}
 		} catch {
 			captureStream = rawStream;
@@ -112218,7 +113638,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			"video/mp4"
 		].find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m));
 		try {
-			const recorder = supportedMime ? new MediaRecorder(captureStream, { mimeType: supportedMime }) : new MediaRecorder(captureStream);
+			const bps = publishTarget === "reel" ? 35e5 : 55e5;
+			const recorder = supportedMime ? new MediaRecorder(captureStream, {
+				mimeType: supportedMime,
+				videoBitsPerSecond: bps
+			}) : new MediaRecorder(captureStream, { videoBitsPerSecond: bps });
 			recorder.ondataavailable = (ev) => {
 				if (ev.data && ev.data.size > 0) recordChunksRef.current.push(ev.data);
 			};
@@ -112231,6 +113655,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					window.clearInterval(recordTimerRef.current);
 					recordTimerRef.current = null;
 				}
+				if (everAppliedFilterDuringRecRef.current && baked) setRecordedBakedFilter(true);
 				const blobType = recorder.mimeType || supportedMime || "video/webm";
 				const blob = new Blob(recordChunksRef.current, { type: blobType });
 				if (blob.size > 0) {
@@ -112298,14 +113723,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		const vid = previewVideoRef.current;
 		if (!vid || vid.readyState < 2) return;
 		try {
-			const canvas = document.createElement("canvas");
-			canvas.width = 640;
-			canvas.height = 360;
-			const ctx = canvas.getContext("2d");
-			if (!ctx) return;
-			if (!recordedBakedFilter && activeFilterPreset.css !== "none" && "filter" in ctx) ctx.filter = activeFilterPreset.css;
-			ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-			const dataUrl = canvas.toDataURL("image/jpeg", .86);
+			const dataUrl = renderFilteredThumbnailDataUrl(vid, recordedBakedFilter ? DEFAULT_VIDEO_FILTER_ADJUSTMENTS : filterAdjustments, 640, 360);
 			if (dataUrl && dataUrl.length > 500) {
 				setAutoThumbnails((prev) => [dataUrl, ...prev.slice(0, 2)]);
 				setSelectedPoster(dataUrl);
@@ -112759,8 +114177,8 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			let hadTranscoderWarning = false;
 			if (publishTarget === "reel") {
 				const selectedChannel = channels.find((c) => c.id === channelId);
-				const appliedCssFilter = !recordedBakedFilter && activeFilterPreset.css !== "none" ? activeFilterPreset.css : void 0;
-				const appliedFilterPreset = activeFilterPreset.id !== "normal" ? activeFilterPreset.id : void 0;
+				const appliedCssFilter = !recordedBakedFilter && activeFilterCss !== "none" ? activeFilterCss : void 0;
+				const appliedFilterPreset = !activeFilterIsNeutral ? filterAdjustments.presetId : void 0;
 				const newReel = {
 					id: finalVideoId,
 					ownerId: uploaderId,
@@ -112835,8 +114253,8 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 				setPublishSuccessMessage(transcodeQueued ? `Short / Reel "${finalTitle}" uploaded and queued for Cloud Transcoder HLS!` : `Short / Reel "${finalTitle}" uploaded and published!`);
 				onPublishReel?.(newReel);
 			} else {
-				const appliedCssFilter = !recordedBakedFilter && activeFilterPreset.css !== "none" ? activeFilterPreset.css : void 0;
-				const appliedFilterPreset = activeFilterPreset.id !== "normal" ? activeFilterPreset.id : void 0;
+				const appliedCssFilter = !recordedBakedFilter && activeFilterCss !== "none" ? activeFilterCss : void 0;
+				const appliedFilterPreset = !activeFilterIsNeutral ? filterAdjustments.presetId : void 0;
 				const newVideo = {
 					id: finalVideoId,
 					ownerId: uploaderId,
@@ -113182,19 +114600,22 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 												autoPlay: true,
 												loop: true,
 												playsInline: true,
-												style: { filter: !recordedBakedFilter && activeFilterPreset.css !== "none" ? activeFilterPreset.css : void 0 },
+												style: { filter: !recordedBakedFilter && activeFilterCss !== "none" ? activeFilterCss : void 0 },
 												className: "w-full h-full object-cover"
-											}, recordedPreviewUrl) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+											}, recordedPreviewUrl) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
+												ref: cameraCanvasRef,
+												className: `w-full h-full object-cover ${cameraUsingCanvas ? "block" : "hidden"}`
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
 												ref: cameraVideoRef,
 												autoPlay: true,
 												muted: true,
 												playsInline: true,
 												style: {
-													filter: activeFilterPreset.css !== "none" ? activeFilterPreset.css : void 0,
+													filter: !cameraUsingCanvas && activeFilterCss !== "none" ? activeFilterCss : void 0,
 													transform: cameraFacing === "user" ? "scaleX(-1)" : void 0
 												},
-												className: "w-full h-full object-cover transition-all duration-200"
-											}),
+												className: `w-full h-full object-cover transition-all duration-200 ${cameraUsingCanvas ? "sr-only" : "block"}`
+											})] }),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "absolute top-3 inset-x-3 flex items-center justify-between gap-2 z-20",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -113266,34 +114687,15 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 									})
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "p-3.5 border-t border-[var(--ink-faint)] bg-[var(--bg)]/60 space-y-2",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between text-xs",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-bold text-[var(--ink)] flex items-center gap-1.5",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersVertical, { className: "h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" }),
-												t("upload.filters", "Video Filters"),
-												" (",
-												activeFilterPreset.label,
-												")"
-											]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[11px] text-[var(--ink-medium)]",
-											children: recordingState === "preview" ? "Preview filter applied" : "Live filter recorded to clip"
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar",
-										children: VIDEO_FILTER_PRESETS.map((preset) => {
-											const isSel = selectedFilterId === preset.id;
-											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-												type: "button",
-												disabled: recordingState === "recording",
-												onClick: () => setSelectedFilterId(preset.id),
-												className: `flex items-center gap-2 shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${isSel ? "border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]" : "border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--card-hover)]"}`,
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `h-3.5 w-3.5 rounded-full bg-gradient-to-tr ${preset.swatch} shrink-0` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: preset.label })]
-											}, preset.id);
-										})
+									className: "p-3 border-t border-[var(--ink-faint)] bg-[var(--bg)]/70",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SharedFilterEditorPanel, {
+										value: filterAdjustments,
+										onChange: setFilterAdjustments,
+										variant: "surface",
+										compact: true
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "mt-1.5 text-[10px] text-[var(--ink-medium)]",
+										children: recordingState === "preview" ? recordedBakedFilter ? "Applied live effects are baked into this recorded clip." : "Preview filter will be saved with your post." : "Switch filters, beauty, lighting, or blur anytime — before or during recording."
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -113691,28 +115093,32 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 													]
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-3.5 space-y-2.5",
+													className: "space-y-1.5",
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "flex items-center justify-between text-xs",
+														className: "flex items-center justify-between text-xs px-0.5",
 														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 															className: "font-semibold text-[var(--ink)] flex items-center gap-1.5",
-															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersVertical, { className: "h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" }), t("upload.filters", "Video Filters")]
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersVertical, { className: "h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" }), t("upload.filters", "Video Filters & Adjust")]
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 															className: "text-[11px] font-medium text-[var(--ink-medium)]",
-															children: recordedBakedFilter ? "Baked in camera clip" : activeFilterPreset.label
+															children: recordedBakedFilter ? "Baked into file" : activeFilterLabel
 														})]
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar",
-														children: VIDEO_FILTER_PRESETS.map((preset) => {
-															const isSel = selectedFilterId === preset.id;
-															return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																disabled: recordedBakedFilter,
-																onClick: () => setSelectedFilterId(preset.id),
-																className: `flex items-center gap-1.5 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${isSel ? "border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]" : "border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]"}`,
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `h-3 w-3 rounded-full bg-gradient-to-tr ${preset.swatch}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: preset.label })]
-															}, preset.id);
-														})
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SharedFilterEditorPanel, {
+														value: filterAdjustments,
+														onChange: (next) => {
+															if (recordedBakedFilter) return;
+															setFilterAdjustments(next);
+															setFilterExportMsg(null);
+															setFilterExportErr(null);
+														},
+														variant: "surface",
+														onExportFilteredVideo: file ? () => void handleExportFilteredVideo() : void 0,
+														isExporting: isExportingFiltered,
+														exportProgress: filterExportProgress,
+														exportStatusMessage: filterExportMsg,
+														exportError: filterExportErr,
+														isBaked: recordedBakedFilter,
+														exportLabel: publishTarget === "reel" ? "Bake Reel Filters" : "Bake HD Video Filters"
 													})]
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -113976,6 +115382,35 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 														})
 													]
 												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-4 space-y-2.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "inline-flex items-center gap-2",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "h-4 w-4 text-[#00CFE8]" }), "Filters & Color Adjustments"]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-[11px] font-medium text-[var(--ink-medium)]",
+															children: recordedBakedFilter ? "Baked in file" : activeFilterLabel
+														})]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SharedFilterEditorPanel, {
+														value: filterAdjustments,
+														onChange: (next) => {
+															if (recordedBakedFilter) return;
+															setFilterAdjustments(next);
+															setFilterExportMsg(null);
+															setFilterExportErr(null);
+														},
+														variant: "surface",
+														onExportFilteredVideo: file ? () => void handleExportFilteredVideo() : void 0,
+														isExporting: isExportingFiltered,
+														exportProgress: filterExportProgress,
+														exportStatusMessage: filterExportMsg,
+														exportError: filterExportErr,
+														isBaked: recordedBakedFilter,
+														exportLabel: publishTarget === "reel" ? "Apply Filters to Reel File" : "Apply Filters to Long Video"
+													})]
+												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoMusicEditor, {
 													target: publishTarget,
 													videoFile: file,
@@ -113987,7 +115422,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 													onOpenAuth,
 													onChange: setMusicMixConfig,
 													onExportedMixedVideo: (mixedFile) => {
-														applySelectedVideoFile(mixedFile);
+														applySelectedVideoFile(mixedFile, {
+															preserveTitle: title.trim() || void 0,
+															bakedFilter: recordedBakedFilter,
+															keepStep: activeStep
+														});
 													}
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -114205,7 +115644,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															children: [
 																/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 																	className: "rounded-md bg-[var(--card-hover)] px-2.5 py-1 text-[var(--ink)]",
-																	children: ["Filter: ", activeFilterPreset.label]
+																	children: [
+																		"Filter: ",
+																		activeFilterLabel,
+																		recordedBakedFilter ? " (Baked)" : ""
+																	]
 																}),
 																/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 																	className: "rounded-md bg-[var(--card-hover)] px-2.5 py-1 text-[var(--ink)]",
@@ -114343,7 +115786,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 																v.pause();
 															}
 														},
-														style: { filter: !recordedBakedFilter && activeFilterPreset.css !== "none" ? activeFilterPreset.css : void 0 },
+														style: { filter: !recordedBakedFilter && activeFilterCss !== "none" ? activeFilterCss : void 0 },
 														className: `h-full w-full transition-all duration-200 ${cropFit === "cover" ? "object-cover" : "object-contain"}`
 													}, resolvedVideoUrl) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 														src: activePoster,
@@ -116602,7 +118045,13 @@ var DEFAULT_CALL_EFFECTS_STATE = {
 	audioMode: "voice_clarity",
 	spotlightLocal: false,
 	splitMode: false,
-	rawBypass: false
+	rawBypass: false,
+	beautyLevel: 0,
+	faceEnhanceLevel: 0,
+	brightnessAdj: 0,
+	contrastAdj: 0,
+	saturationAdj: 0,
+	temperatureAdj: 0
 };
 var SOLID_STUDIO_COLORS = [
 	"#0F1E3D",
@@ -116985,7 +118434,8 @@ function clampIntensity(value) {
 function buildCssFilterString(state, lowPower = false) {
 	if (state.rawBypass) return "none";
 	const t = clampIntensity(state.intensity) / 100;
-	if (t <= 0) return "none";
+	const hasManualAdj = (state.beautyLevel ?? 0) > 0 || (state.faceEnhanceLevel ?? 0) > 0 || (state.brightnessAdj ?? 0) !== 0 || (state.contrastAdj ?? 0) !== 0 || (state.saturationAdj ?? 0) !== 0 || (state.temperatureAdj ?? 0) !== 0;
+	if (t <= 0 && !hasManualAdj) return "none";
 	let brightness = 1;
 	let contrast = 1;
 	let saturate = 1;
@@ -117082,6 +118532,26 @@ function buildCssFilterString(state, lowPower = false) {
 			contrast *= lerp(1, 1.2, t);
 			saturate *= lerp(1, 1.08, t);
 	}
+	const beautyNorm = clampIntensity(state.beautyLevel ?? 0) / 100;
+	const faceNorm = clampIntensity(state.faceEnhanceLevel ?? 0) / 100;
+	const bAdj = Math.max(-50, Math.min(50, state.brightnessAdj ?? 0));
+	const cAdj = Math.max(-50, Math.min(50, state.contrastAdj ?? 0));
+	const sAdj = Math.max(-50, Math.min(50, state.saturationAdj ?? 0));
+	const tAdj = Math.max(-50, Math.min(50, state.temperatureAdj ?? 0));
+	if (beautyNorm > .01) {
+		brightness *= 1 + beautyNorm * .04;
+		contrast *= 1 - beautyNorm * .04;
+		if (!lowPower) blurPx += beautyNorm * .55;
+	}
+	if (faceNorm > .01) {
+		brightness *= 1 + faceNorm * .06;
+		contrast *= 1 + faceNorm * .06;
+	}
+	if (bAdj !== 0) brightness *= 1 + bAdj / 100;
+	if (cAdj !== 0) contrast *= 1 + cAdj / 100;
+	if (sAdj !== 0) saturate *= Math.max(0, 1 + sAdj / 100);
+	if (tAdj > 0) sepia += tAdj / 50 * .25;
+	if (tAdj < 0) hueRotate += Math.abs(tAdj) / 50 * 12;
 	const parts = [];
 	if (Math.abs(brightness - 1) > .005) parts.push(`brightness(${brightness.toFixed(2)})`);
 	if (Math.abs(contrast - 1) > .005) parts.push(`contrast(${contrast.toFixed(2)})`);
@@ -117145,6 +118615,7 @@ function countActiveEffects(state) {
 	if (state.audioMode !== "voice_clarity" && state.audioMode !== "raw") count += 1;
 	if (state.spotlightLocal) count += 1;
 	if (state.splitMode) count += 1;
+	if ((state.beautyLevel ?? 0) > 0 || (state.faceEnhanceLevel ?? 0) > 0 || (state.brightnessAdj ?? 0) !== 0 || (state.contrastAdj ?? 0) !== 0 || (state.saturationAdj ?? 0) !== 0 || (state.temperatureAdj ?? 0) !== 0) count += 1;
 	return count;
 }
 function sanitizeEffectEvent(raw) {
@@ -117198,6 +118669,7 @@ function getActiveEffectSummaryLabel(state) {
 		if (state.audioMode !== "voice_clarity" && state.audioMode !== "raw") return "Audio FX";
 		if (state.spotlightLocal) return "Spotlight";
 		if (state.splitMode) return "Split View";
+		if ((state.beautyLevel ?? 0) > 0 || (state.faceEnhanceLevel ?? 0) > 0 || (state.brightnessAdj ?? 0) !== 0 || (state.contrastAdj ?? 0) !== 0 || (state.saturationAdj ?? 0) !== 0 || (state.temperatureAdj ?? 0) !== 0) return "Adjust";
 	}
 	return `${count} effects active`;
 }
@@ -117360,44 +118832,142 @@ var CallEffectsTray = ({ isOpen, isVideoCall, state, lowPowerReason, onClose, on
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "px-4 pb-3.5 pt-1 max-h-[260px] overflow-y-auto",
 					children: [
-						activeTab === "filters" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 mb-2.5",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex items-center gap-1.5 overflow-x-auto no-scrollbar",
-									children: [
-										{
-											id: "lighting",
-											label: "Lighting"
-										},
-										{
-											id: "color",
-											label: "Color"
-										},
-										{
-											id: "portrait",
-											label: "Portrait"
-										},
-										{
-											id: "ar",
-											label: "AR"
-										}
-									].map((sub) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => setFilterSub(sub.id),
-										className: `px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${filterSub === sub.id ? "bg-white text-[#080D1C]" : "bg-white/10 text-white/70 hover:bg-white/15"}`,
-										children: sub.label
-									}, sub.id))
-								}), filterSub === "portrait" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						activeTab === "filters" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-2 mb-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-1.5 overflow-x-auto no-scrollbar",
+								children: [
+									{
+										id: "lighting",
+										label: "Lighting"
+									},
+									{
+										id: "color",
+										label: "Color"
+									},
+									{
+										id: "portrait",
+										label: "Portrait"
+									},
+									{
+										id: "adjust",
+										label: "Adjust"
+									},
+									{
+										id: "ar",
+										label: "AR"
+									}
+								].map((sub) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
-									onClick: () => onUpdate({
-										autoFraming: !state.autoFraming,
-										rawBypass: false
-									}),
-									className: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer border transition-colors ${state.autoFraming ? "bg-[#00CFE8]/20 border-[#00CFE8] text-[#00CFE8]" : "bg-white/5 border-white/15 text-white/75"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "h-3 w-3" }), "Center Stage"]
-								})]
-							}),
+									onClick: () => setFilterSub(sub.id),
+									className: `px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${filterSub === sub.id ? "bg-white text-[#080D1C]" : "bg-white/10 text-white/70 hover:bg-white/15"}`,
+									children: sub.label
+								}, sub.id))
+							}), filterSub === "portrait" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => onUpdate({
+									autoFraming: !state.autoFraming,
+									rawBypass: false
+								}),
+								className: `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold shrink-0 cursor-pointer border transition-colors ${state.autoFraming ? "bg-[#00CFE8]/20 border-[#00CFE8] text-[#00CFE8]" : "bg-white/5 border-white/15 text-white/75"}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Maximize2, { className: "h-3 w-3" }), "Center Stage"]
+							})]
+						}), filterSub === "adjust" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-2.5 pt-1",
+							children: [
+								!isVideoCall && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[11px] text-amber-200/85",
+									children: "Video adjustments transmit live once your camera is on during a video call."
+								}),
+								[
+									{
+										key: "beautyLevel",
+										label: "Beauty & Skin Smooth",
+										min: 0,
+										max: 100,
+										suffix: "%",
+										value: state.beautyLevel ?? 0
+									},
+									{
+										key: "faceEnhanceLevel",
+										label: "Face Enhancement",
+										min: 0,
+										max: 100,
+										suffix: "%",
+										value: state.faceEnhanceLevel ?? 0
+									},
+									{
+										key: "brightnessAdj",
+										label: "Brightness",
+										min: -50,
+										max: 50,
+										suffix: "",
+										value: state.brightnessAdj ?? 0
+									},
+									{
+										key: "contrastAdj",
+										label: "Contrast",
+										min: -50,
+										max: 50,
+										suffix: "",
+										value: state.contrastAdj ?? 0
+									},
+									{
+										key: "saturationAdj",
+										label: "Saturation",
+										min: -50,
+										max: 50,
+										suffix: "",
+										value: state.saturationAdj ?? 0
+									},
+									{
+										key: "temperatureAdj",
+										label: "Temperature (Cool / Warm)",
+										min: -50,
+										max: 50,
+										suffix: "",
+										value: state.temperatureAdj ?? 0
+									}
+								].map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "px-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between text-[11px] font-semibold text-white/80 mb-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: item.label }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "font-mono tabular-nums text-[#00CFE8]",
+											children: [item.min < 0 && item.value > 0 ? `+${item.value}` : item.value, item.suffix]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "range",
+										min: item.min,
+										max: item.max,
+										step: 1,
+										value: item.value,
+										"aria-label": item.label,
+										onChange: (e) => onUpdate({
+											[item.key]: Number(e.target.value),
+											rawBypass: false
+										}),
+										className: "w-full h-1.5 rounded-full bg-white/20 accent-[#00CFE8] cursor-pointer"
+									})]
+								}, item.key)),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex justify-end pt-1",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => onUpdate({
+											beautyLevel: 0,
+											faceEnhanceLevel: 0,
+											brightnessAdj: 0,
+											contrastAdj: 0,
+											saturationAdj: 0,
+											temperatureAdj: 0
+										}),
+										className: "rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-[10px] font-bold text-white/85 cursor-pointer",
+										children: "Reset Adjustments"
+									})
+								})
+							]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 							renderFilterCarousel(),
 							!isVideoCall && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "mb-2 text-[11px] text-amber-200/85",
@@ -117438,7 +119008,7 @@ var CallEffectsTray = ({ isOpen, isVideoCall, state, lowPowerReason, onClose, on
 									}, preset.id);
 								})
 							})
-						] }),
+						] })] }),
 						activeTab === "backgrounds" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 							renderFilterCarousel(),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -117495,7 +119065,7 @@ var CallEffectsTray = ({ isOpen, isVideoCall, state, lowPowerReason, onClose, on
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "mt-2 text-[10px] text-white/55",
-								children: "Lightweight frame-styled blur & ambience processed locally in your browser."
+								children: "On-device portrait radial blur is applied directly to your outgoing video stream; studio backdrops remain local previews."
 							})
 						] }),
 						activeTab === "reactions" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -122192,14 +123762,29 @@ var FilterControls = ({ isOpen, onClose, filters, onChangeFilters, onResetFilter
 	const applyPreset = (presetId) => {
 		const preset = PIPELINE_PRESETS.find((p) => p.id === presetId);
 		if (!preset) return;
+		const warmthToSepia = preset.config.warmth ? Math.round(Math.max(0, preset.config.warmth) * .5) : 0;
 		onChangeFilters({
 			brightness: preset.config.brightness ?? 100,
 			contrast: preset.config.contrast ?? 100,
 			saturate: preset.config.saturation ?? 100,
 			grayscale: preset.config.grayscale ?? 0,
-			sepia: preset.config.sepia ?? 0,
+			sepia: Math.min(100, (preset.config.sepia ?? 0) + warmthToSepia),
 			blur: preset.config.blur ?? 0,
 			invert: preset.config.invert ?? 0
+		});
+	};
+	const applySharedPreset = (presetId) => {
+		const shared = SHARED_VIDEO_FILTER_PRESETS.find((p) => p.id === presetId);
+		if (!shared) return;
+		const warmthSepia = Math.max(0, shared.temperature) * 28;
+		onChangeFilters({
+			brightness: Math.round(shared.brightness * 100),
+			contrast: Math.round(shared.contrast * 100),
+			saturate: Math.round(shared.saturation * 100),
+			grayscale: Math.round(shared.grayscale * 100),
+			sepia: Math.min(100, Math.round(shared.sepia * 100 + warmthSepia)),
+			blur: 0,
+			invert: 0
 		});
 	};
 	const handleSaveCustomProfile = () => {
@@ -122294,49 +123879,70 @@ var FilterControls = ({ isOpen, onClose, filters, onChangeFilters, onResetFilter
 					children: [
 						activeStage === "presets" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-4",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "grid grid-cols-2 gap-2.5",
-								children: PIPELINE_PRESETS.map((preset) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => applyPreset(preset.id),
-									className: "flex flex-col items-start p-3 rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#155EEF]/60 transition-all text-left group cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between w-full gap-1",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-bold text-xs text-[var(--ink)] group-hover:text-[#155EEF]",
-											children: preset.name
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[9px] uppercase font-bold text-[var(--ink-medium)] px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--ink-faint)]",
-											children: preset.category
-										})]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-										className: "mt-1 text-[10px] text-[var(--ink-medium)] line-clamp-2 leading-relaxed",
-										children: preset.description
-									})]
-								}, preset.id))
-							}), Object.keys(savedProfiles).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "pt-2 border-t border-[var(--ink-faint)]",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-bold text-[var(--ink-medium)] block mb-2",
-									children: "My Saved Custom Profiles:"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex flex-wrap gap-2",
-									children: Object.entries(savedProfiles).map(([name, prof]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-2 gap-2.5",
+									children: PIPELINE_PRESETS.map((preset) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
-										onClick: () => onChangeFilters({
-											brightness: prof.brightness,
-											contrast: prof.contrast,
-											saturate: prof.saturation,
-											grayscale: prof.grayscale,
-											sepia: prof.sepia,
-											blur: prof.blur,
-											invert: prof.invert
-										}),
-										className: "px-3 py-1.5 rounded-xl bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/30 text-xs font-bold hover:bg-[#155EEF]/20 transition-colors cursor-pointer",
-										children: name
-									}, name))
-								})]
-							})]
+										onClick: () => applyPreset(preset.id),
+										className: "flex flex-col items-start p-3 rounded-2xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#155EEF]/60 transition-all text-left group cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between w-full gap-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-bold text-xs text-[var(--ink)] group-hover:text-[#155EEF]",
+												children: preset.name
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[9px] uppercase font-bold text-[var(--ink-medium)] px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--ink-faint)]",
+												children: preset.category
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "mt-1 text-[10px] text-[var(--ink-medium)] line-clamp-2 leading-relaxed",
+											children: preset.description
+										})]
+									}, preset.id))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pt-2 border-t border-[var(--ink-faint)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[11px] font-bold text-[var(--ink-medium)] block mb-2",
+										children: "Shared VIO Studio Presets"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex flex-wrap gap-1.5",
+										children: SHARED_VIDEO_FILTER_PRESETS.map((sp) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => applySharedPreset(sp.id),
+											className: "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ink-faint)] bg-[var(--bg)] hover:border-[#00CFE8]/70 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "h-3 w-3 rounded-full shrink-0",
+												style: { background: sp.swatch }
+											}), sp.label]
+										}, sp.id))
+									})]
+								}),
+								Object.keys(savedProfiles).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pt-2 border-t border-[var(--ink-faint)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-xs font-bold text-[var(--ink-medium)] block mb-2",
+										children: "My Saved Custom Profiles:"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex flex-wrap gap-2",
+										children: Object.entries(savedProfiles).map(([name, prof]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => onChangeFilters({
+												brightness: prof.brightness,
+												contrast: prof.contrast,
+												saturate: prof.saturation,
+												grayscale: prof.grayscale,
+												sepia: prof.sepia,
+												blur: prof.blur,
+												invert: prof.invert
+											}),
+											className: "px-3 py-1.5 rounded-xl bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8] border border-[#155EEF]/30 text-xs font-bold hover:bg-[#155EEF]/20 transition-colors cursor-pointer",
+											children: name
+										}, name))
+									})]
+								})
+							]
 						}),
 						activeStage === "tonality" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-4",
@@ -124956,7 +126562,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-Ah1WVJTc.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-DS0nykAY.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -129706,6 +131312,7 @@ var WebRtcCallController = class {
 		this.screenStream = null;
 		this.savedCameraTrack = null;
 		this.isAudioMuted = false;
+		this.isVideoOff = false;
 		this.currentFacingMode = "user";
 		this.isScreenSharing = false;
 	}
@@ -129842,6 +131449,18 @@ var WebRtcCallController = class {
 			await sender.replaceTrack(target);
 		} catch {}
 	}
+	async replaceVideoTrack(nextTrack) {
+		if (!this.pc || this.disposed || this.isScreenSharing) return;
+		const sender = this.pc.getSenders().find((s) => s.track?.kind === "video" || !s.track && Boolean(this.localStream?.getVideoTracks().length));
+		if (!sender) return;
+		const target = nextTrack || this.localStream?.getVideoTracks()[0] || null;
+		if (!target) return;
+		target.enabled = !this.isVideoOff;
+		if (sender.track === target) return;
+		try {
+			await sender.replaceTrack(target);
+		} catch {}
+	}
 	async createOffer() {
 		if (!this.pc) throw new Error("Peer connection not initialized.");
 		try {
@@ -129897,8 +131516,12 @@ var WebRtcCallController = class {
 		});
 	}
 	setVideoOff(off) {
+		this.isVideoOff = off;
 		this.localStream?.getVideoTracks().forEach((track) => {
 			track.enabled = !off;
+		});
+		this.pc?.getSenders().forEach((sender) => {
+			if (sender.track && sender.track.kind === "video") sender.track.enabled = !off;
 		});
 	}
 	async switchCamera() {
@@ -134897,13 +136520,16 @@ var CallAudioEffectsEngine = class {
 	}
 };
 // src/components/messages/CallOverlay.tsx
-var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccept, onReject, onEnd, onToggleMute, onToggleVideo, onToggleSpeaker, onSwitchCamera, onToggleScreenShare, onSendEffectEvent, onReplaceAudioTrack, onDismiss }) => {
+var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccept, onReject, onEnd, onToggleMute, onToggleVideo, onToggleSpeaker, onSwitchCamera, onToggleScreenShare, onSendEffectEvent, onReplaceAudioTrack, onReplaceVideoTrack, onDismiss }) => {
 	const localVideoRef = (0, import_react.useRef)(null);
 	const remoteVideoRef = (0, import_react.useRef)(null);
 	const remoteAudioRef = (0, import_react.useRef)(null);
 	const audioEngineRef = (0, import_react.useRef)(null);
+	const videoProcessorRef = (0, import_react.useRef)(null);
+	const videoProcessorTrackIdRef = (0, import_react.useRef)(null);
 	const lastRemoteEventTsRef = (0, import_react.useRef)(0);
 	const [effectsOpen, setEffectsOpen] = (0, import_react.useState)(false);
+	const [processedStream, setProcessedStream] = (0, import_react.useState)(null);
 	const [isMinimized, setIsMinimized] = (0, import_react.useState)(false);
 	const [effectState, setEffectState] = (0, import_react.useState)(DEFAULT_CALL_EFFECTS_STATE);
 	const [floatingItems, setFloatingItems] = (0, import_react.useState)([]);
@@ -134975,12 +136601,79 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 		batteryInfo.charging,
 		deviceMemory
 	]);
+	const videoFilterAdj = (0, import_react.useMemo)(() => callEffectsStateToVideoAdjustments(effectState), [effectState]);
+	const rawVideoTrack = call?.localStream?.getVideoTracks()[0] || null;
+	const rawVideoTrackId = rawVideoTrack?.id || null;
+	const wantsProcessedVideo = Boolean(isVideo && !isEnded && !call?.isVideoOff && !call?.isScreenSharing && call?.localStream && rawVideoTrack && !effectState.rawBypass && !isFilterConfigNeutral(videoFilterAdj));
+	(0, import_react.useEffect)(() => {
+		if (!wantsProcessedVideo || !call?.localStream || !rawVideoTrackId) {
+			if (videoProcessorRef.current) {
+				videoProcessorRef.current.dispose();
+				videoProcessorRef.current = null;
+				videoProcessorTrackIdRef.current = null;
+				setProcessedStream(null);
+				onReplaceVideoTrack?.(null);
+			}
+			return;
+		}
+		const mirror = call.facingMode === "user";
+		const maxEdge = fallback.lowPower ? 480 : 720;
+		const targetFps = fallback.lowPower ? 18 : 24;
+		if (!videoProcessorRef.current || videoProcessorTrackIdRef.current !== rawVideoTrackId) {
+			videoProcessorRef.current?.dispose();
+			const processor = new LiveStreamFilterProcessor(videoFilterAdj);
+			const out = processor.attach(call.localStream, {
+				mirror,
+				lowPower: fallback.lowPower,
+				maxEdge,
+				targetFps
+			});
+			const outTrack = processor.getVideoTrack();
+			if (out && outTrack) {
+				videoProcessorRef.current = processor;
+				videoProcessorTrackIdRef.current = rawVideoTrackId;
+				setProcessedStream(out);
+				onReplaceVideoTrack?.(outTrack);
+			} else {
+				processor.dispose();
+				videoProcessorRef.current = null;
+				videoProcessorTrackIdRef.current = null;
+				setProcessedStream(null);
+				onReplaceVideoTrack?.(null);
+			}
+		} else {
+			videoProcessorRef.current.setConfig(videoFilterAdj);
+			videoProcessorRef.current.setOptions({
+				mirror,
+				lowPower: fallback.lowPower,
+				maxEdge,
+				targetFps
+			});
+		}
+	}, [
+		wantsProcessedVideo,
+		call?.localStream,
+		call?.facingMode,
+		rawVideoTrackId,
+		videoFilterAdj,
+		fallback.lowPower,
+		onReplaceVideoTrack
+	]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			videoProcessorRef.current?.dispose();
+			videoProcessorRef.current = null;
+			videoProcessorTrackIdRef.current = null;
+			setProcessedStream(null);
+		};
+	}, [call?.callId]);
 	(0, import_react.useEffect)(() => {
 		if (localVideoRef.current) {
-			localVideoRef.current.srcObject = call?.localStream || null;
+			localVideoRef.current.srcObject = processedStream || call?.localStream || null;
 			localVideoRef.current.play().catch(() => {});
 		}
 	}, [
+		processedStream,
 		call?.localStream,
 		call?.mode,
 		call?.phase,
@@ -135249,7 +136942,8 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 	const effectChipLabel = getActiveEffectSummaryLabel(effectState);
 	if (!call) return null;
 	const subLabel = isConnected ? formatCallDuration(call.durationSeconds) : call.statusText;
-	const localVideoTransform = `${call.facingMode === "user" ? "scaleX(-1) " : ""}scale(${autoFrameScale})`;
+	const usingProcessedVideo = Boolean(processedStream && wantsProcessedVideo);
+	const localVideoTransform = `${!usingProcessedVideo && call.facingMode === "user" ? "scaleX(-1) " : ""}scale(${autoFrameScale})`;
 	const renderLocalPreviewFrame = (containerClass) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: containerClass,
 		children: [
@@ -135268,12 +136962,12 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 				playsInline: true,
 				muted: true,
 				style: {
-					filter: cssFilter !== "none" ? cssFilter : void 0,
+					filter: !usingProcessedVideo && cssFilter !== "none" ? cssFilter : void 0,
 					transform: localVideoTransform
 				},
 				className: `h-full w-full object-cover transition-transform duration-300 ${call.isVideoOff ? "opacity-0" : "opacity-100"}`
 			}),
-			bgBlurPx > 0 && !call.isVideoOff && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			!usingProcessedVideo && bgBlurPx > 0 && !call.isVideoOff && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "pointer-events-none absolute inset-0",
 				style: {
 					backdropFilter: `blur(${bgBlurPx}px)`,
@@ -136195,6 +137889,9 @@ function useCallManager({ currentUser, blockedUserIds }) {
 	const replaceAudioTrack = (0, import_react.useCallback)(async (track) => {
 		await controllerRef.current?.replaceAudioTrack(track);
 	}, []);
+	const replaceVideoTrack = (0, import_react.useCallback)(async (track) => {
+		await controllerRef.current?.replaceVideoTrack(track);
+	}, []);
 	const dismissCallOverlay = (0, import_react.useCallback)(() => {
 		stopIncomingCallRingtone();
 		setCallActiveForSounds(false);
@@ -136220,6 +137917,7 @@ function useCallManager({ currentUser, blockedUserIds }) {
 		toggleScreenShare,
 		sendEffectEvent,
 		replaceAudioTrack,
+		replaceVideoTrack,
 		dismissCallOverlay
 	};
 }
@@ -141520,6 +143218,7 @@ function MainApp() {
 				onToggleScreenShare: () => void callManager.toggleScreenShare(),
 				onSendEffectEvent: callManager.sendEffectEvent,
 				onReplaceAudioTrack: callManager.replaceAudioTrack,
+				onReplaceVideoTrack: callManager.replaceVideoTrack,
 				onDismiss: callManager.dismissCallOverlay
 			}),
 			callManager.callNotice && !callManager.activeCall?.errorText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {

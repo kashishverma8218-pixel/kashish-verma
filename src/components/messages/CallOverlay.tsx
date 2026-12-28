@@ -43,6 +43,11 @@ import {
   shouldUseLowPowerFallback,
 } from '../../services/callEffectsHelpers';
 import { CallAudioEffectsEngine } from '../../services/callAudioEffects';
+import { LiveStreamFilterProcessor } from '../../services/vioFilterEngine';
+import {
+  callEffectsStateToVideoAdjustments,
+  isFilterConfigNeutral,
+} from '../../types/videoFilters';
 import { CallEffectsTray } from './CallEffectsTray';
 import {
   ArOverlayLayer,
@@ -65,6 +70,7 @@ interface CallOverlayProps {
   onToggleScreenShare?: () => void;
   onSendEffectEvent?: (event: CallEffectEvent) => boolean;
   onReplaceAudioTrack?: (track: MediaStreamTrack | null) => Promise<void>;
+  onReplaceVideoTrack?: (track: MediaStreamTrack | null) => Promise<void>;
   onDismiss: () => void;
 }
 
@@ -82,15 +88,19 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
   onToggleScreenShare,
   onSendEffectEvent,
   onReplaceAudioTrack,
+  onReplaceVideoTrack,
   onDismiss,
 }) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const audioEngineRef = useRef<CallAudioEffectsEngine | null>(null);
+  const videoProcessorRef = useRef<LiveStreamFilterProcessor | null>(null);
+  const videoProcessorTrackIdRef = useRef<string | null>(null);
   const lastRemoteEventTsRef = useRef<number>(0);
 
   const [effectsOpen, setEffectsOpen] = useState(false);
+  const [processedStream, setProcessedStream] = useState<MediaStream | null>(null);
   const [isMinimized, setIsMinimized] = useState(false);
   const [effectState, setEffectState] = useState<CallEffectsState>(DEFAULT_CALL_EFFECTS_STATE);
   const [floatingItems, setFloatingItems] = useState<FloatingOverlayItem[]>([]);
@@ -184,13 +194,110 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     [reducedMotion, batteryInfo.level, batteryInfo.charging, deviceMemory]
   );
 
-  // Bind local & remote media streams (including when restoring from minimized PiP)
+  // Compute shared filter adjustments for WebGL outgoing video pipeline
+  const videoFilterAdj = useMemo(
+    () => callEffectsStateToVideoAdjustments(effectState),
+    [effectState]
+  );
+  const rawVideoTrack = call?.localStream?.getVideoTracks()[0] || null;
+  const rawVideoTrackId = rawVideoTrack?.id || null;
+  const wantsProcessedVideo = Boolean(
+    isVideo &&
+      !isEnded &&
+      !call?.isVideoOff &&
+      !call?.isScreenSharing &&
+      call?.localStream &&
+      rawVideoTrack &&
+      !effectState.rawBypass &&
+      !isFilterConfigNeutral(videoFilterAdj)
+  );
+
+  // Attach/update/dispose real-time WebGL video filter processor and replace outgoing WebRTC video track
+  useEffect(() => {
+    if (!wantsProcessedVideo || !call?.localStream || !rawVideoTrackId) {
+      if (videoProcessorRef.current) {
+        videoProcessorRef.current.dispose();
+        videoProcessorRef.current = null;
+        videoProcessorTrackIdRef.current = null;
+        setProcessedStream(null);
+        void onReplaceVideoTrack?.(null);
+      }
+      return;
+    }
+
+    const mirror = call.facingMode === 'user';
+    const maxEdge = fallback.lowPower ? 480 : 720;
+    const targetFps = fallback.lowPower ? 18 : 24;
+
+    if (
+      !videoProcessorRef.current ||
+      videoProcessorTrackIdRef.current !== rawVideoTrackId
+    ) {
+      videoProcessorRef.current?.dispose();
+      const processor = new LiveStreamFilterProcessor(videoFilterAdj);
+      const out = processor.attach(call.localStream, {
+        mirror,
+        lowPower: fallback.lowPower,
+        maxEdge,
+        targetFps,
+      });
+      const outTrack = processor.getVideoTrack();
+      if (out && outTrack) {
+        videoProcessorRef.current = processor;
+        videoProcessorTrackIdRef.current = rawVideoTrackId;
+        setProcessedStream(out);
+        void onReplaceVideoTrack?.(outTrack);
+      } else {
+        processor.dispose();
+        videoProcessorRef.current = null;
+        videoProcessorTrackIdRef.current = null;
+        setProcessedStream(null);
+        void onReplaceVideoTrack?.(null);
+      }
+    } else {
+      videoProcessorRef.current.setConfig(videoFilterAdj);
+      videoProcessorRef.current.setOptions({
+        mirror,
+        lowPower: fallback.lowPower,
+        maxEdge,
+        targetFps,
+      });
+    }
+  }, [
+    wantsProcessedVideo,
+    call?.localStream,
+    call?.facingMode,
+    rawVideoTrackId,
+    videoFilterAdj,
+    fallback.lowPower,
+    onReplaceVideoTrack,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      videoProcessorRef.current?.dispose();
+      videoProcessorRef.current = null;
+      videoProcessorTrackIdRef.current = null;
+      setProcessedStream(null);
+    };
+  }, [call?.callId]);
+
+  // Bind local & remote media streams (prefers processedStream when active so preview === remote output 1:1)
   useEffect(() => {
     if (localVideoRef.current) {
-      localVideoRef.current.srcObject = call?.localStream || null;
+      localVideoRef.current.srcObject = processedStream || call?.localStream || null;
       void localVideoRef.current.play().catch(() => {});
     }
-  }, [call?.localStream, call?.mode, call?.phase, localTrackCount, isMinimized, effectState.splitMode, effectState.spotlightLocal]);
+  }, [
+    processedStream,
+    call?.localStream,
+    call?.mode,
+    call?.phase,
+    localTrackCount,
+    isMinimized,
+    effectState.splitMode,
+    effectState.spotlightLocal,
+  ]);
 
   useEffect(() => {
     if (remoteVideoRef.current) {
@@ -454,7 +561,10 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     ? formatCallDuration(call.durationSeconds)
     : call.statusText;
 
-  const localVideoTransform = `${call.facingMode === 'user' ? 'scaleX(-1) ' : ''}scale(${autoFrameScale})`;
+  const usingProcessedVideo = Boolean(processedStream && wantsProcessedVideo);
+  const localVideoTransform = `${
+    !usingProcessedVideo && call.facingMode === 'user' ? 'scaleX(-1) ' : ''
+  }scale(${autoFrameScale})`;
 
   const renderLocalPreviewFrame = (containerClass: string) => (
     <div className={containerClass}>
@@ -473,14 +583,14 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
         playsInline
         muted
         style={{
-          filter: cssFilter !== 'none' ? cssFilter : undefined,
+          filter: !usingProcessedVideo && cssFilter !== 'none' ? cssFilter : undefined,
           transform: localVideoTransform,
         }}
         className={`h-full w-full object-cover transition-transform duration-300 ${
           call.isVideoOff ? 'opacity-0' : 'opacity-100'
         }`}
       />
-      {bgBlurPx > 0 && !call.isVideoOff && (
+      {!usingProcessedVideo && bgBlurPx > 0 && !call.isVideoOff && (
         <div
           className="pointer-events-none absolute inset-0"
           style={{

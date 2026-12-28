@@ -680,6 +680,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     await controllerRef.current?.replaceAudioTrack(track);
   }, []);
 
+  const replaceVideoTrack = useCallback(async (track: MediaStreamTrack | null): Promise<void> => {
+    await controllerRef.current?.replaceVideoTrack(track);
+  }, []);
+
   const dismissCallOverlay = useCallback(() => {
     stopIncomingCallRingtone();
     setCallActiveForSounds(false);
@@ -706,6 +710,7 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     toggleScreenShare,
     sendEffectEvent,
     replaceAudioTrack,
+    replaceVideoTrack,
     dismissCallOverlay,
   };
 }

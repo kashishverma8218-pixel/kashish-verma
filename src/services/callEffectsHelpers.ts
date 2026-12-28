@@ -24,12 +24,32 @@ export function clampIntensity(value: number): number {
  * and Portrait Touch-Up presets scaled by the shared 0-100 intensity slider.
  */
 export function buildCssFilterString(
-  state: Pick<CallEffectsState, 'lighting' | 'colorGrade' | 'portrait' | 'intensity' | 'rawBypass'>,
+  state: Pick<
+    CallEffectsState,
+    | 'lighting'
+    | 'colorGrade'
+    | 'portrait'
+    | 'intensity'
+    | 'rawBypass'
+    | 'beautyLevel'
+    | 'faceEnhanceLevel'
+    | 'brightnessAdj'
+    | 'contrastAdj'
+    | 'saturationAdj'
+    | 'temperatureAdj'
+  >,
   lowPower = false
 ): string {
   if (state.rawBypass) return 'none';
   const t = clampIntensity(state.intensity) / 100;
-  if (t <= 0) return 'none';
+  const hasManualAdj =
+    (state.beautyLevel ?? 0) > 0 ||
+    (state.faceEnhanceLevel ?? 0) > 0 ||
+    (state.brightnessAdj ?? 0) !== 0 ||
+    (state.contrastAdj ?? 0) !== 0 ||
+    (state.saturationAdj ?? 0) !== 0 ||
+    (state.temperatureAdj ?? 0) !== 0;
+  if (t <= 0 && !hasManualAdj) return 'none';
 
   let brightness = 1;
   let contrast = 1;
@@ -140,6 +160,29 @@ export function buildCssFilterString(
       break;
   }
 
+  // Manual fine-tune sliders (active independent of preset intensity)
+  const beautyNorm = clampIntensity(state.beautyLevel ?? 0) / 100;
+  const faceNorm = clampIntensity(state.faceEnhanceLevel ?? 0) / 100;
+  const bAdj = Math.max(-50, Math.min(50, state.brightnessAdj ?? 0));
+  const cAdj = Math.max(-50, Math.min(50, state.contrastAdj ?? 0));
+  const sAdj = Math.max(-50, Math.min(50, state.saturationAdj ?? 0));
+  const tAdj = Math.max(-50, Math.min(50, state.temperatureAdj ?? 0));
+
+  if (beautyNorm > 0.01) {
+    brightness *= 1 + beautyNorm * 0.04;
+    contrast *= 1 - beautyNorm * 0.04;
+    if (!lowPower) blurPx += beautyNorm * 0.55;
+  }
+  if (faceNorm > 0.01) {
+    brightness *= 1 + faceNorm * 0.06;
+    contrast *= 1 + faceNorm * 0.06;
+  }
+  if (bAdj !== 0) brightness *= 1 + bAdj / 100;
+  if (cAdj !== 0) contrast *= 1 + cAdj / 100;
+  if (sAdj !== 0) saturate *= Math.max(0, 1 + sAdj / 100);
+  if (tAdj > 0) sepia += (tAdj / 50) * 0.25;
+  if (tAdj < 0) hueRotate += (Math.abs(tAdj) / 50) * 12;
+
   const parts: string[] = [];
   if (Math.abs(brightness - 1) > 0.005) parts.push(`brightness(${brightness.toFixed(2)})`);
   if (Math.abs(contrast - 1) > 0.005) parts.push(`contrast(${contrast.toFixed(2)})`);
@@ -218,6 +261,14 @@ export function countActiveEffects(state: CallEffectsState): number {
   if (state.audioMode !== 'voice_clarity' && state.audioMode !== 'raw') count += 1;
   if (state.spotlightLocal) count += 1;
   if (state.splitMode) count += 1;
+  const hasManualVideoAdj =
+    (state.beautyLevel ?? 0) > 0 ||
+    (state.faceEnhanceLevel ?? 0) > 0 ||
+    (state.brightnessAdj ?? 0) !== 0 ||
+    (state.contrastAdj ?? 0) !== 0 ||
+    (state.saturationAdj ?? 0) !== 0 ||
+    (state.temperatureAdj ?? 0) !== 0;
+  if (hasManualVideoAdj) count += 1;
   return count;
 }
 
@@ -267,6 +318,16 @@ export function getActiveEffectSummaryLabel(state: CallEffectsState): string {
     if (state.audioMode !== 'voice_clarity' && state.audioMode !== 'raw') return 'Audio FX';
     if (state.spotlightLocal) return 'Spotlight';
     if (state.splitMode) return 'Split View';
+    if (
+      (state.beautyLevel ?? 0) > 0 ||
+      (state.faceEnhanceLevel ?? 0) > 0 ||
+      (state.brightnessAdj ?? 0) !== 0 ||
+      (state.contrastAdj ?? 0) !== 0 ||
+      (state.saturationAdj ?? 0) !== 0 ||
+      (state.temperatureAdj ?? 0) !== 0
+    ) {
+      return 'Adjust';
+    }
   }
   return `${count} effects active`;
 }

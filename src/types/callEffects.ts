@@ -122,6 +122,12 @@ export interface CallEffectsState {
   spotlightLocal: boolean;
   splitMode: boolean;
   rawBypass: boolean;
+  beautyLevel?: number; // 0-100 skin smoothing
+  faceEnhanceLevel?: number; // 0-100 midtone face lift & clarity
+  brightnessAdj?: number; // -50 to +50
+  contrastAdj?: number; // -50 to +50
+  saturationAdj?: number; // -50 to +50
+  temperatureAdj?: number; // -50 (cool) to +50 (warm)
 }
 
 export const DEFAULT_CALL_EFFECTS_STATE: CallEffectsState = {
@@ -138,6 +144,12 @@ export const DEFAULT_CALL_EFFECTS_STATE: CallEffectsState = {
   spotlightLocal: false,
   splitMode: false,
   rawBypass: false,
+  beautyLevel: 0,
+  faceEnhanceLevel: 0,
+  brightnessAdj: 0,
+  contrastAdj: 0,
+  saturationAdj: 0,
+  temperatureAdj: 0,
 };
 
 export const SOLID_STUDIO_COLORS = [

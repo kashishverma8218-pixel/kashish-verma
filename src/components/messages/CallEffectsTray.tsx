@@ -33,7 +33,7 @@ import {
   validateBackgroundImageFile,
 } from '../../services/callEffectsHelpers';
 
-type FilterSubCategory = 'lighting' | 'color' | 'portrait' | 'ar';
+type FilterSubCategory = 'lighting' | 'color' | 'portrait' | 'adjust' | 'ar';
 
 interface CallEffectsTrayProps {
   isOpen: boolean;
@@ -228,6 +228,7 @@ export const CallEffectsTray: React.FC<CallEffectsTrayProps> = ({
                       { id: 'lighting', label: 'Lighting' },
                       { id: 'color', label: 'Color' },
                       { id: 'portrait', label: 'Portrait' },
+                      { id: 'adjust', label: 'Adjust' },
                       { id: 'ar', label: 'AR' },
                     ] as const
                   ).map((sub) => (
@@ -262,50 +263,115 @@ export const CallEffectsTray: React.FC<CallEffectsTrayProps> = ({
                 )}
               </div>
 
-              {renderFilterCarousel()}
-
-              {!isVideoCall && (
-                <p className="mb-2 text-[11px] text-amber-200/85">
-                  Video filters preview once your camera is on during a video call.
-                </p>
-              )}
-
-              {/* Horizontal scrollable circular thumbnail carousel */}
-              <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
-                {activeFilterList.map((preset) => {
-                  const selected = isPresetSelected(filterSub, preset.id);
-                  const previewFilter =
-                    filterSub === 'lighting'
-                      ? buildCssFilterString({ ...state, lighting: preset.id as CallEffectsState['lighting'], rawBypass: false })
-                      : filterSub === 'color'
-                        ? buildCssFilterString({ ...state, colorGrade: preset.id as CallEffectsState['colorGrade'], rawBypass: false })
-                        : filterSub === 'portrait'
-                          ? buildCssFilterString({ ...state, portrait: preset.id as CallEffectsState['portrait'], rawBypass: false })
-                          : 'none';
-                  return (
+              {filterSub === 'adjust' ? (
+                <div className="space-y-2.5 pt-1">
+                  {!isVideoCall && (
+                    <p className="text-[11px] text-amber-200/85">
+                      Video adjustments transmit live once your camera is on during a video call.
+                    </p>
+                  )}
+                  {(
+                    [
+                      { key: 'beautyLevel', label: 'Beauty & Skin Smooth', min: 0, max: 100, suffix: '%', value: state.beautyLevel ?? 0 },
+                      { key: 'faceEnhanceLevel', label: 'Face Enhancement', min: 0, max: 100, suffix: '%', value: state.faceEnhanceLevel ?? 0 },
+                      { key: 'brightnessAdj', label: 'Brightness', min: -50, max: 50, suffix: '', value: state.brightnessAdj ?? 0 },
+                      { key: 'contrastAdj', label: 'Contrast', min: -50, max: 50, suffix: '', value: state.contrastAdj ?? 0 },
+                      { key: 'saturationAdj', label: 'Saturation', min: -50, max: 50, suffix: '', value: state.saturationAdj ?? 0 },
+                      { key: 'temperatureAdj', label: 'Temperature (Cool / Warm)', min: -50, max: 50, suffix: '', value: state.temperatureAdj ?? 0 },
+                    ] as const
+                  ).map((item) => (
+                    <div key={item.key} className="px-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-white/80 mb-1">
+                        <span>{item.label}</span>
+                        <span className="font-mono tabular-nums text-[#00CFE8]">
+                          {item.min < 0 && item.value > 0 ? `+${item.value}` : item.value}
+                          {item.suffix}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={item.min}
+                        max={item.max}
+                        step={1}
+                        value={item.value}
+                        aria-label={item.label}
+                        onChange={(e) =>
+                          onUpdate({
+                            [item.key]: Number(e.target.value),
+                            rawBypass: false,
+                          } as Partial<CallEffectsState>)
+                        }
+                        className="w-full h-1.5 rounded-full bg-white/20 accent-[#00CFE8] cursor-pointer"
+                      />
+                    </div>
+                  ))}
+                  <div className="flex justify-end pt-1">
                     <button
-                      key={preset.id}
                       type="button"
-                      onClick={() => selectFilterPreset(filterSub, preset.id)}
-                      className="flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group"
+                      onClick={() =>
+                        onUpdate({
+                          beautyLevel: 0,
+                          faceEnhanceLevel: 0,
+                          brightnessAdj: 0,
+                          contrastAdj: 0,
+                          saturationAdj: 0,
+                          temperatureAdj: 0,
+                        })
+                      }
+                      className="rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-[10px] font-bold text-white/85 cursor-pointer"
                     >
-                      <span
-                        className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-all overflow-hidden ${
-                          selected
-                            ? 'border-[#00CFE8] scale-105 shadow-[0_0_16px_rgba(0,207,232,0.45)]'
-                            : 'border-white/20 group-hover:border-white/50'
-                        }`}
-                        style={{ background: preset.swatch, filter: previewFilter !== 'none' ? previewFilter : undefined }}
-                      >
-                        <span className="h-4 w-4 rounded-full bg-white/30 backdrop-blur-sm" />
-                      </span>
-                      <span className={`text-[10px] font-semibold text-center leading-tight line-clamp-1 ${selected ? 'text-[#00CFE8]' : 'text-white/75'}`}>
-                        {preset.label}
-                      </span>
+                      Reset Adjustments
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {renderFilterCarousel()}
+
+                  {!isVideoCall && (
+                    <p className="mb-2 text-[11px] text-amber-200/85">
+                      Video filters preview once your camera is on during a video call.
+                    </p>
+                  )}
+
+                  {/* Horizontal scrollable circular thumbnail carousel */}
+                  <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
+                    {activeFilterList.map((preset) => {
+                      const selected = isPresetSelected(filterSub, preset.id);
+                      const previewFilter =
+                        filterSub === 'lighting'
+                          ? buildCssFilterString({ ...state, lighting: preset.id as CallEffectsState['lighting'], rawBypass: false })
+                          : filterSub === 'color'
+                            ? buildCssFilterString({ ...state, colorGrade: preset.id as CallEffectsState['colorGrade'], rawBypass: false })
+                            : filterSub === 'portrait'
+                              ? buildCssFilterString({ ...state, portrait: preset.id as CallEffectsState['portrait'], rawBypass: false })
+                              : 'none';
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => selectFilterPreset(filterSub, preset.id)}
+                          className="flex flex-col items-center gap-1.5 shrink-0 w-16 cursor-pointer group"
+                        >
+                          <span
+                            className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 transition-all overflow-hidden ${
+                              selected
+                                ? 'border-[#00CFE8] scale-105 shadow-[0_0_16px_rgba(0,207,232,0.45)]'
+                                : 'border-white/20 group-hover:border-white/50'
+                            }`}
+                            style={{ background: preset.swatch, filter: previewFilter !== 'none' ? previewFilter : undefined }}
+                          >
+                            <span className="h-4 w-4 rounded-full bg-white/30 backdrop-blur-sm" />
+                          </span>
+                          <span className={`text-[10px] font-semibold text-center leading-tight line-clamp-1 ${selected ? 'text-[#00CFE8]' : 'text-white/75'}`}>
+                            {preset.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -380,7 +446,7 @@ export const CallEffectsTray: React.FC<CallEffectsTrayProps> = ({
               )}
 
               <p className="mt-2 text-[10px] text-white/55">
-                Lightweight frame-styled blur &amp; ambience processed locally in your browser.
+                On-device portrait radial blur is applied directly to your outgoing video stream; studio backdrops remain local previews.
               </p>
             </div>
           )}

@@ -68,6 +68,19 @@ import { auth } from '../firebase';
 import { MusicSelectionItem, VideoMusicMixConfig } from '../types/music';
 import { recordMusicUsage, verifyMusicTrackForPublish } from '../services/musicService';
 import { VideoMusicEditor } from './music/VideoMusicEditor';
+import {
+  buildCssFilterFromAdjustments,
+  DEFAULT_VIDEO_FILTER_ADJUSTMENTS,
+  describeActiveFilter,
+  isFilterConfigNeutral,
+  VideoFilterAdjustments,
+} from '../types/videoFilters';
+import {
+  exportFilteredVideoToFile,
+  LiveStreamFilterProcessor,
+  renderFilteredThumbnailDataUrl,
+} from '../services/vioFilterEngine';
+import { SharedFilterEditorPanel } from './SharedFilterEditorPanel';
 
 interface VideoUploadModalProps {
   isOpen: boolean;
@@ -84,23 +97,6 @@ export type UploadPhase = UploadStatusPhase;
 type WizardStep = 'details' | 'elements' | 'checks' | 'visibility';
 type SourceInputTab = 'gallery' | 'record' | 'url';
 
-interface FilterPreset {
-  id: string;
-  label: string;
-  css: string;
-  swatch: string;
-}
-
-const VIDEO_FILTER_PRESETS: FilterPreset[] = [
-  { id: 'normal', label: 'Original', css: 'none', swatch: 'from-zinc-500 to-zinc-700' },
-  { id: 'vivid', label: 'Vivid HDR', css: 'saturate(1.45) contrast(1.12) brightness(1.04)', swatch: 'from-rose-500 to-amber-500' },
-  { id: 'warm', label: 'Golden', css: 'sepia(0.28) saturate(1.35) contrast(1.06) brightness(1.05)', swatch: 'from-amber-400 to-orange-600' },
-  { id: 'cinema', label: 'Cinema Teal', css: 'contrast(1.18) saturate(1.15) hue-rotate(-10deg) brightness(0.96)', swatch: 'from-cyan-500 to-teal-700' },
-  { id: 'noir', label: 'Noir B&W', css: 'grayscale(1) contrast(1.28) brightness(1.02)', swatch: 'from-neutral-300 to-neutral-900' },
-  { id: 'frost', label: 'Cool Frost', css: 'hue-rotate(15deg) saturate(1.1) brightness(1.06) contrast(1.05)', swatch: 'from-sky-300 to-indigo-600' },
-  { id: 'vintage', label: 'Vintage 90s', css: 'sepia(0.45) contrast(0.95) brightness(1.04) saturate(0.9)', swatch: 'from-yellow-600 to-amber-900' },
-  { id: 'neon', label: 'Cyber Neon', css: 'saturate(1.75) contrast(1.22) hue-rotate(24deg)', swatch: 'from-fuchsia-500 to-violet-700' },
-];
 
 const STEPS: { id: WizardStep; label: string; number: number }[] = [
   { id: 'details', label: 'Details', number: 1 },
@@ -152,8 +148,15 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     defaultTarget === 'reel' ? '#shorts #reels #vio' : ''
   );
 
-  // Camera Recorder & Filter State
-  const [selectedFilterId, setSelectedFilterId] = useState<string>('normal');
+  // Camera Recorder & Shared Filter State
+  const [filterAdjustments, setFilterAdjustments] = useState<VideoFilterAdjustments>({
+    ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS,
+  });
+  const [isExportingFiltered, setIsExportingFiltered] = useState<boolean>(false);
+  const [filterExportProgress, setFilterExportProgress] = useState<number>(0);
+  const [filterExportMsg, setFilterExportMsg] = useState<string | null>(null);
+  const [filterExportErr, setFilterExportErr] = useState<string | null>(null);
+  const [cameraUsingCanvas, setCameraUsingCanvas] = useState<boolean>(false);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraMicEnabled, setCameraMicEnabled] = useState<boolean>(true);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
@@ -225,7 +228,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   const thumbInputRef = useRef<HTMLInputElement>(null);
   const previewVideoRef = useRef<HTMLVideoElement>(null);
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraCanvasRef = useRef<HTMLCanvasElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
+  const cameraProcessorRef = useRef<LiveStreamFilterProcessor | null>(null);
+  const cameraProcessorStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const resumableControllerRef = useRef<ResumableUploadController | null>(null);
   const activeVideoIdRef = useRef<string | null>(null);
@@ -235,7 +241,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   const recordChunksRef = useRef<BlobPart[]>([]);
   const recordTimerRef = useRef<number | null>(null);
   const canvasLoopRef = useRef<number | null>(null);
-  const selectedFilterCssRef = useRef<string>('none');
+  const filterAdjustmentsRef = useRef<VideoFilterAdjustments>(DEFAULT_VIDEO_FILTER_ADJUSTMENTS);
+  const everAppliedFilterDuringRecRef = useRef<boolean>(false);
   const closeTimeoutRef = useRef<number | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const publishedBlobUrlsRef = useRef<Set<string>>(new Set());
@@ -255,12 +262,28 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       .join(' ');
   };
 
-  const activeFilterPreset =
-    VIDEO_FILTER_PRESETS.find((f) => f.id === selectedFilterId) || VIDEO_FILTER_PRESETS[0];
+  const activeFilterCss = buildCssFilterFromAdjustments(filterAdjustments);
+  const activeFilterLabel = describeActiveFilter(filterAdjustments);
+  const activeFilterIsNeutral = isFilterConfigNeutral(filterAdjustments);
 
   useEffect(() => {
-    selectedFilterCssRef.current = activeFilterPreset.css;
-  }, [activeFilterPreset.css]);
+    filterAdjustmentsRef.current = filterAdjustments;
+    if (cameraProcessorRef.current) {
+      cameraProcessorRef.current.setConfig(filterAdjustments);
+    }
+    if (
+      (recordingState === 'recording' || recordingState === 'paused') &&
+      !isFilterConfigNeutral(filterAdjustments)
+    ) {
+      everAppliedFilterDuringRecRef.current = true;
+    }
+  }, [filterAdjustments, recordingState]);
+
+  useEffect(() => {
+    if (cameraProcessorRef.current) {
+      cameraProcessorRef.current.setOptions({ mirror: cameraFacing === 'user' });
+    }
+  }, [cameraFacing]);
 
   const stopCameraResources = useCallback(() => {
     if (recordTimerRef.current) {
@@ -279,6 +302,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       }
     }
     mediaRecorderRef.current = null;
+    if (cameraProcessorRef.current) {
+      cameraProcessorRef.current.dispose();
+      cameraProcessorRef.current = null;
+    }
+    cameraProcessorStreamRef.current = null;
+    setCameraUsingCanvas(false);
     if (cameraStreamRef.current) {
       cameraStreamRef.current.getTracks().forEach((tr) => tr.stop());
       cameraStreamRef.current = null;
@@ -313,6 +342,24 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       if (cameraVideoRef.current) {
         cameraVideoRef.current.srcObject = stream;
         await cameraVideoRef.current.play().catch(() => {});
+      }
+      // Attach shared GPU/WebGL filter processor directly to live camera canvas
+      if (cameraCanvasRef.current) {
+        const processor = new LiveStreamFilterProcessor(filterAdjustmentsRef.current);
+        const processed = processor.attach(stream, {
+          mirror: cameraFacing === 'user',
+          maxEdge: publishTarget === 'reel' ? 1080 : 1280,
+          targetFps: 30,
+          canvas: cameraCanvasRef.current,
+        });
+        if (processed) {
+          cameraProcessorRef.current = processor;
+          cameraProcessorStreamRef.current = processed;
+          setCameraUsingCanvas(true);
+        } else {
+          processor.dispose();
+          setCameraUsingCanvas(false);
+        }
       }
       setCameraReady(true);
     } catch (err: unknown) {
@@ -367,8 +414,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       setResolvedVideoUrl('');
       setTitle('');
       setDescription('');
-      setSelectedFilterId('normal');
+      setFilterAdjustments({ ...DEFAULT_VIDEO_FILTER_ADJUSTMENTS });
+      setFilterExportMsg(null);
+      setFilterExportErr(null);
+      setFilterExportProgress(0);
+      setIsExportingFiltered(false);
       setRecordedBakedFilter(false);
+      everAppliedFilterDuringRecRef.current = false;
       setRecordedBlob(null);
       if (recordedPreviewUrl) {
         URL.revokeObjectURL(recordedPreviewUrl);
@@ -479,7 +531,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
   const applySelectedVideoFile = (
     selected: File,
-    opts?: { preserveTitle?: string; bakedFilter?: boolean }
+    opts?: { preserveTitle?: string; bakedFilter?: boolean; keepStep?: WizardStep }
   ) => {
     const validation = validateUploadVideoFile(selected);
     if (!validation.valid) {
@@ -495,6 +547,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     setSourceType('file');
     setFile(selected);
     setRecordedBakedFilter(Boolean(opts?.bakedFilter));
+    if (!opts?.bakedFilter) {
+      setFilterExportMsg(null);
+      setFilterExportErr(null);
+    }
     if (blobUrlRef.current && !publishedBlobUrlsRef.current.has(blobUrlRef.current)) {
       URL.revokeObjectURL(blobUrlRef.current);
     }
@@ -508,9 +564,43 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     publishedMediaIdRef.current = null;
     publishingLockRef.current = false;
     setError(null);
-    setActiveStep('details');
+    if (!opts?.keepStep) {
+      setActiveStep('details');
+    }
     stageSelectedSource(formatFileSize(selected.size), true);
     extractThumbnails(blobUrl);
+  };
+
+  const handleExportFilteredVideo = async () => {
+    if (!file || isExportingFiltered || isFilterConfigNeutral(filterAdjustments)) return;
+    setIsExportingFiltered(true);
+    setFilterExportProgress(2);
+    setFilterExportMsg(null);
+    setFilterExportErr(null);
+    try {
+      const exported = await exportFilteredVideoToFile({
+        sourceFile: file,
+        config: filterAdjustments,
+        trimStartSec: trimStart,
+        trimEndSec: trimEnd > trimStart ? trimEnd : videoDuration,
+        isMutedAudio,
+        maxLongEdge: publishTarget === 'reel' ? 1080 : 1920,
+        videoBitsPerSecond: publishTarget === 'reel' ? 3_500_000 : 5_500_000,
+        onProgress: (pct) => setFilterExportProgress(pct),
+      });
+      applySelectedVideoFile(exported, {
+        preserveTitle: title.trim() || cleanTitleFromFileName(file.name),
+        bakedFilter: true,
+        keepStep: activeStep,
+      });
+      setFilterExportMsg('Filters baked permanently into your exported video file.');
+    } catch (err) {
+      setFilterExportErr(
+        err instanceof Error ? err.message : 'Unable to export filtered video on this device.'
+      );
+    } finally {
+      setIsExportingFiltered(false);
+    }
   };
 
   const handleStartRecording = () => {
@@ -526,37 +616,46 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
     let captureStream: MediaStream = rawStream;
     let baked = false;
+    everAppliedFilterDuringRecRef.current = !isFilterConfigNeutral(filterAdjustmentsRef.current);
 
-    try {
-      const vw = vidEl.videoWidth || (publishTarget === 'reel' ? 720 : 1280);
-      const vh = vidEl.videoHeight || (publishTarget === 'reel' ? 1280 : 720);
-      const canvas = document.createElement('canvas');
-      canvas.width = vw;
-      canvas.height = vh;
-      const ctx = canvas.getContext('2d');
+    if (cameraProcessorStreamRef.current) {
+      // Shared WebGL/Canvas2D pipeline already drives live preview + bakes mid-recording filter switches!
+      captureStream = cameraProcessorStreamRef.current;
+      baked = true;
+    } else {
+      try {
+        const vw = vidEl.videoWidth || (publishTarget === 'reel' ? 720 : 1280);
+        const vh = vidEl.videoHeight || (publishTarget === 'reel' ? 1280 : 720);
+        const canvas = document.createElement('canvas');
+        canvas.width = vw;
+        canvas.height = vh;
+        const ctx = canvas.getContext('2d');
 
-      if (ctx && typeof canvas.captureStream === 'function' && 'filter' in ctx) {
-        const renderFrame = () => {
-          if (!cameraStreamRef.current) return;
-          ctx.save();
-          ctx.filter = selectedFilterCssRef.current || 'none';
-          if (cameraFacing === 'user') {
-            ctx.translate(canvas.width, 0);
-            ctx.scale(-1, 1);
-          }
-          ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
-          ctx.restore();
+        if (ctx && typeof canvas.captureStream === 'function') {
+          const renderFrame = () => {
+            if (!cameraStreamRef.current) return;
+            ctx.save();
+            if ('filter' in ctx) {
+              ctx.filter = buildCssFilterFromAdjustments(filterAdjustmentsRef.current);
+            }
+            if (cameraFacing === 'user') {
+              ctx.translate(canvas.width, 0);
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            canvasLoopRef.current = window.requestAnimationFrame(renderFrame);
+          };
           canvasLoopRef.current = window.requestAnimationFrame(renderFrame);
-        };
-        canvasLoopRef.current = window.requestAnimationFrame(renderFrame);
-        const canvasStream = canvas.captureStream(30);
-        rawStream.getAudioTracks().forEach((tAudio) => canvasStream.addTrack(tAudio));
-        captureStream = canvasStream;
-        baked = selectedFilterId !== 'normal';
+          const canvasStream = canvas.captureStream(30);
+          rawStream.getAudioTracks().forEach((tAudio) => canvasStream.addTrack(tAudio));
+          captureStream = canvasStream;
+          baked = 'filter' in ctx;
+        }
+      } catch {
+        captureStream = rawStream;
+        baked = false;
       }
-    } catch {
-      captureStream = rawStream;
-      baked = false;
     }
 
     setRecordedBakedFilter(baked);
@@ -572,9 +671,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     );
 
     try {
+      const bps = publishTarget === 'reel' ? 3_500_000 : 5_500_000;
       const recorder = supportedMime
-        ? new MediaRecorder(captureStream, { mimeType: supportedMime })
-        : new MediaRecorder(captureStream);
+        ? new MediaRecorder(captureStream, { mimeType: supportedMime, videoBitsPerSecond: bps })
+        : new MediaRecorder(captureStream, { videoBitsPerSecond: bps });
 
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -590,6 +690,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         if (recordTimerRef.current) {
           window.clearInterval(recordTimerRef.current);
           recordTimerRef.current = null;
+        }
+        if (everAppliedFilterDuringRecRef.current && baked) {
+          setRecordedBakedFilter(true);
         }
         const blobType = recorder.mimeType || supportedMime || 'video/webm';
         const blob = new Blob(recordChunksRef.current, { type: blobType });
@@ -674,16 +777,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     const vid = previewVideoRef.current;
     if (!vid || vid.readyState < 2) return;
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = 360;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      if (!recordedBakedFilter && activeFilterPreset.css !== 'none' && 'filter' in ctx) {
-        ctx.filter = activeFilterPreset.css;
-      }
-      ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      const thumbConfig = recordedBakedFilter
+        ? DEFAULT_VIDEO_FILTER_ADJUSTMENTS
+        : filterAdjustments;
+      const dataUrl = renderFilteredThumbnailDataUrl(vid, thumbConfig, 640, 360);
       if (dataUrl && dataUrl.length > 500) {
         setAutoThumbnails((prev) => [dataUrl, ...prev.slice(0, 2)]);
         setSelectedPoster(dataUrl);
@@ -1271,11 +1368,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       if (publishTarget === 'reel') {
         const selectedChannel = channels.find((c) => c.id === channelId);
         const appliedCssFilter =
-          !recordedBakedFilter && activeFilterPreset.css !== 'none'
-            ? activeFilterPreset.css
+          !recordedBakedFilter && activeFilterCss !== 'none'
+            ? activeFilterCss
             : undefined;
-        const appliedFilterPreset =
-          activeFilterPreset.id !== 'normal' ? activeFilterPreset.id : undefined;
+        const appliedFilterPreset = !activeFilterIsNeutral
+          ? filterAdjustments.presetId
+          : undefined;
 
         const newReel: ReelItem = {
           id: finalVideoId,
@@ -1366,11 +1464,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         onPublishReel?.(newReel);
       } else {
         const appliedCssFilter =
-          !recordedBakedFilter && activeFilterPreset.css !== 'none'
-            ? activeFilterPreset.css
+          !recordedBakedFilter && activeFilterCss !== 'none'
+            ? activeFilterCss
             : undefined;
-        const appliedFilterPreset =
-          activeFilterPreset.id !== 'normal' ? activeFilterPreset.id : undefined;
+        const appliedFilterPreset = !activeFilterIsNeutral
+          ? filterAdjustments.presetId
+          : undefined;
 
         const newVideo: VideoItem = {
           id: finalVideoId,
@@ -1818,22 +1917,38 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         loop
                         playsInline
                         style={{
-                          filter: !recordedBakedFilter && activeFilterPreset.css !== 'none' ? activeFilterPreset.css : undefined,
+                          filter:
+                            !recordedBakedFilter && activeFilterCss !== 'none'
+                              ? activeFilterCss
+                              : undefined,
                         }}
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <video
-                        ref={cameraVideoRef}
-                        autoPlay
-                        muted
-                        playsInline
-                        style={{
-                          filter: activeFilterPreset.css !== 'none' ? activeFilterPreset.css : undefined,
-                          transform: cameraFacing === 'user' ? 'scaleX(-1)' : undefined,
-                        }}
-                        className="w-full h-full object-cover transition-all duration-200"
-                      />
+                      <>
+                        <canvas
+                          ref={cameraCanvasRef}
+                          className={`w-full h-full object-cover ${
+                            cameraUsingCanvas ? 'block' : 'hidden'
+                          }`}
+                        />
+                        <video
+                          ref={cameraVideoRef}
+                          autoPlay
+                          muted
+                          playsInline
+                          style={{
+                            filter:
+                              !cameraUsingCanvas && activeFilterCss !== 'none'
+                                ? activeFilterCss
+                                : undefined,
+                            transform: cameraFacing === 'user' ? 'scaleX(-1)' : undefined,
+                          }}
+                          className={`w-full h-full object-cover transition-all duration-200 ${
+                            cameraUsingCanvas ? 'sr-only' : 'block'
+                          }`}
+                        />
+                      </>
                     )}
 
                     {/* Top Camera Overlay */}
@@ -1914,38 +2029,21 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   </div>
                 </div>
 
-                {/* Live Video Filter Selector Strip */}
-                <div className="p-3.5 border-t border-[var(--ink-faint)] bg-[var(--bg)]/60 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-                      <Sliders className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
-                      {t('upload.filters', 'Video Filters')} ({activeFilterPreset.label})
-                    </span>
-                    <span className="text-[11px] text-[var(--ink-medium)]">
-                      {recordingState === 'preview' ? 'Preview filter applied' : 'Live filter recorded to clip'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                    {VIDEO_FILTER_PRESETS.map((preset) => {
-                      const isSel = selectedFilterId === preset.id;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          disabled={recordingState === 'recording'}
-                          onClick={() => setSelectedFilterId(preset.id)}
-                          className={`flex items-center gap-2 shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
-                            isSel
-                              ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
-                              : 'border-[var(--ink-faint)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
-                          }`}
-                        >
-                          <span className={`h-3.5 w-3.5 rounded-full bg-gradient-to-tr ${preset.swatch} shrink-0`} />
-                          <span>{preset.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Live Video Filter & Effects Studio (switchable BEFORE and DURING recording) */}
+                <div className="p-3 border-t border-[var(--ink-faint)] bg-[var(--bg)]/70">
+                  <SharedFilterEditorPanel
+                    value={filterAdjustments}
+                    onChange={setFilterAdjustments}
+                    variant="surface"
+                    compact
+                  />
+                  <p className="mt-1.5 text-[10px] text-[var(--ink-medium)]">
+                    {recordingState === 'preview'
+                      ? recordedBakedFilter
+                        ? 'Applied live effects are baked into this recorded clip.'
+                        : 'Preview filter will be saved with your post.'
+                      : 'Switch filters, beauty, lighting, or blur anytime — before or during recording.'}
+                  </p>
                 </div>
 
                 {/* Camera Action Bar */}
@@ -2457,38 +2555,36 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         )}
                       </div>
 
-                      {/* Video Filters Bar (Applies to Preview & Published Playback) */}
-                      <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-3.5 space-y-2.5">
-                        <div className="flex items-center justify-between text-xs">
+                      {/* Shared GPU Video Filters & Adjust Controls (Reels & Long Videos) */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs px-0.5">
                           <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
                             <Sliders className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
-                            {t('upload.filters', 'Video Filters')}
+                            {t('upload.filters', 'Video Filters & Adjust')}
                           </span>
                           <span className="text-[11px] font-medium text-[var(--ink-medium)]">
-                            {recordedBakedFilter ? 'Baked in camera clip' : activeFilterPreset.label}
+                            {recordedBakedFilter ? 'Baked into file' : activeFilterLabel}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                          {VIDEO_FILTER_PRESETS.map((preset) => {
-                            const isSel = selectedFilterId === preset.id;
-                            return (
-                              <button
-                                key={preset.id}
-                                type="button"
-                                disabled={recordedBakedFilter}
-                                onClick={() => setSelectedFilterId(preset.id)}
-                                className={`flex items-center gap-1.5 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 ${
-                                  isSel
-                                    ? 'border-[#155EEF] bg-[#155EEF]/10 text-[#155EEF] dark:text-[#00CFE8]'
-                                    : 'border-[var(--ink-faint)] bg-[var(--bg)] text-[var(--ink)] hover:bg-[var(--card-hover)]'
-                                }`}
-                              >
-                                <span className={`h-3 w-3 rounded-full bg-gradient-to-tr ${preset.swatch}`} />
-                                <span>{preset.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <SharedFilterEditorPanel
+                          value={filterAdjustments}
+                          onChange={(next) => {
+                            if (recordedBakedFilter) return;
+                            setFilterAdjustments(next);
+                            setFilterExportMsg(null);
+                            setFilterExportErr(null);
+                          }}
+                          variant="surface"
+                          onExportFilteredVideo={file ? () => void handleExportFilteredVideo() : undefined}
+                          isExporting={isExportingFiltered}
+                          exportProgress={filterExportProgress}
+                          exportStatusMessage={filterExportMsg}
+                          exportError={filterExportErr}
+                          isBaked={recordedBakedFilter}
+                          exportLabel={
+                            publishTarget === 'reel' ? 'Bake Reel Filters' : 'Bake HD Video Filters'
+                          }
+                        />
                       </div>
 
                       {/* Category (incl. Gaming), Video Language & Channel */}
@@ -2798,6 +2894,40 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         </div>
                       </div>
 
+                      {/* Long Video & Reel Filter + Adjust Engine (with real export baking) */}
+                      <div className="rounded-xl border border-[var(--ink-faint)] bg-[var(--surface)] p-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--ink)]">
+                          <span className="inline-flex items-center gap-2">
+                            <Sparkles className="h-4 w-4 text-[#00CFE8]" />
+                            Filters &amp; Color Adjustments
+                          </span>
+                          <span className="text-[11px] font-medium text-[var(--ink-medium)]">
+                            {recordedBakedFilter ? 'Baked in file' : activeFilterLabel}
+                          </span>
+                        </div>
+                        <SharedFilterEditorPanel
+                          value={filterAdjustments}
+                          onChange={(next) => {
+                            if (recordedBakedFilter) return;
+                            setFilterAdjustments(next);
+                            setFilterExportMsg(null);
+                            setFilterExportErr(null);
+                          }}
+                          variant="surface"
+                          onExportFilteredVideo={file ? () => void handleExportFilteredVideo() : undefined}
+                          isExporting={isExportingFiltered}
+                          exportProgress={filterExportProgress}
+                          exportStatusMessage={filterExportMsg}
+                          exportError={filterExportErr}
+                          isBaked={recordedBakedFilter}
+                          exportLabel={
+                            publishTarget === 'reel'
+                              ? 'Apply Filters to Reel File'
+                              : 'Apply Filters to Long Video'
+                          }
+                        />
+                      </div>
+
                       {/* Real Music Editor (tailored separately for Reels vs Long Videos) */}
                       <VideoMusicEditor
                         target={publishTarget}
@@ -2810,7 +2940,11 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         onOpenAuth={onOpenAuth}
                         onChange={setMusicMixConfig}
                         onExportedMixedVideo={(mixedFile) => {
-                          applySelectedVideoFile(mixedFile);
+                          applySelectedVideoFile(mixedFile, {
+                            preserveTitle: title.trim() || undefined,
+                            bakedFilter: recordedBakedFilter,
+                            keepStep: activeStep,
+                          });
                         }}
                       />
 
@@ -3039,7 +3173,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           <div className="text-sm font-semibold text-[var(--ink)]">Applied Edits Summary</div>
                           <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-medium">
                             <span className="rounded-md bg-[var(--card-hover)] px-2.5 py-1 text-[var(--ink)]">
-                              Filter: {activeFilterPreset.label}
+                              Filter: {activeFilterLabel}{recordedBakedFilter ? ' (Baked)' : ''}
                             </span>
                             <span className="rounded-md bg-[var(--card-hover)] px-2.5 py-1 text-[var(--ink)]">
                               Crop: {cropAspect} ({cropFit})
@@ -3185,7 +3319,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                               }
                             }}
                             style={{
-                              filter: !recordedBakedFilter && activeFilterPreset.css !== 'none' ? activeFilterPreset.css : undefined,
+                              filter:
+                                !recordedBakedFilter && activeFilterCss !== 'none'
+                                  ? activeFilterCss
+                                  : undefined,
                             }}
                             className={`h-full w-full transition-all duration-200 ${
                               cropFit === 'cover' ? 'object-cover' : 'object-contain'
