@@ -151,6 +151,12 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
   }, [isOpen, privacySettings.defaultVisibility, privacySettings.allowReplies]);
 
   useEffect(() => {
+    if (error && visibility === 'close_friends' && privacySettings.closeFriendsIds.length > 0) {
+      setError(null);
+    }
+  }, [error, visibility, privacySettings.closeFriendsIds.length]);
+
+  useEffect(() => {
     return () => {
       stopCamera();
     };
@@ -815,8 +821,17 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
         {/* Footer Controls */}
         <div className="px-3 py-3 pb-safe border-t border-white/10 bg-[#080D1C] space-y-2.5 z-20">
           {error && (
-            <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-[11px] font-medium text-rose-300">
-              {error}
+            <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-[11px] font-medium text-rose-200 flex items-center justify-between gap-2">
+              <span className="leading-snug">{error}</span>
+              {visibility === 'close_friends' && privacySettings.closeFriendsIds.length === 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenPrivacy}
+                  className="shrink-0 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white px-2.5 py-1 text-[10px] font-bold cursor-pointer"
+                >
+                  Add Friends
+                </button>
+              )}
             </div>
           )}
 
@@ -868,50 +883,20 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
                 )}
               </div>
 
-              {/* Caption */}
-              <input
-                type="text"
-                value={activeSlide.caption}
-                onChange={(e) =>
-                  updateActiveSlide((s) => ({
-                    ...s,
-                    caption: e.target.value.slice(0, STORY_MAX_CAPTION_LENGTH),
-                  }))
-                }
-                placeholder="Add a caption..."
-                className="w-full h-10 rounded-full bg-white/10 border border-white/15 px-4 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#00CFE8]"
-              />
-
-              {/* Privacy selector + Publish button */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                  {(
-                    [
-                      { v: 'public', label: 'Public', icon: Globe },
-                      { v: 'followers', label: 'Followers', icon: Users },
-                      { v: 'close_friends', label: 'Close', icon: Star },
-                      { v: 'private', label: 'Only Me', icon: Lock },
-                    ] as const
-                  ).map(({ v, label, icon: Icon }) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setVisibility(v)}
-                      className={`h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition ${
-                        visibility === v
-                          ? v === 'close_friends'
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-white text-[#080D1C]'
-                          : 'bg-white/10 text-white/80 hover:bg-white/20'
-                      }`}
-                    >
-                      <Icon className="h-3 w-3" />
-                      {label}
-                      {visibility === v && <Check className="h-3 w-3" />}
-                    </button>
-                  ))}
-                </div>
-
+              {/* Caption + Share button */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={activeSlide.caption}
+                  onChange={(e) =>
+                    updateActiveSlide((s) => ({
+                      ...s,
+                      caption: e.target.value.slice(0, STORY_MAX_CAPTION_LENGTH),
+                    }))
+                  }
+                  placeholder="Add a caption..."
+                  className="flex-1 min-w-0 h-10 rounded-full bg-white/10 border border-white/15 px-4 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#00CFE8]"
+                />
                 <button
                   type="button"
                   onClick={handlePublish}
@@ -921,6 +906,38 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
                   <Send className="h-3.5 w-3.5" />
                   Share {slides.length > 1 ? `(${slides.length})` : ''}
                 </button>
+              </div>
+
+              {/* Privacy selector — all 4 options always visible on mobile */}
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    { v: 'public', label: 'Public', icon: Globe },
+                    { v: 'followers', label: 'Followers', icon: Users },
+                    { v: 'close_friends', label: 'Close', icon: Star },
+                    { v: 'private', label: 'Only Me', icon: Lock },
+                  ] as const
+                ).map(({ v, label, icon: Icon }) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => {
+                      setVisibility(v);
+                      setError(null);
+                    }}
+                    className={`h-8 px-1.5 rounded-full text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition min-w-0 ${
+                      visibility === v
+                        ? v === 'close_friends'
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-white text-[#080D1C]'
+                        : 'bg-white/10 text-white/80 hover:bg-white/20'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{label}</span>
+                    {visibility === v && <Check className="h-3 w-3 shrink-0" />}
+                  </button>
+                ))}
               </div>
             </>
           )}

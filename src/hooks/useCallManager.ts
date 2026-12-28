@@ -475,7 +475,6 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
       } catch (err) {
         const message = getCallErrorMessage(err, params.mode);
         finishCallUi('Unable to start call', message);
-        showNotice(message, 'error');
       }
     },
     [currentUser, cleanupTransport, finishCallUi, showNotice, startDurationTimer]

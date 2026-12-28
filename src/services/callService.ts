@@ -364,7 +364,21 @@ export class WebRtcCallController {
             video: false,
           };
 
-    const local = await navigator.mediaDevices.getUserMedia(constraints);
+    let local: MediaStream;
+    try {
+      local = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (firstErr) {
+      const errName = (firstErr as { name?: string } | null)?.name || '';
+      if (mode === 'video' && (errName === 'NotAllowedError' || errName === 'NotFoundError' || errName === 'OverconstrainedError' || errName === 'NotReadableError')) {
+        // Retry audio-only so calls still connect when camera permission/hardware is unavailable
+        local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } else if (errName === 'OverconstrainedError' || errName === 'NotReadableError' || errName === 'TypeError') {
+        // Retry with minimal audio constraint for older Android WebViews
+        local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } else {
+        throw firstErr;
+      }
+    }
     if (this.disposed) {
       local.getTracks().forEach((t) => t.stop());
       throw new Error('Call cancelled.');

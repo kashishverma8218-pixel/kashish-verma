@@ -3516,10 +3516,10 @@ function MainApp() {
         onDismiss={callManager.dismissCallOverlay}
       />
 
-      {callManager.callNotice && (
+      {callManager.callNotice && !callManager.activeCall?.errorText && (
         <div
           role="status"
-          className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] max-w-sm rounded-full px-4 py-2 text-xs font-semibold shadow-2xl border backdrop-blur-md ${
+          className={`fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] w-[calc(100%-2rem)] max-w-sm rounded-2xl px-4 py-2.5 text-center text-xs font-semibold leading-snug shadow-2xl border backdrop-blur-md ${
             callManager.callNotice.tone === 'error'
               ? 'bg-rose-600/95 text-white border-rose-300/40'
               : 'bg-[#080D1C]/95 text-white border-[#00CFE8]/30'

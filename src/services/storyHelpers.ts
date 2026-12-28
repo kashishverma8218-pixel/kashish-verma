@@ -182,7 +182,7 @@ export function sanitizePrivacyUidList(list: string[], selfUid: string): string[
   for (const raw of list) {
     if (typeof raw !== 'string') continue;
     const clean = raw.trim();
-    if (!clean || clean === selfUid || !isValidStoryId(clean)) continue;
+    if (!clean || clean === selfUid || clean.length > 128 || !isValidStoryId(clean)) continue;
     out.add(clean);
     if (out.size >= STORY_MAX_PRIVACY_LIST_SIZE) break;
   }

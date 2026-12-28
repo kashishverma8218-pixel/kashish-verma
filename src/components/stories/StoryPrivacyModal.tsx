@@ -165,7 +165,7 @@ export const StoryPrivacyModal: React.FC<StoryPrivacyModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Story Privacy Settings"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4"
+      className="fixed inset-0 z-[140] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4"
       onClick={onClose}
     >
       <div
