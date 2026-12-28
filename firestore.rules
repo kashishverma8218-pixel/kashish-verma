@@ -2208,6 +2208,265 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 19. MUSIC SYSTEM (LICENSED TRACKS, USER UPLOADS, PLAYLISTS, COPYRIGHT)
+    // =========================================================================
+    function isValidMusicStoragePath(val) {
+      return val is string
+        && val.size() > 0
+        && val.size() <= 1024
+        && !val.matches('.*\\.\\..*')
+        && val.split('/').size() >= 4
+        && val.split('/')[0] == 'musicUploads'
+        && val.split('/')[1] == request.auth.uid;
+    }
+
+    function isValidMusicUploadRateLimit() {
+      let rp = /databases/$(database)/documents/musicRateLimits/$(request.auth.uid);
+      return existsAfter(rp)
+        && getAfter(rp).data.uid == request.auth.uid
+        && getAfter(rp).data.lastUploadAt == request.time
+        && (
+          !exists(rp)
+          || !('lastUploadAt' in get(rp).data)
+          || request.time >= get(rp).data.lastUploadAt + duration.value(3, 's')
+        );
+    }
+
+    match /musicRateLimits/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll(['uid', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'lastUploadAt', 'lastReportAt', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && (!('lastUploadAt' in request.resource.data) || request.resource.data.lastUploadAt == request.time)
+        && (!('lastReportAt' in request.resource.data) || request.resource.data.lastReportAt == request.time);
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastUploadAt', 'lastReportAt', 'updatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastUploadAt']) || (
+          request.resource.data.lastUploadAt == request.time
+          && (!('lastUploadAt' in resource.data) || request.time >= resource.data.lastUploadAt + duration.value(3, 's'))
+        ))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReportAt']) || (
+          request.resource.data.lastReportAt == request.time
+          && (!('lastReportAt' in resource.data) || request.time >= resource.data.lastReportAt + duration.value(5, 's'))
+        ));
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /musicCategories/{categoryId} {
+      allow get, list: if isValidId(categoryId);
+      allow create, update, delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /musicLicenses/{licenseId} {
+      allow get: if isValidId(licenseId) && (resource.data.verifiedByAdmin == true || isAdmin());
+      allow list: if resource.data.verifiedByAdmin == true || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(licenseId);
+    }
+
+    match /musicTracks/{trackId} {
+      // Only active, admin-verified licensed tracks are readable publicly
+      allow get: if isValidId(trackId) && (
+        (resource.data.status == 'active' && resource.data.verifiedLicense == true)
+        || isAdmin()
+      );
+      allow list: if (resource.data.status == 'active' && resource.data.verifiedLicense == true)
+        || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(trackId);
+    }
+
+    match /userMusicUploads/{uploadId} {
+      allow get: if isValidId(uploadId) && (
+        resource == null
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || (resource.data.status == 'active' && resource.data.visibility == 'public_reuse' && resource.data.rightsConfirmed == true)
+        || isAdmin()
+      );
+      allow list: if (signedIn() && resource.data.ownerId == request.auth.uid)
+        || (resource.data.status == 'active' && resource.data.visibility == 'public_reuse' && resource.data.rightsConfirmed == true)
+        || isAdmin();
+      allow create: if signedIn()
+        && isValidId(uploadId)
+        && request.resource.data.keys().hasAll([
+          'id', 'ownerId', 'title', 'artist', 'category', 'audioUrl', 'storagePath',
+          'mimeType', 'fileSizeBytes', 'durationSeconds', 'trimStartSec', 'trimEndSec',
+          'rightsConfirmed', 'rightsDeclarationText', 'visibility', 'allowedInReels',
+          'allowedInLongVideos', 'status', 'usageCount', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'artist', 'category', 'audioUrl', 'storagePath',
+          'mimeType', 'fileSizeBytes', 'durationSeconds', 'waveformPeaks', 'trimStartSec',
+          'trimEndSec', 'rightsConfirmed', 'rightsDeclarationText', 'visibility',
+          'allowedInReels', 'allowedInLongVideos', 'status', 'usageCount', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.id == uploadId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.artist is string && request.resource.data.artist.size() > 0 && request.resource.data.artist.size() <= 100
+        && request.resource.data.category in ['hindi', 'english', 'international', 'instrumental', 'custom']
+        && request.resource.data.audioUrl is string && request.resource.data.audioUrl.matches('^https://.+') && request.resource.data.audioUrl.size() <= 4096
+        && isValidMusicStoragePath(request.resource.data.storagePath)
+        && request.resource.data.mimeType is string && request.resource.data.mimeType.matches('^audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)$')
+        && request.resource.data.fileSizeBytes is int && request.resource.data.fileSizeBytes > 0 && request.resource.data.fileSizeBytes <= 26214400
+        && (request.resource.data.durationSeconds is int || request.resource.data.durationSeconds is float)
+        && request.resource.data.durationSeconds > 0 && request.resource.data.durationSeconds <= 600
+        && (!('waveformPeaks' in request.resource.data) || (request.resource.data.waveformPeaks is list && request.resource.data.waveformPeaks.size() <= 256))
+        && request.resource.data.rightsConfirmed == true
+        && request.resource.data.rightsDeclarationText is string && request.resource.data.rightsDeclarationText.size() >= 20 && request.resource.data.rightsDeclarationText.size() <= 500
+        && request.resource.data.visibility in ['private', 'public_reuse']
+        && request.resource.data.allowedInReels is bool
+        && request.resource.data.allowedInLongVideos is bool
+        && request.resource.data.status == 'active'
+        && request.resource.data.usageCount == 0
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int
+        && isValidMusicUploadRateLimit();
+      allow update: if isValidId(uploadId) && (
+        isAdmin()
+        || (
+          signedIn()
+          && resource.data.ownerId == request.auth.uid
+          && resource.data.status == 'active'
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.audioUrl == resource.data.audioUrl
+          && request.resource.data.storagePath == resource.data.storagePath
+          && request.resource.data.rightsConfirmed == resource.data.rightsConfirmed
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.usageCount == resource.data.usageCount
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'artist', 'category', 'trimStartSec', 'trimEndSec',
+            'visibility', 'allowedInReels', 'allowedInLongVideos', 'updatedAt'
+          ])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+          && request.resource.data.artist is string && request.resource.data.artist.size() > 0 && request.resource.data.artist.size() <= 100
+          && request.resource.data.category in ['hindi', 'english', 'international', 'instrumental', 'custom']
+          && request.resource.data.visibility in ['private', 'public_reuse']
+          && request.resource.data.updatedAt is int
+        )
+      );
+      allow delete: if isValidId(uploadId) && ((signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin());
+    }
+
+    match /musicFavorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && signedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && isValidId(favoriteId)
+        && request.resource.data.keys().hasAll([
+          'id', 'userId', 'trackId', 'sourceKind', 'title', 'artist', 'durationSeconds', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'userId', 'trackId', 'sourceKind', 'title', 'artist', 'durationSeconds', 'coverUrl', 'createdAt'
+        ])
+        && request.resource.data.id == favoriteId
+        && request.resource.data.userId == request.auth.uid
+        && isValidId(request.resource.data.trackId)
+        && favoriteId == request.auth.uid + '_' + request.resource.data.trackId
+        && request.resource.data.sourceKind in ['licensed', 'user_upload']
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.artist is string && request.resource.data.artist.size() <= 100
+        && (request.resource.data.durationSeconds is int || request.resource.data.durationSeconds is float)
+        && (!('coverUrl' in request.resource.data) || (request.resource.data.coverUrl is string && request.resource.data.coverUrl.size() <= 2048))
+        && request.resource.data.createdAt is int;
+      allow update: if false;
+      allow delete: if isValidId(favoriteId) && ((signedIn() && resource.data.userId == request.auth.uid) || isAdmin());
+    }
+
+    match /musicPlaylists/{playlistId} {
+      allow get: if isValidId(playlistId) && (
+        resource == null
+        || resource.data.isPublic == true
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if resource.data.isPublic == true
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
+      allow create, update: if signedIn()
+        && isValidId(playlistId)
+        && request.resource.data.keys().hasAll([
+          'id', 'ownerId', 'title', 'description', 'trackRefs', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'description', 'trackRefs', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.id == playlistId
+        && request.resource.data.ownerId == request.auth.uid
+        && (resource == null || resource.data.ownerId == request.auth.uid)
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 300
+        && request.resource.data.trackRefs is list && request.resource.data.trackRefs.size() <= 200
+        && request.resource.data.isPublic is bool
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+      allow delete: if isValidId(playlistId) && ((signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin());
+    }
+
+    match /musicUsageRecords/{usageId} {
+      allow get: if isValidId(usageId) && signedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && isValidId(usageId)
+        && request.resource.data.keys().hasAll([
+          'id', 'userId', 'targetType', 'targetId', 'trackId', 'sourceKind',
+          'trackTitle', 'trackArtist', 'trimStartSec', 'trimEndSec',
+          'offsetSec', 'musicVolume', 'originalVolume', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'userId', 'targetType', 'targetId', 'trackId', 'sourceKind',
+          'trackTitle', 'trackArtist', 'licenseId', 'trimStartSec', 'trimEndSec',
+          'offsetSec', 'musicVolume', 'originalVolume', 'createdAt'
+        ])
+        && request.resource.data.id == usageId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.targetType in ['reel', 'video']
+        && isValidId(request.resource.data.targetId)
+        && isValidId(request.resource.data.trackId)
+        && request.resource.data.sourceKind in ['licensed', 'user_upload']
+        && (request.resource.data.musicVolume is int || request.resource.data.musicVolume is float)
+        && request.resource.data.musicVolume >= 0 && request.resource.data.musicVolume <= 1
+        && (request.resource.data.originalVolume is int || request.resource.data.originalVolume is float)
+        && request.resource.data.originalVolume >= 0 && request.resource.data.originalVolume <= 1
+        && request.resource.data.createdAt is int;
+      allow update: if false;
+      allow delete: if isValidId(usageId) && ((signedIn() && resource.data.userId == request.auth.uid) || isAdmin());
+    }
+
+    match /copyrightReports/{reportId} {
+      // Reporter can read their own complaints; admins review all takedown requests
+      allow get: if isValidId(reportId) && signedIn() && (resource == null || resource.data.reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (signedIn() && resource.data.reporterId == request.auth.uid);
+      allow create: if signedIn()
+        && isValidId(reportId)
+        && request.resource.data.keys().hasAll([
+          'id', 'reporterId', 'targetType', 'targetId', 'targetTitle', 'reason',
+          'details', 'claimantName', 'ownershipStatementConfirmed', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'reporterId', 'targetType', 'targetId', 'targetTitle', 'reason',
+          'details', 'claimantName', 'claimantEmail', 'ownershipStatementConfirmed', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.id == reportId
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetType in ['music_track', 'user_music_upload', 'video_usage']
+        && isValidId(request.resource.data.targetId)
+        && request.resource.data.targetTitle is string && request.resource.data.targetTitle.size() <= 140
+        && request.resource.data.reason in ['unauthorized_upload', 'copyright_infringement', 'trademark_issue', 'wrong_attribution', 'other']
+        && request.resource.data.details is string && request.resource.data.details.size() > 0 && request.resource.data.details.size() <= 1000
+        && request.resource.data.claimantName is string && request.resource.data.claimantName.size() > 0 && request.resource.data.claimantName.size() <= 120
+        && (!('claimantEmail' in request.resource.data) || (request.resource.data.claimantEmail is string && request.resource.data.claimantEmail.size() <= 160))
+        && request.resource.data.ownershipStatementConfirmed == true
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+      allow update, delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // =========================================================================
     // DEFAULT DENY CATCH-ALL
     // =========================================================================
     match /{document=**} {

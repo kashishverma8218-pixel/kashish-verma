@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx src/utils/formatters.test.ts && tsx server/monetizationSecurity.test.ts",
-    "test:all": "tsx src/utils/formatters.test.ts && tsx src/utils/feedCache.test.ts && tsx src/utils/zoomMath.test.ts && tsx src/services/dmService.test.ts && tsx src/services/dmOfflineQueue.test.ts && tsx src/services/storyHelpers.test.ts && tsx src/components/messages/dmUiHelpers.test.ts && tsx src/services/callHelpers.test.ts && tsx src/services/callEffectsHelpers.test.ts && tsx src/services/vioSoundService.test.ts && tsx src/architecture/futureReady.test.ts && tsx server/monetizationSecurity.test.ts"
+    "test:all": "tsx src/utils/formatters.test.ts && tsx src/utils/feedCache.test.ts && tsx src/utils/zoomMath.test.ts && tsx src/services/dmService.test.ts && tsx src/services/dmOfflineQueue.test.ts && tsx src/services/storyHelpers.test.ts && tsx src/services/musicHelpers.test.ts && tsx src/components/messages/dmUiHelpers.test.ts && tsx src/services/callHelpers.test.ts && tsx src/services/callEffectsHelpers.test.ts && tsx src/services/vioSoundService.test.ts && tsx src/architecture/futureReady.test.ts && tsx server/monetizationSecurity.test.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

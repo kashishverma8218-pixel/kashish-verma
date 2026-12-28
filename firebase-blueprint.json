@@ -621,6 +621,190 @@
         "expiresAt": { "type": "number" }
       },
       "required": ["storyId", "ownerId", "viewerUid", "expiresAt"]
+    },
+    "MusicCategory": {
+      "title": "MusicCategory",
+      "description": "Verified music categories (Hindi, English, International, Instrumental)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "slug": { "type": "string" },
+        "name": { "type": "string", "maxLength": 60 },
+        "language": { "type": "string", "enum": ["hindi", "english", "international", "instrumental", "custom"] },
+        "description": { "type": "string", "maxLength": 240 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "slug", "name", "language", "active", "createdAt"]
+    },
+    "MusicLicense": {
+      "title": "MusicLicense",
+      "description": "Documented licensing metadata and usage permissions for verified catalog tracks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "licenseType": { "type": "string", "enum": ["royalty_free", "creative_commons", "commercial_licensed", "user_owned", "user_permitted"] },
+        "providerName": { "type": "string" },
+        "licenseDocumentUrl": { "type": "string" },
+        "holderName": { "type": "string" },
+        "attributionRequired": { "type": "boolean" },
+        "attributionText": { "type": "string" },
+        "allowedInReels": { "type": "boolean" },
+        "allowedInLongVideos": { "type": "boolean" },
+        "allowedCommercialUse": { "type": "boolean" },
+        "verifiedByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "licenseType", "providerName", "holderName", "allowedInReels", "allowedInLongVideos", "verifiedByAdmin", "createdAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "Admin-verified licensed music track available for playback and video creation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "maxLength": 120 },
+        "artist": { "type": "string", "maxLength": 100 },
+        "categoryId": { "type": "string" },
+        "language": { "type": "string", "enum": ["hindi", "english", "international", "instrumental", "custom"] },
+        "durationSeconds": { "type": "number" },
+        "audioUrl": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "licenseId": { "type": "string" },
+        "licenseType": { "type": "string" },
+        "providerName": { "type": "string" },
+        "allowedInReels": { "type": "boolean" },
+        "allowedInLongVideos": { "type": "boolean" },
+        "attributionRequired": { "type": "boolean" },
+        "attributionText": { "type": "string" },
+        "verifiedLicense": { "type": "boolean" },
+        "isTrending": { "type": "boolean" },
+        "usageCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "pending_review", "takedown", "removed"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "title", "artist", "language", "durationSeconds", "audioUrl", "licenseId", "verifiedLicense", "status", "createdAt"]
+    },
+    "UserMusicUpload": {
+      "title": "UserMusicUpload",
+      "description": "Authenticated user-uploaded or recorded audio with mandatory rights confirmation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 120 },
+        "artist": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["hindi", "english", "international", "instrumental", "custom"] },
+        "audioUrl": { "type": "string" },
+        "storagePath": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "fileSizeBytes": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "trimStartSec": { "type": "number" },
+        "trimEndSec": { "type": "number" },
+        "rightsConfirmed": { "type": "boolean" },
+        "rightsDeclarationText": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["private", "public_reuse"] },
+        "allowedInReels": { "type": "boolean" },
+        "allowedInLongVideos": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "pending_review", "takedown", "removed"] },
+        "usageCount": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "title", "audioUrl", "storagePath", "mimeType", "fileSizeBytes", "durationSeconds", "rightsConfirmed", "status", "createdAt"]
+    },
+    "UserFavorite": {
+      "title": "UserFavorite",
+      "description": "User favorite music track reference keyed by userId_trackId",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "trackId": { "type": "string" },
+        "sourceKind": { "type": "string", "enum": ["licensed", "user_upload"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "artist": { "type": "string", "maxLength": 100 },
+        "durationSeconds": { "type": "number" },
+        "coverUrl": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "trackId", "sourceKind", "title", "createdAt"]
+    },
+    "MusicPlaylist": {
+      "title": "MusicPlaylist",
+      "description": "User-curated music playlists",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 300 },
+        "trackRefs": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "title", "trackRefs", "isPublic", "createdAt"]
+    },
+    "MusicUsageRecord": {
+      "title": "MusicUsageRecord",
+      "description": "Audit record linking an attached audio track and mix settings to a published Reel or Long Video",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["reel", "video"] },
+        "targetId": { "type": "string" },
+        "trackId": { "type": "string" },
+        "sourceKind": { "type": "string", "enum": ["licensed", "user_upload"] },
+        "trackTitle": { "type": "string" },
+        "trackArtist": { "type": "string" },
+        "licenseId": { "type": "string" },
+        "trimStartSec": { "type": "number" },
+        "trimEndSec": { "type": "number" },
+        "offsetSec": { "type": "number" },
+        "musicVolume": { "type": "number" },
+        "originalVolume": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "targetType", "targetId", "trackId", "sourceKind", "createdAt"]
+    },
+    "CopyrightReport": {
+      "title": "CopyrightReport",
+      "description": "Copyright complaint and takedown request submitted by authenticated users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["music_track", "user_music_upload", "video_usage"] },
+        "targetId": { "type": "string" },
+        "targetTitle": { "type": "string" },
+        "reason": { "type": "string", "enum": ["unauthorized_upload", "copyright_infringement", "trademark_issue", "wrong_attribution", "other"] },
+        "details": { "type": "string", "maxLength": 1000 },
+        "claimantName": { "type": "string", "maxLength": 120 },
+        "claimantEmail": { "type": "string", "maxLength": 200 },
+        "ownershipStatementConfirmed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "reviewing", "resolved", "takedown", "dismissed"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "claimantName", "ownershipStatementConfirmed", "status", "createdAt"]
+    },
+    "MusicRateLimit": {
+      "title": "MusicRateLimit",
+      "description": "Server-time validated cooldown timestamps for music uploads and copyright reports",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "lastUploadAt": { "type": "string" },
+        "lastReportAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "updatedAt"]
     }
   },
   "firestore": {
@@ -767,6 +951,42 @@
     "/storyGrants/{viewerUid}/items/{storyId}": {
       "schema": "StoryGrant",
       "description": "Private per-viewer Close Friends grant index"
+    },
+    "/musicCategories/{categoryId}": {
+      "schema": "MusicCategory",
+      "description": "Public read music category catalog; admin write only"
+    },
+    "/musicLicenses/{licenseId}": {
+      "schema": "MusicLicense",
+      "description": "Documented licensing metadata readable by authenticated users; admin write only"
+    },
+    "/musicTracks/{trackId}": {
+      "schema": "MusicTrack",
+      "description": "Verified active licensed music catalog; admin write only"
+    },
+    "/userMusicUploads/{uploadId}": {
+      "schema": "UserMusicUpload",
+      "description": "User-uploaded audio with owner-only writes, rights confirmation, size/type enforcement, and upload cooldown"
+    },
+    "/musicFavorites/{favoriteId}": {
+      "schema": "UserFavorite",
+      "description": "Private per-user music favorites keyed by userId_trackId"
+    },
+    "/musicPlaylists/{playlistId}": {
+      "schema": "MusicPlaylist",
+      "description": "User music playlists with owner-restricted writes"
+    },
+    "/musicUsageRecords/{usageId}": {
+      "schema": "MusicUsageRecord",
+      "description": "Music usage records attached to published Reels and Long Videos"
+    },
+    "/copyrightReports/{reportId}": {
+      "schema": "CopyrightReport",
+      "description": "Copyright complaints and takedown reports with reporter/admin read and admin resolution"
+    },
+    "/musicRateLimits/{uid}": {
+      "schema": "MusicRateLimit",
+      "description": "Server-timestamp rate-limiting records for music uploads and copyright reports"
     }
   }
 }

@@ -40,7 +40,8 @@ import {
   RotateCcw,
   Hash,
   Video,
-  Clapperboard
+  Clapperboard,
+  Music2
 } from 'lucide-react';
 import { VideoItem, ReelItem, Channel } from '../types/video';
 import { CATEGORIES } from '../utils/formatters';
@@ -64,6 +65,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, CONTENT_LANGUAGES } from '../context/LanguageContext';
 import { auth } from '../firebase';
+import { MusicSelectionItem, VideoMusicMixConfig } from '../types/music';
+import { recordMusicUsage } from '../services/musicService';
+import { VideoMusicEditor } from './music/VideoMusicEditor';
 
 interface VideoUploadModalProps {
   isOpen: boolean;
@@ -73,6 +77,7 @@ interface VideoUploadModalProps {
   defaultTarget?: 'video' | 'reel';
   channels: Channel[];
   onOpenAuth?: () => void;
+  preselectedMusic?: MusicSelectionItem | null;
 }
 
 export type UploadPhase = UploadStatusPhase;
@@ -112,6 +117,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   defaultTarget = 'video',
   channels,
   onOpenAuth,
+  preselectedMusic = null,
 }) => {
   const { currentUser, isFirebaseAuthenticated, signInWithGoogle } = useAuth();
   const { t } = useLanguage();
@@ -139,6 +145,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     defaultTarget === 'reel' ? 'cover' : 'contain'
   );
   const [isMutedAudio, setIsMutedAudio] = useState<boolean>(false);
+  const [musicMixConfig, setMusicMixConfig] = useState<VideoMusicMixConfig | null>(null);
+  const [musicPickerSignal, setMusicPickerSignal] = useState<number>(0);
   const [previewMuted, setPreviewMuted] = useState<boolean>(false);
   const [hashtagsInput, setHashtagsInput] = useState<string>(
     defaultTarget === 'reel' ? '#shorts #reels #vio' : ''
@@ -1268,10 +1276,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
           views: 0,
           likes: 0,
           commentsCount: 0,
-          audioTrack: isMutedAudio
-            ? 'Muted Audio · Original'
-            : `Original Sound · ${selectedChannel?.name || 'Vio Creator'}`,
-          audioArtist: selectedChannel?.name || 'Vio Creator',
+          audioTrack: musicMixConfig
+            ? musicMixConfig.title
+            : isMutedAudio
+              ? 'Muted Audio · Original'
+              : `Original Sound · ${selectedChannel?.name || 'Vio Creator'}`,
+          audioArtist: musicMixConfig ? musicMixConfig.artist : selectedChannel?.name || 'Vio Creator',
+          ...(musicMixConfig ? { musicConfig: musicMixConfig } : {}),
           tags: mergedTags.length > 0 ? mergedTags : [category, 'Reels'],
           ...(mergedHashtags ? { hashtags: mergedHashtags } : {}),
           category,
@@ -1294,6 +1305,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         };
 
         await addReelDoc(newReel);
+        if (musicMixConfig) {
+          await recordMusicUsage({ targetType: 'reel', targetId: finalVideoId, mix: musicMixConfig }).catch(() => {});
+        }
 
         let transcodeQueued = false;
         if (uploadedSourcePath) {
@@ -1387,11 +1401,15 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
           cropAspect,
           cropFit,
           isMutedAudio,
+          ...(musicMixConfig ? { musicConfig: musicMixConfig } : {}),
           sourceWidth,
           sourceHeight,
         };
 
         await addVideoDoc(newVideo);
+        if (musicMixConfig) {
+          await recordMusicUsage({ targetType: 'video', targetId: finalVideoId, mix: musicMixConfig }).catch(() => {});
+        }
 
         let transcodeQueued = false;
         if (uploadedSourcePath) {
@@ -2185,6 +2203,37 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         </button>
                       </div>
 
+                      {/* Reels Quick Add Music Shortcut */}
+                      {publishTarget === 'reel' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveStep('elements');
+                            setMusicPickerSignal((s) => s + 1);
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#713BFF]/30 bg-gradient-to-r from-[#155EEF]/[0.08] via-[#713BFF]/[0.08] to-[#00CFE8]/[0.08] px-3.5 py-2.5 text-left hover:from-[#155EEF]/15 hover:to-[#00CFE8]/15 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white">
+                              <Music2 className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[var(--ink)] truncate">
+                                {musicMixConfig ? musicMixConfig.title : 'Add Music'}
+                              </div>
+                              <div className="text-[11px] text-[var(--ink-medium)] truncate">
+                                {musicMixConfig
+                                  ? `${musicMixConfig.artist} · Tap to trim or change`
+                                  : 'Library, My Uploads, Favorites & Playlists'}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-xs font-semibold text-[#155EEF] dark:text-[#00CFE8]">
+                            {musicMixConfig ? 'Edit' : 'Choose'}
+                          </span>
+                        </button>
+                      )}
+
                       {/* Title Box */}
                       <div className="rounded-xl border border-[var(--ink-faint)] focus-within:border-[#00CFE8] bg-[var(--surface)] px-3.5 py-2.5 transition-colors">
                         <div className="flex items-center justify-between mb-1">
@@ -2735,6 +2784,22 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {/* Real Music Editor (tailored separately for Reels vs Long Videos) */}
+                      <VideoMusicEditor
+                        target={publishTarget}
+                        videoFile={file}
+                        videoPreviewUrl={resolvedVideoUrl || null}
+                        videoDurationSec={trimmedDuration}
+                        value={musicMixConfig}
+                        initialSelection={preselectedMusic}
+                        openPickerSignal={musicPickerSignal}
+                        onOpenAuth={onOpenAuth}
+                        onChange={setMusicMixConfig}
+                        onExportedMixedVideo={(mixedFile) => {
+                          applySelectedVideoFile(mixedFile);
+                        }}
+                      />
 
                       {/* Tags */}
                       <div className="space-y-2">

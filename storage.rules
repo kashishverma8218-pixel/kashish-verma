@@ -131,6 +131,33 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
+    // USER MUSIC UPLOADS (Audio <= 25 MB, owner-only write/delete)
+    match /musicUploads/{uid}/{uploadId}/{fileName} {
+      allow read: if isOwner(uid) || isAdmin() || signedIn();
+
+      allow create, update: if isOwner(uid)
+        && uploadId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)');
+
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // LICENSED MUSIC CATALOG (Admin-managed uploads, signed-in preview/playback)
+    match /musicTracks/{trackId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 50 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)');
+      allow delete: if isAdmin();
+    }
+
     // DEFAULT SECURITY
     match /{allPaths=**} {
       allow read, write: if false;

@@ -13037,6 +13037,30 @@ var LayoutGrid = createLucideIcon("layout-grid", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Library = createLucideIcon("library", [
+	["path", {
+		d: "m16 6 4 14",
+		key: "ji33uf"
+	}],
+	["path", {
+		d: "M12 6v14",
+		key: "1n7gus"
+	}],
+	["path", {
+		d: "M8 8v12",
+		key: "1gg7y9"
+	}],
+	["path", {
+		d: "M4 4v16",
+		key: "6qkkli"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Link2 = createLucideIcon("link-2", [
 	["path", {
 		d: "M9 17H7A5 5 0 0 1 7 7h2",
@@ -13067,6 +13091,36 @@ var Link = createLucideIcon("link", [["path", {
 	d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
 	key: "19qd67"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ListMusic = createLucideIcon("list-music", [
+	["path", {
+		d: "M16 5H3",
+		key: "m91uny"
+	}],
+	["path", {
+		d: "M11 12H3",
+		key: "51ecnj"
+	}],
+	["path", {
+		d: "M11 19H3",
+		key: "zflm78"
+	}],
+	["path", {
+		d: "M21 16V5",
+		key: "yxg4q8"
+	}],
+	["circle", {
+		cx: "18",
+		cy: "16",
+		r: "3",
+		key: "1hluhg"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -13502,6 +13556,21 @@ var MonitorUp = createLucideIcon("monitor-up", [
 var Moon = createLucideIcon("moon", [["path", {
 	d: "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
 	key: "kfwtm"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Music2 = createLucideIcon("music-2", [["circle", {
+	cx: "8",
+	cy: "18",
+	r: "4",
+	key: "1fc0mg"
+}], ["path", {
+	d: "M12 18V2l7 4",
+	key: "g04rme"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -25411,7 +25480,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-FAbn-2kz.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DhunGcKT.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -108827,6 +108896,2616 @@ var LibraryView = ({ initialTab = "history", videos, reels = [], channelsMap, hi
 		]
 	});
 };
+// src/types/music.ts
+var MUSIC_MAX_AUDIO_BYTES = 26214400;
+var MUSIC_MAX_REPORT_DETAILS_LENGTH = 1e3;
+var MUSIC_ALLOWED_AUDIO_TYPES = [
+	"audio/mpeg",
+	"audio/mp3",
+	"audio/mp4",
+	"audio/x-m4a",
+	"audio/m4a",
+	"audio/aac",
+	"audio/wav",
+	"audio/x-wav",
+	"audio/ogg",
+	"audio/webm"
+];
+var DEFAULT_MUSIC_CATEGORIES = [
+	{
+		id: "cat_hindi",
+		slug: "hindi",
+		name: "Hindi",
+		language: "hindi",
+		description: "Verified licensed Hindi tracks and scores.",
+		sortOrder: 1,
+		active: true
+	},
+	{
+		id: "cat_english",
+		slug: "english",
+		name: "English",
+		language: "english",
+		description: "Verified licensed English pop, cinematic, and acoustic tracks.",
+		sortOrder: 2,
+		active: true
+	},
+	{
+		id: "cat_international",
+		slug: "international",
+		name: "International",
+		language: "international",
+		description: "Global licensed music across regions and moods.",
+		sortOrder: 3,
+		active: true
+	},
+	{
+		id: "cat_instrumental",
+		slug: "instrumental",
+		name: "Instrumental",
+		language: "instrumental",
+		description: "Background scores, lo-fi, and ambient beds for creators.",
+		sortOrder: 4,
+		active: true
+	}
+];
+var RIGHTS_DECLARATION_TEXT = "I confirm that I own this audio or have documented permission/license to upload and use it on VIO Streaming. I did not rip or extract it from YouTube, Instagram, or any DRM-protected platform.";
+// src/services/musicHelpers.ts
+var SAFE_MUSIC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+function isValidMusicId(id) {
+	return typeof id === "string" && SAFE_MUSIC_ID_RE.test(id);
+}
+function isSafeAudioUrl(url) {
+	if (typeof url !== "string") return false;
+	const trimmed = url.trim();
+	if (!trimmed || trimmed.length > 4096) return false;
+	try {
+		return new URL(trimmed).protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+function isOwnedMusicStoragePath(path, ownerId) {
+	if (typeof path !== "string" || !ownerId) return false;
+	const trimmed = path.trim();
+	if (!trimmed || trimmed.length > 1024 || trimmed.includes("..")) return false;
+	const parts = trimmed.split("/");
+	return parts.length >= 4 && parts[0] === "musicUploads" && parts[1] === ownerId;
+}
+function sanitizeMusicText(value, maxLen) {
+	if (typeof value !== "string") return "";
+	return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
+}
+function sanitizeMusicTitle(value) {
+	return sanitizeMusicText(value, 120);
+}
+function sanitizeMusicArtist(value) {
+	return sanitizeMusicText(value, 100);
+}
+function sanitizeReportDetails(value) {
+	return sanitizeMusicText(value, MUSIC_MAX_REPORT_DETAILS_LENGTH);
+}
+function validateAudioFile(file) {
+	const rawMime = (file.type || "").toLowerCase().split(";")[0].trim();
+	const ext = (file.name || "").split(".").pop()?.toLowerCase() || "";
+	let resolvedMime = rawMime;
+	if (!resolvedMime) {
+		if (ext === "mp3") resolvedMime = "audio/mpeg";
+		else if (ext === "m4a") resolvedMime = "audio/mp4";
+		else if (ext === "aac") resolvedMime = "audio/aac";
+		else if (ext === "wav") resolvedMime = "audio/wav";
+		else if (ext === "ogg" || ext === "oga") resolvedMime = "audio/ogg";
+		else if (ext === "webm") resolvedMime = "audio/webm";
+	}
+	if (!MUSIC_ALLOWED_AUDIO_TYPES.includes(resolvedMime)) return {
+		ok: false,
+		error: "Unsupported audio format. Choose MP3, M4A, AAC, WAV, OGG, or WebM audio."
+	};
+	if (!Number.isFinite(file.size) || file.size <= 0) return {
+		ok: false,
+		error: "Selected audio file is empty."
+	};
+	if (file.size > 26214400) return {
+		ok: false,
+		error: "Audio file exceeds the 25 MB limit."
+	};
+	const safeExt = ext && /^[a-z0-9]{2,5}$/.test(ext) ? ext : resolvedMime.includes("mpeg") ? "mp3" : resolvedMime.includes("wav") ? "wav" : resolvedMime.includes("ogg") ? "ogg" : resolvedMime.includes("webm") ? "webm" : "m4a";
+	return {
+		ok: true,
+		contentType: resolvedMime === "audio/mp3" ? "audio/mpeg" : resolvedMime,
+		ext: safeExt
+	};
+}
+function clampAudioDuration(seconds) {
+	if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+	return Math.min(600, Math.max(.5, Number(seconds.toFixed(2))));
+}
+function clampAudioTrimRange(startSec, endSec, totalDurationSec) {
+	const safeTotal = Math.max(1, Number.isFinite(totalDurationSec) ? totalDurationSec : 1);
+	let start = Number.isFinite(startSec) ? Math.max(0, startSec) : 0;
+	let end = Number.isFinite(endSec) ? Math.min(safeTotal, endSec) : safeTotal;
+	if (end - start < 1) {
+		if (start + 1 <= safeTotal) end = start + 1;
+		else {
+			start = Math.max(0, safeTotal - 1);
+			end = safeTotal;
+		}
+	}
+	return {
+		startSec: Number(start.toFixed(2)),
+		endSec: Number(end.toFixed(2))
+	};
+}
+function clampVolume(vol) {
+	if (!Number.isFinite(vol)) return 1;
+	return Math.min(1, Math.max(0, Number(vol.toFixed(2))));
+}
+function formatAudioTime(seconds) {
+	const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+	const m = Math.floor(safe / 60);
+	const s = safe % 60;
+	return `${m}:${String(s).padStart(2, "0")}`;
+}
+function computeWaveformPeaks(channelData, barCount = 64) {
+	const count = Math.max(8, Math.min(256, Math.floor(barCount)));
+	const len = channelData.length;
+	if (len === 0) return Array(count).fill(.12);
+	const blockSize = Math.max(1, Math.floor(len / count));
+	const raw = [];
+	let maxPeak = 0;
+	for (let i = 0; i < count; i++) {
+		const start = i * blockSize;
+		const end = Math.min(len, start + blockSize);
+		let peak = 0;
+		for (let j = start; j < end; j++) {
+			const abs = Math.abs(channelData[j] || 0);
+			if (abs > peak) peak = abs;
+		}
+		raw.push(peak);
+		if (peak > maxPeak) maxPeak = peak;
+	}
+	if (maxPeak <= 1e-4) return Array(count).fill(.12);
+	return raw.map((v) => Number(Math.max(.08, Math.min(1, v / maxPeak)).toFixed(3)));
+}
+function evaluateMusicUsageRights(params) {
+	const { item, target, userId } = params;
+	if (item.status !== "active") return {
+		allowed: false,
+		reason: "This audio track is unavailable or has been taken down."
+	};
+	if (item.sourceKind === "licensed" && !item.verifiedLicense) return {
+		allowed: false,
+		reason: "This track does not have a verified license for creator use."
+	};
+	if (item.sourceKind === "user_upload" && item.ownerId && userId && item.ownerId !== userId) return {
+		allowed: false,
+		reason: "Only the owner or permitted users can attach this uploaded audio."
+	};
+	if (target === "reel" && !item.allowedInReels) return {
+		allowed: false,
+		reason: "This track’s license does not permit use in Reels."
+	};
+	if (target === "video" && !item.allowedInLongVideos) return {
+		allowed: false,
+		reason: "This track’s license does not permit use in Long Videos."
+	};
+	return { allowed: true };
+}
+function mapLicensedTrackToSelection(track) {
+	return {
+		id: track.id,
+		sourceKind: "licensed",
+		title: track.title,
+		artist: track.artist,
+		audioUrl: track.audioUrl,
+		coverUrl: track.coverUrl,
+		durationSeconds: track.durationSeconds,
+		language: track.language,
+		waveformPeaks: track.waveformPeaks,
+		licenseId: track.licenseId,
+		licenseType: track.licenseType,
+		providerName: track.providerName,
+		allowedInReels: track.allowedInReels,
+		allowedInLongVideos: track.allowedInLongVideos,
+		attributionRequired: track.attributionRequired,
+		attributionText: track.attributionText,
+		verifiedLicense: track.verifiedLicense,
+		status: track.status
+	};
+}
+function mapUserUploadToSelection(upload) {
+	return {
+		id: upload.id,
+		sourceKind: "user_upload",
+		title: upload.title,
+		artist: upload.artist,
+		audioUrl: upload.audioUrl,
+		durationSeconds: upload.durationSeconds,
+		language: upload.category,
+		waveformPeaks: upload.waveformPeaks,
+		licenseType: "user_owned",
+		providerName: "User Upload",
+		allowedInReels: upload.allowedInReels,
+		allowedInLongVideos: upload.allowedInLongVideos,
+		attributionRequired: false,
+		verifiedLicense: upload.rightsConfirmed,
+		status: upload.status,
+		ownerId: upload.ownerId
+	};
+}
+/**
+* Pure PCM 16-bit WAV encoder (works in browser & Node unit tests).
+*/
+function encodePcmSamplesToWavArrayBuffer(channels, sampleRate) {
+	const numChannels = Math.max(1, Math.min(2, channels.length));
+	const numSamples = channels[0]?.length || 0;
+	const blockAlign = numChannels * 2;
+	const byteRate = sampleRate * blockAlign;
+	const dataSize = numSamples * blockAlign;
+	const buffer = new ArrayBuffer(44 + dataSize);
+	const view = new DataView(buffer);
+	const writeAscii = (offset, str) => {
+		for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+	};
+	writeAscii(0, "RIFF");
+	view.setUint32(4, 36 + dataSize, true);
+	writeAscii(8, "WAVE");
+	writeAscii(12, "fmt ");
+	view.setUint32(16, 16, true);
+	view.setUint16(20, 1, true);
+	view.setUint16(22, numChannels, true);
+	view.setUint32(24, sampleRate, true);
+	view.setUint32(28, byteRate, true);
+	view.setUint16(32, blockAlign, true);
+	view.setUint16(34, 16, true);
+	writeAscii(36, "data");
+	view.setUint32(40, dataSize, true);
+	let offset = 44;
+	for (let i = 0; i < numSamples; i++) for (let ch = 0; ch < numChannels; ch++) {
+		const s = Math.max(-1, Math.min(1, Number(channels[ch]?.[i] || 0)));
+		view.setInt16(offset, s < 0 ? s * 32768 : s * 32767, true);
+		offset += 2;
+	}
+	return buffer;
+}
+var MusicRateLimiter = class {
+	constructor() {
+		this.buckets = /* @__PURE__ */ new Map();
+	}
+	check(scope, now = Date.now()) {
+		const cfg = {
+			upload: {
+				max: 10,
+				windowMs: 36e5,
+				minMs: 3e3,
+				msg: "Please wait a moment before uploading another audio file."
+			},
+			report: {
+				max: 8,
+				windowMs: 36e5,
+				minMs: 5e3,
+				msg: "Please wait before submitting another copyright report."
+			},
+			playlist: {
+				max: 20,
+				windowMs: 6e4,
+				minMs: 400,
+				msg: "Slow down with playlist changes for a second."
+			},
+			favorite: {
+				max: 30,
+				windowMs: 6e4,
+				minMs: 250,
+				msg: "Please wait a moment before toggling favorites again."
+			}
+		}[scope];
+		const prev = (this.buckets.get(scope) || []).filter((ts) => now - ts < cfg.windowMs);
+		const last = prev[prev.length - 1];
+		if (last !== void 0 && now - last < cfg.minMs) return {
+			allowed: false,
+			retryAfterMs: cfg.minMs - (now - last),
+			reason: cfg.msg
+		};
+		if (prev.length >= cfg.max) return {
+			allowed: false,
+			retryAfterMs: Math.max(500, cfg.windowMs - (now - prev[0])),
+			reason: cfg.msg
+		};
+		prev.push(now);
+		this.buckets.set(scope, prev);
+		return { allowed: true };
+	}
+	reset() {
+		this.buckets.clear();
+	}
+};
+var defaultMusicRateLimiter = new MusicRateLimiter();
+// src/services/musicService.ts
+function generateId(prefix) {
+	const rand = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().replace(/-/g, "").slice(0, 14) : Math.random().toString(36).slice(2, 14);
+	return `${prefix}_${Date.now()}_${rand}`;
+}
+async function fetchMusicProviderStatus() {
+	try {
+		const res = await fetch("/api/music/health", { cache: "no-store" });
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		return await res.json();
+	} catch {
+		return {
+			configured: false,
+			providerName: null,
+			storageReady: false,
+			bucketName: "",
+			message: "Could not reach the server music health check."
+		};
+	}
+}
+async function fetchMusicCategories() {
+	try {
+		const snap = await getDocs(query(collection(db, "musicCategories"), where("active", "==", true), limit(25)));
+		if (!snap.empty) return snap.docs.map((d) => ({
+			id: d.id,
+			...d.data()
+		})).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+	} catch {}
+	const now = Date.now();
+	return DEFAULT_MUSIC_CATEGORIES.map((c) => ({
+		...c,
+		createdAt: now
+	}));
+}
+async function fetchLicensedMusicTracks(options) {
+	const firestoreTracks = [];
+	try {
+		const constraints = [
+			where("status", "==", "active"),
+			where("verifiedLicense", "==", true),
+			limit(100)
+		];
+		if (options?.language && options.language !== "all") constraints.unshift(where("language", "==", options.language));
+		const snap = await getDocs(query(collection(db, "musicTracks"), ...constraints));
+		for (const d of snap.docs) {
+			const data = d.data();
+			if (data.status === "active" && data.verifiedLicense === true && isSafeAudioUrl(data.audioUrl)) firestoreTracks.push({
+				...data,
+				id: d.id
+			});
+		}
+	} catch {}
+	let providerConfigured = false;
+	let providerName = null;
+	let externalTracks = [];
+	try {
+		const params = new URLSearchParams();
+		if (options?.search?.trim()) params.set("q", options.search.trim());
+		if (options?.language && options.language !== "all") params.set("language", options.language);
+		if (options?.trendingOnly) params.set("trending", "true");
+		params.set("limit", "30");
+		const res = await fetch(`/api/music/catalog?${params.toString()}`, { cache: "no-store" });
+		if (res.ok) {
+			const body = await res.json();
+			providerConfigured = Boolean(body?.configured);
+			providerName = typeof body?.providerName === "string" ? body.providerName : null;
+			if (Array.isArray(body?.tracks)) externalTracks = body.tracks.filter((t) => t && t.verifiedLicense === true && t.status === "active" && isSafeAudioUrl(t.audioUrl));
+		}
+	} catch {}
+	const byId = /* @__PURE__ */ new Map();
+	for (const t of [...firestoreTracks, ...externalTracks]) byId.set(t.id, t);
+	let merged = Array.from(byId.values());
+	if (options?.trendingOnly) merged = merged.filter((t) => t.isTrending);
+	if (options?.search?.trim()) {
+		const needle = options.search.trim().toLowerCase();
+		merged = merged.filter((t) => t.title.toLowerCase().includes(needle) || t.artist.toLowerCase().includes(needle) || t.language.toLowerCase().includes(needle) || (t.album || "").toLowerCase().includes(needle));
+	}
+	merged.sort((a, b) => {
+		if (a.isTrending !== b.isTrending) return a.isTrending ? -1 : 1;
+		return (b.usageCount || 0) - (a.usageCount || 0) || (b.createdAt || 0) - (a.createdAt || 0);
+	});
+	return {
+		tracks: merged,
+		providerConfigured,
+		providerName
+	};
+}
+async function fetchUserMusicUploads(ownerId) {
+	const uid = ownerId || auth.currentUser?.uid;
+	if (!uid) return [];
+	return (await getDocs(query(collection(db, "userMusicUploads"), where("ownerId", "==", uid), orderBy("createdAt", "desc"), limit(100)))).docs.map((d) => ({
+		id: d.id,
+		...d.data()
+	})).filter((u) => u.status !== "removed");
+}
+async function uploadUserMusicFile(params) {
+	const user = auth.currentUser;
+	if (!user) throw new Error("Please sign in to upload your audio.");
+	if (!params.rightsConfirmed) throw new Error("You must confirm ownership or permission before uploading audio.");
+	const rl = defaultMusicRateLimiter.check("upload");
+	if (!rl.allowed) throw new Error(rl.reason);
+	const validation = validateAudioFile(params.file);
+	if (!validation.ok) throw new Error(validation.error);
+	const title = sanitizeMusicTitle(params.title || params.file.name.replace(/\.[^.]+$/, ""));
+	if (!title) throw new Error("Please enter a track title.");
+	const artist = sanitizeMusicArtist(params.artist || user.displayName || "Creator");
+	const durationSeconds = clampAudioDuration(params.durationSeconds);
+	if (durationSeconds <= 0) throw new Error("Could not determine audio duration. Please select a valid audio file.");
+	const trim = clampAudioTrimRange(params.trimStartSec, params.trimEndSec, durationSeconds);
+	const uploadId = generateId("aud");
+	const storagePath = `musicUploads/${user.uid}/${uploadId}/audio.${validation.ext}`;
+	const storageRef = ref(storage, storagePath);
+	let downloadUrl;
+	try {
+		downloadUrl = await new Promise((resolve, reject) => {
+			const task = uploadBytesResumable(storageRef, params.file, {
+				contentType: validation.contentType,
+				customMetadata: {
+					ownerId: user.uid,
+					uploadId,
+					rightsConfirmed: "true"
+				}
+			});
+			task.on("state_changed", (snap) => {
+				if (snap.totalBytes > 0 && params.onProgress) params.onProgress(Math.round(snap.bytesTransferred / snap.totalBytes * 100));
+			}, (err) => {
+				const code = err?.code || "";
+				const msg = String(err?.message || "");
+				if (code === "storage/bucket-not-found" || code === "storage/retry-limit-exceeded" || msg.includes("404")) {
+					reject(/* @__PURE__ */ new Error("Firebase Storage bucket is not enabled yet for this project. Enable Cloud Storage in Firebase Console before uploading audio files."));
+					return;
+				}
+				if (code === "storage/unauthorized") {
+					reject(/* @__PURE__ */ new Error("Storage upload denied by security rules. Check that you are signed in and the file is under 25 MB."));
+					return;
+				}
+				reject(new Error(err?.message || "Failed to upload audio file to Firebase Storage."));
+			}, async () => {
+				try {
+					resolve(await getDownloadURL(task.snapshot.ref));
+				} catch (urlErr) {
+					reject(new Error(urlErr?.message || "Audio uploaded but download URL could not be retrieved."));
+				}
+			});
+		});
+	} catch (err) {
+		throw err;
+	}
+	const now = Date.now();
+	const docData = {
+		id: uploadId,
+		ownerId: user.uid,
+		title,
+		artist,
+		category: params.category || "custom",
+		audioUrl: downloadUrl,
+		storagePath,
+		mimeType: validation.contentType,
+		fileSizeBytes: params.file.size,
+		durationSeconds,
+		waveformPeaks: Array.isArray(params.waveformPeaks) ? params.waveformPeaks.slice(0, 128) : void 0,
+		trimStartSec: trim.startSec,
+		trimEndSec: trim.endSec,
+		rightsConfirmed: true,
+		rightsDeclarationText: RIGHTS_DECLARATION_TEXT,
+		visibility: params.visibility === "public_reuse" ? "public_reuse" : "private",
+		allowedInReels: true,
+		allowedInLongVideos: true,
+		status: "active",
+		usageCount: 0,
+		createdAt: now,
+		updatedAt: now
+	};
+	const batch = writeBatch(db);
+	batch.set(doc(db, "musicRateLimits", user.uid), {
+		uid: user.uid,
+		lastUploadAt: serverTimestamp(),
+		updatedAt: serverTimestamp()
+	}, { merge: true });
+	batch.set(doc(db, "userMusicUploads", uploadId), {
+		...docData,
+		waveformPeaks: docData.waveformPeaks || []
+	});
+	await batch.commit();
+	return docData;
+}
+async function deleteUserMusicUpload(upload) {
+	const user = auth.currentUser;
+	if (!user || user.uid !== upload.ownerId) throw new Error("You can only delete your own uploaded audio.");
+	if (!isValidMusicId(upload.id)) throw new Error("Invalid upload ID.");
+	await deleteDoc(doc(db, "userMusicUploads", upload.id));
+	if (isOwnedMusicStoragePath(upload.storagePath, user.uid)) await deleteObject(ref(storage, upload.storagePath)).catch(() => {});
+}
+async function fetchMusicFavorites() {
+	const user = auth.currentUser;
+	if (!user) return [];
+	return (await getDocs(query(collection(db, "musicFavorites"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), limit(200)))).docs.map((d) => ({
+		id: d.id,
+		...d.data()
+	}));
+}
+async function toggleMusicFavorite(item, currentlyFavorited) {
+	const user = auth.currentUser;
+	if (!user) throw new Error("Sign in to save favorites.");
+	const rl = defaultMusicRateLimiter.check("favorite");
+	if (!rl.allowed) throw new Error(rl.reason);
+	const favId = `${user.uid}_${item.id}`;
+	const favRef = doc(db, "musicFavorites", favId);
+	if (currentlyFavorited) {
+		await deleteDoc(favRef);
+		return false;
+	}
+	await setDoc(favRef, {
+		id: favId,
+		userId: user.uid,
+		trackId: item.id,
+		sourceKind: item.sourceKind,
+		title: sanitizeMusicTitle(item.title),
+		artist: sanitizeMusicArtist(item.artist),
+		durationSeconds: clampAudioDuration(item.durationSeconds),
+		...item.coverUrl && isSafeAudioUrl(item.coverUrl) ? { coverUrl: item.coverUrl } : {},
+		createdAt: Date.now()
+	});
+	return true;
+}
+async function fetchMusicPlaylists() {
+	const user = auth.currentUser;
+	if (!user) return [];
+	return (await getDocs(query(collection(db, "musicPlaylists"), where("ownerId", "==", user.uid), orderBy("updatedAt", "desc"), limit(50)))).docs.map((d) => ({
+		id: d.id,
+		...d.data()
+	}));
+}
+async function recordMusicUsage(params) {
+	const user = auth.currentUser;
+	if (!user || !isValidMusicId(params.targetId) || !isValidMusicId(params.mix.trackId)) return;
+	const usageId = generateId("muse");
+	const record = {
+		id: usageId,
+		userId: user.uid,
+		targetType: params.targetType,
+		targetId: params.targetId,
+		trackId: params.mix.trackId,
+		sourceKind: params.mix.sourceKind,
+		trackTitle: sanitizeMusicTitle(params.mix.title),
+		trackArtist: sanitizeMusicArtist(params.mix.artist),
+		...params.mix.licenseId ? { licenseId: params.mix.licenseId } : {},
+		trimStartSec: params.mix.trimStartSec,
+		trimEndSec: params.mix.trimEndSec,
+		offsetSec: params.mix.videoOffsetSec,
+		musicVolume: params.mix.musicVolume,
+		originalVolume: params.mix.originalVolume,
+		createdAt: Date.now()
+	};
+	await setDoc(doc(db, "musicUsageRecords", usageId), record);
+}
+async function submitCopyrightReport(params) {
+	const user = auth.currentUser;
+	if (!user) throw new Error("Please sign in to submit a copyright report.");
+	if (!params.ownershipStatementConfirmed) throw new Error("Please confirm the good-faith ownership statement before submitting.");
+	const rl = defaultMusicRateLimiter.check("report");
+	if (!rl.allowed) throw new Error(rl.reason);
+	const claimantName = sanitizeMusicText(params.claimantName, 120);
+	if (!claimantName) throw new Error("Claimant name is required.");
+	const details = sanitizeReportDetails(params.details);
+	if (!details) throw new Error("Please explain the copyright concern.");
+	const reportId = generateId("cpr");
+	const now = Date.now();
+	const report = {
+		id: reportId,
+		reporterId: user.uid,
+		targetType: params.targetType,
+		targetId: params.targetId,
+		targetTitle: sanitizeMusicTitle(params.targetTitle),
+		reason: params.reason,
+		details,
+		claimantName,
+		...params.claimantEmail?.trim() ? { claimantEmail: params.claimantEmail.trim().slice(0, 200) } : {},
+		ownershipStatementConfirmed: true,
+		status: "open",
+		createdAt: now,
+		updatedAt: now
+	};
+	const batch = writeBatch(db);
+	batch.set(doc(db, "musicRateLimits", user.uid), {
+		uid: user.uid,
+		lastReportAt: serverTimestamp(),
+		updatedAt: serverTimestamp()
+	}, { merge: true });
+	batch.set(doc(db, "copyrightReports", reportId), report);
+	await batch.commit();
+	return report;
+}
+// src/services/musicAudioEngine.ts
+function getAudioContextCtor() {
+	if (typeof window === "undefined") return null;
+	return window.AudioContext || window.webkitAudioContext || null;
+}
+/**
+* Decodes a local File/Blob or CORS-enabled HTTPS audio URL into an AudioBuffer
+* and extracts normalized waveform peaks for the real canvas trimmer.
+*/
+async function decodeAudioFromSource(source, barCount = 72) {
+	const Ctor = getAudioContextCtor();
+	if (!Ctor) throw new Error("Web Audio API is not supported on this browser or WebView.");
+	let arrayBuffer;
+	if (typeof source === "string") {
+		const res = await fetch(source, { mode: "cors" });
+		if (!res.ok) throw new Error(`Could not fetch audio for waveform analysis (HTTP ${res.status}).`);
+		arrayBuffer = await res.arrayBuffer();
+	} else arrayBuffer = await source.arrayBuffer();
+	const ctx = new Ctor();
+	try {
+		const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+		const peaks = computeWaveformPeaks(decoded.getChannelData(0), barCount);
+		return {
+			buffer: decoded,
+			durationSeconds: clampAudioDuration(decoded.duration),
+			peaks,
+			sampleRate: decoded.sampleRate,
+			numberOfChannels: decoded.numberOfChannels
+		};
+	} finally {
+		await ctx.close().catch(() => {});
+	}
+}
+/**
+* Trims an AudioBuffer using real PCM slicing, applies gain + subtle 120ms fade-in/fade-out
+* to prevent clicks, and encodes a valid 16-bit PCM WAV File for preview or upload.
+*/
+function trimAudioBufferToWavFile(params) {
+	const { buffer, volume = 1, fileNameBase = "trimmed_audio" } = params;
+	const range = clampAudioTrimRange(params.startSec, params.endSec, buffer.duration);
+	const gain = clampVolume(volume);
+	const sampleRate = buffer.sampleRate;
+	const startSample = Math.max(0, Math.floor(range.startSec * sampleRate));
+	const length = Math.min(buffer.length, Math.max(startSample + 1, Math.floor(range.endSec * sampleRate))) - startSample;
+	const fadeSamples = Math.min(Math.floor(sampleRate * .12), Math.floor(length / 6));
+	const outChannels = Math.min(2, Math.max(1, buffer.numberOfChannels));
+	const sliced = [];
+	for (let ch = 0; ch < outChannels; ch++) {
+		const src = buffer.getChannelData(ch);
+		const dst = new Float32Array(length);
+		for (let i = 0; i < length; i++) {
+			let env = gain;
+			if (fadeSamples > 0) {
+				if (i < fadeSamples) env *= i / fadeSamples;
+				else if (i >= length - fadeSamples) env *= (length - 1 - i) / fadeSamples;
+			}
+			dst[i] = src[startSample + i] * env;
+		}
+		sliced.push(dst);
+	}
+	const wavBuffer = encodePcmSamplesToWavArrayBuffer(sliced, sampleRate);
+	const safeBase = fileNameBase.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "trimmed_audio";
+	return new File([wavBuffer], `${safeBase}.wav`, { type: "audio/wav" });
+}
+function isVideoMixingSupported() {
+	if (typeof window === "undefined") return false;
+	const hasAudioCtx = Boolean(getAudioContextCtor());
+	const hasRecorder = typeof MediaRecorder !== "undefined";
+	const tempVideo = document.createElement("video");
+	const hasCapture = typeof tempVideo.captureStream === "function" || typeof tempVideo.mozCaptureStream === "function";
+	return hasAudioCtx && hasRecorder && hasCapture;
+}
+/**
+* Real client-side video + music mixer.
+* Renders the original video frames onto a capture stream (or video.captureStream),
+* blends the original video audio track and trimmed/offset background music track
+* via Web Audio GainNodes into a MediaStreamAudioDestinationNode, and records a real
+* downloadable/uploadable WebM/MP4 file via MediaRecorder.
+*/
+async function mixVideoWithMusicToFile(params) {
+	const Ctor = getAudioContextCtor();
+	if (!Ctor || typeof MediaRecorder === "undefined") throw new Error("This browser/WebView does not support in-browser video audio mixing.");
+	const videoObjUrl = URL.createObjectURL(params.videoFile);
+	const videoEl = document.createElement("video");
+	videoEl.src = videoObjUrl;
+	videoEl.playsInline = true;
+	videoEl.crossOrigin = "anonymous";
+	videoEl.muted = false;
+	videoEl.volume = 1;
+	let musicBuffer;
+	try {
+		musicBuffer = (await decodeAudioFromSource(params.musicUrl)).buffer;
+	} catch {
+		URL.revokeObjectURL(videoObjUrl);
+		throw new Error("Unable to decode the selected music track for mixing (the audio host may block CORS). Try uploading your own audio file.");
+	}
+	let audioCtx = null;
+	try {
+		await new Promise((resolve, reject) => {
+			const onLoaded = () => {
+				cleanup();
+				resolve();
+			};
+			const onError = () => {
+				cleanup();
+				reject(/* @__PURE__ */ new Error("Could not load source video for audio mixing."));
+			};
+			const cleanup = () => {
+				videoEl.removeEventListener("loadedmetadata", onLoaded);
+				videoEl.removeEventListener("error", onError);
+			};
+			videoEl.addEventListener("loadedmetadata", onLoaded);
+			videoEl.addEventListener("error", onError);
+			videoEl.load();
+		});
+		const captureFn = videoEl.captureStream || videoEl.mozCaptureStream;
+		if (!captureFn) throw new Error("captureStream() is not supported on this browser. Mix preview still works, and the mix config is saved with your video.");
+		const totalDuration = Math.min(Math.max(.5, Number.isFinite(videoEl.duration) ? videoEl.duration : 10), params.maxDurationSec ?? 600);
+		const videoTracks = captureFn.call(videoEl).getVideoTracks();
+		if (videoTracks.length === 0) throw new Error("No video track found in the selected file.");
+		audioCtx = new Ctor();
+		if (audioCtx.state === "suspended") await audioCtx.resume();
+		const destination = audioCtx.createMediaStreamDestination();
+		const origGain = audioCtx.createGain();
+		origGain.gain.value = clampVolume(params.originalVolume);
+		audioCtx.createMediaElementSource(videoEl).connect(origGain);
+		origGain.connect(destination);
+		const musicGain = audioCtx.createGain();
+		musicGain.gain.value = clampVolume(params.musicVolume);
+		const musicSource = audioCtx.createBufferSource();
+		musicSource.buffer = musicBuffer;
+		musicSource.connect(musicGain);
+		musicGain.connect(destination);
+		const trim = clampAudioTrimRange(params.trimStartSec, params.trimEndSec, musicBuffer.duration);
+		const clipDuration = Math.max(.5, trim.endSec - trim.startSec);
+		const safeOffset = Math.max(0, Math.min(Math.max(0, totalDuration - .2), params.videoOffsetSec || 0));
+		const combinedStream = new MediaStream([...videoTracks, ...destination.stream.getAudioTracks()]);
+		const preferredMime = [
+			"video/webm;codecs=vp9,opus",
+			"video/webm;codecs=vp8,opus",
+			"video/webm",
+			"video/mp4"
+		].find((mime) => MediaRecorder.isTypeSupported(mime));
+		const recorder = preferredMime ? new MediaRecorder(combinedStream, {
+			mimeType: preferredMime,
+			videoBitsPerSecond: 25e5
+		}) : new MediaRecorder(combinedStream);
+		const chunks = [];
+		recorder.ondataavailable = (ev) => {
+			if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+		};
+		const recordedPromise = new Promise((resolve, reject) => {
+			recorder.onstop = () => resolve(new Blob(chunks, { type: preferredMime || "video/webm" }));
+			recorder.onerror = () => reject(/* @__PURE__ */ new Error("MediaRecorder failed while exporting the mixed video."));
+		});
+		const progressTimer = window.setInterval(() => {
+			if (totalDuration > 0 && params.onProgress) {
+				const pct = Math.min(99, Math.round(videoEl.currentTime / totalDuration * 100));
+				params.onProgress(pct);
+			}
+		}, 200);
+		recorder.start(250);
+		await videoEl.play();
+		const musicStartWhen = audioCtx.currentTime + safeOffset;
+		musicSource.start(musicStartWhen, trim.startSec, Math.min(clipDuration, Math.max(.2, totalDuration - safeOffset)));
+		await new Promise((resolve) => {
+			let done = false;
+			const finish = () => {
+				if (done) return;
+				done = true;
+				window.clearTimeout(safetyTimer);
+				videoEl.removeEventListener("ended", finish);
+				resolve();
+			};
+			const safetyTimer = window.setTimeout(finish, Math.ceil((totalDuration + 1.2) * 1e3));
+			videoEl.addEventListener("ended", finish);
+		});
+		window.clearInterval(progressTimer);
+		try {
+			musicSource.stop();
+		} catch {}
+		videoEl.pause();
+		if (recorder.state !== "inactive") recorder.stop();
+		const blob = await recordedPromise;
+		params.onProgress?.(100);
+		const ext = (preferredMime || "video/webm").includes("mp4") ? "mp4" : "webm";
+		const base = (params.outputFileName || params.videoFile.name.replace(/\.[^.]+$/, "") || "vio_mixed").replace(/[^a-zA-Z0-9_-]/g, "_");
+		return new File([blob], `${base}_mixed.${ext}`, { type: blob.type || "video/webm" });
+	} finally {
+		if (audioCtx) await audioCtx.close().catch(() => {});
+		URL.revokeObjectURL(videoObjUrl);
+	}
+}
+function isAudioRecordingSupported() {
+	return typeof window !== "undefined" && typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
+}
+function getPreferredAudioRecordMimeType() {
+	if (typeof MediaRecorder === "undefined") return void 0;
+	return [
+		"audio/webm;codecs=opus",
+		"audio/webm",
+		"audio/mp4",
+		"audio/ogg;codecs=opus"
+	].find((m) => MediaRecorder.isTypeSupported(m));
+}
+// src/components/music/WaveformTrimmer.tsx
+var WaveformTrimmer = ({ peaks, durationSeconds, trimStartSec, trimEndSec, currentTimeSec = 0, volume = 1, onTrimChange, onSeek, onVolumeChange, showVolume = false, compact = false, disabled = false }) => {
+	const containerRef = (0, import_react.useRef)(null);
+	const canvasRef = (0, import_react.useRef)(null);
+	const dragRef = (0, import_react.useRef)(null);
+	const safeDuration = Math.max(1, Number.isFinite(durationSeconds) ? durationSeconds : 1);
+	const startPct = Math.max(0, Math.min(100, trimStartSec / safeDuration * 100));
+	const endPct = Math.max(startPct, Math.min(100, trimEndSec / safeDuration * 100));
+	const playPct = Math.max(0, Math.min(100, currentTimeSec / safeDuration * 100));
+	const safePeaks = peaks.length > 0 ? peaks : Array(48).fill(.35);
+	(0, import_react.useEffect)(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) return;
+		const dpr = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
+		const width = canvas.clientWidth || 320;
+		const height = canvas.clientHeight || (compact ? 48 : 68);
+		canvas.width = Math.round(width * dpr);
+		canvas.height = Math.round(height * dpr);
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+		ctx.scale(dpr, dpr);
+		ctx.clearRect(0, 0, width, height);
+		const barCount = safePeaks.length;
+		const step = width / barCount;
+		const barWidth = Math.max(2, step * .62);
+		const midY = height / 2;
+		const grad = ctx.createLinearGradient(0, 0, width, 0);
+		grad.addColorStop(0, "#155EEF");
+		grad.addColorStop(.55, "#713BFF");
+		grad.addColorStop(1, "#00CFE8");
+		for (let i = 0; i < barCount; i++) {
+			const peak = Math.max(.08, Math.min(1, safePeaks[i] || .1));
+			const barH = Math.max(4, peak * (height - 10));
+			const x = i * step + (step - barWidth) / 2;
+			const pct = (i + .5) / barCount * 100;
+			ctx.fillStyle = pct >= startPct && pct <= endPct ? grad : "rgba(148, 163, 184, 0.35)";
+			ctx.beginPath();
+			ctx.roundRect(x, midY - barH / 2, barWidth, barH, Math.min(3, barWidth / 2));
+			ctx.fill();
+		}
+	}, [
+		safePeaks,
+		startPct,
+		endPct,
+		compact
+	]);
+	const timeFromClientX = (0, import_react.useCallback)((clientX) => {
+		const rect = containerRef.current?.getBoundingClientRect();
+		if (!rect || rect.width <= 0) return 0;
+		return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * safeDuration;
+	}, [safeDuration]);
+	const handlePointerMove = (0, import_react.useCallback)((e) => {
+		if (!dragRef.current || disabled) return;
+		const t = timeFromClientX(e.clientX);
+		if (dragRef.current === "start") {
+			const clamped = clampAudioTrimRange(Math.min(t, trimEndSec - 1), trimEndSec, safeDuration);
+			onTrimChange(clamped.startSec, clamped.endSec);
+		} else if (dragRef.current === "end") {
+			const clamped = clampAudioTrimRange(trimStartSec, Math.max(t, trimStartSec + 1), safeDuration);
+			onTrimChange(clamped.startSec, clamped.endSec);
+		} else if (dragRef.current === "scrub" && onSeek) onSeek(Math.max(0, Math.min(safeDuration, t)));
+	}, [
+		disabled,
+		onSeek,
+		onTrimChange,
+		safeDuration,
+		timeFromClientX,
+		trimEndSec,
+		trimStartSec
+	]);
+	const stopDrag = () => {
+		dragRef.current = null;
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-2.5 select-none",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between text-[11px] font-medium text-[var(--ink-medium)] tabular-nums",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Start: ", formatAudioTime(trimStartSec)] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "font-semibold text-[#155EEF] dark:text-[#00CFE8]",
+						children: ["Clip: ", formatAudioTime(Math.max(0, trimEndSec - trimStartSec))]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["End: ", formatAudioTime(trimEndSec)] })
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				ref: containerRef,
+				onPointerMove: handlePointerMove,
+				onPointerUp: stopDrag,
+				onPointerLeave: stopDrag,
+				onPointerDown: (e) => {
+					if (disabled) return;
+					if (e.target.dataset.handle) return;
+					dragRef.current = "scrub";
+					e.currentTarget.setPointerCapture(e.pointerId);
+					if (onSeek) onSeek(timeFromClientX(e.clientX));
+				},
+				className: `relative w-full ${compact ? "h-12" : "h-[68px]"} rounded-xl border border-[var(--border-subtle)] bg-[#080D1C]/[0.04] dark:bg-white/[0.04] overflow-hidden touch-none ${disabled ? "opacity-60" : "cursor-pointer"}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
+						ref: canvasRef,
+						className: "block w-full h-full"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						style: {
+							left: `${startPct}%`,
+							width: `${Math.max(1, endPct - startPct)}%`
+						},
+						className: "pointer-events-none absolute inset-y-0 border-y-2 border-[#713BFF]/80 bg-[#713BFF]/[0.08]"
+					}),
+					currentTimeSec > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						style: { left: `${playPct}%` },
+						className: "pointer-events-none absolute inset-y-0 w-0.5 bg-[#00CFE8] shadow-[0_0_8px_#00CFE8]"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-handle": "start",
+						"aria-label": "Trim start",
+						disabled,
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							if (disabled) return;
+							dragRef.current = "start";
+							containerRef.current?.setPointerCapture(e.pointerId);
+						},
+						style: { left: `${startPct}%` },
+						className: "absolute inset-y-0 -translate-x-1/2 w-3.5 rounded-l-md bg-[#155EEF] text-white flex items-center justify-center shadow cursor-ew-resize",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-4 w-0.5 rounded-full bg-white/90" })
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-handle": "end",
+						"aria-label": "Trim end",
+						disabled,
+						onPointerDown: (e) => {
+							e.stopPropagation();
+							if (disabled) return;
+							dragRef.current = "end";
+							containerRef.current?.setPointerCapture(e.pointerId);
+						},
+						style: { left: `${endPct}%` },
+						className: "absolute inset-y-0 -translate-x-1/2 w-3.5 rounded-r-md bg-[#713BFF] text-white flex items-center justify-center shadow cursor-ew-resize",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-4 w-0.5 rounded-full bg-white/90" })
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "grid grid-cols-2 gap-3 text-[11px] text-[var(--ink-medium)]",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+					className: "flex flex-col gap-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+						"Trim start (",
+						formatAudioTime(trimStartSec),
+						")"
+					] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "range",
+						min: 0,
+						max: Math.max(0, Number((safeDuration - 1).toFixed(2))),
+						step: .1,
+						disabled,
+						value: trimStartSec,
+						onChange: (e) => {
+							const next = clampAudioTrimRange(Number(e.target.value), trimEndSec, safeDuration);
+							onTrimChange(next.startSec, next.endSec);
+						},
+						className: "w-full accent-[#155EEF]"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+					className: "flex flex-col gap-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+						"Trim end (",
+						formatAudioTime(trimEndSec),
+						")"
+					] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "range",
+						min: 1,
+						max: safeDuration,
+						step: .1,
+						disabled,
+						value: trimEndSec,
+						onChange: (e) => {
+							const next = clampAudioTrimRange(trimStartSec, Number(e.target.value), safeDuration);
+							onTrimChange(next.startSec, next.endSec);
+						},
+						className: "w-full accent-[#713BFF]"
+					})]
+				})]
+			}),
+			showVolume && onVolumeChange && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+				className: "flex items-center gap-2.5 text-xs text-[var(--ink-medium)]",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => onVolumeChange(volume > 0 ? 0 : .8),
+						"aria-label": volume > 0 ? "Mute audio" : "Unmute audio",
+						className: "p-1 rounded-lg hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer",
+						children: volume > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "h-4 w-4 text-rose-500" })
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "w-16 shrink-0",
+						children: "Volume"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "range",
+						min: 0,
+						max: 1,
+						step: .01,
+						disabled,
+						value: volume,
+						onChange: (e) => onVolumeChange(Number(e.target.value)),
+						className: "flex-1 accent-[#155EEF]"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "w-10 text-right tabular-nums font-medium text-[var(--ink)]",
+						children: [Math.round(volume * 100), "%"]
+					})
+				]
+			})
+		]
+	});
+};
+// src/components/music/MusicUploadModal.tsx
+var MusicUploadModal = ({ open, onClose, defaultArtist = "", storageReady, storageError, onUploaded }) => {
+	const [selectedFile, setSelectedFile] = (0, import_react.useState)(null);
+	const [previewUrl, setPreviewUrl] = (0, import_react.useState)(null);
+	const [decodedBuffer, setDecodedBuffer] = (0, import_react.useState)(null);
+	const [peaks, setPeaks] = (0, import_react.useState)([]);
+	const [durationSec, setDurationSec] = (0, import_react.useState)(0);
+	const [trimStartSec, setTrimStartSec] = (0, import_react.useState)(0);
+	const [trimEndSec, setTrimEndSec] = (0, import_react.useState)(0);
+	const [currentTime, setCurrentTime] = (0, import_react.useState)(0);
+	const [isPlaying, setIsPlaying] = (0, import_react.useState)(false);
+	const [title, setTitle] = (0, import_react.useState)("");
+	const [artist, setArtist] = (0, import_react.useState)(defaultArtist);
+	const [category, setCategory] = (0, import_react.useState)("custom");
+	const [visibility, setVisibility] = (0, import_react.useState)("private");
+	const [rightsConfirmed, setRightsConfirmed] = (0, import_react.useState)(false);
+	const [exportTrimmedBeforeUpload, setExportTrimmedBeforeUpload] = (0, import_react.useState)(true);
+	const [recording, setRecording] = (0, import_react.useState)(false);
+	const [recordSeconds, setRecordSeconds] = (0, import_react.useState)(0);
+	const [analyzing, setAnalyzing] = (0, import_react.useState)(false);
+	const [uploading, setUploading] = (0, import_react.useState)(false);
+	const [progress, setProgress] = (0, import_react.useState)(0);
+	const [error, setError] = (0, import_react.useState)(null);
+	const audioRef = (0, import_react.useRef)(null);
+	const fileInputRef = (0, import_react.useRef)(null);
+	const recorderRef = (0, import_react.useRef)(null);
+	const recordStreamRef = (0, import_react.useRef)(null);
+	const recordTimerRef = (0, import_react.useRef)(null);
+	(0, import_react.useEffect)(() => {
+		setArtist(defaultArtist);
+	}, [defaultArtist]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			if (previewUrl) URL.revokeObjectURL(previewUrl);
+			if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+			recordStreamRef.current?.getTracks().forEach((t) => t.stop());
+		};
+	}, [previewUrl]);
+	if (!open) return null;
+	const stopPreview = () => {
+		if (audioRef.current) audioRef.current.pause();
+		setIsPlaying(false);
+	};
+	const resetAudio = () => {
+		stopPreview();
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		setSelectedFile(null);
+		setPreviewUrl(null);
+		setDecodedBuffer(null);
+		setPeaks([]);
+		setDurationSec(0);
+		setTrimStartSec(0);
+		setTrimEndSec(0);
+		setCurrentTime(0);
+		setError(null);
+	};
+	const loadAudioFile = async (file) => {
+		setError(null);
+		const check = validateAudioFile(file);
+		if (!check.ok) {
+			setError(check.error);
+			return;
+		}
+		stopPreview();
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		const objUrl = URL.createObjectURL(file);
+		setSelectedFile(file);
+		setPreviewUrl(objUrl);
+		if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
+		setAnalyzing(true);
+		try {
+			const decoded = await decodeAudioFromSource(file, 72);
+			setDecodedBuffer(decoded.buffer);
+			setPeaks(decoded.peaks);
+			setDurationSec(decoded.durationSeconds);
+			setTrimStartSec(0);
+			setTrimEndSec(decoded.durationSeconds);
+		} catch {
+			setDecodedBuffer(null);
+			setPeaks([]);
+			const probe = new Audio(objUrl);
+			probe.onloadedmetadata = () => {
+				const d = clampAudioDuration(probe.duration);
+				setDurationSec(d);
+				setTrimStartSec(0);
+				setTrimEndSec(d);
+			};
+		} finally {
+			setAnalyzing(false);
+		}
+	};
+	const startRecording = async () => {
+		setError(null);
+		if (!isAudioRecordingSupported()) {
+			setError("Audio recording is not supported on this device or browser.");
+			return;
+		}
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			recordStreamRef.current = stream;
+			const mimeType = getPreferredAudioRecordMimeType();
+			const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+			recorderRef.current = recorder;
+			const chunks = [];
+			recorder.ondataavailable = (ev) => {
+				if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+			};
+			recorder.onstop = async () => {
+				stream.getTracks().forEach((t) => t.stop());
+				recordStreamRef.current = null;
+				if (recordTimerRef.current) {
+					window.clearInterval(recordTimerRef.current);
+					recordTimerRef.current = null;
+				}
+				const finalType = mimeType || "audio/webm";
+				const ext = finalType.includes("mp4") ? "m4a" : finalType.includes("ogg") ? "ogg" : "webm";
+				const blob = new Blob(chunks, { type: finalType });
+				if (blob.size <= 0) {
+					setError("Recording was empty. Please try again.");
+					return;
+				}
+				const file = new File([blob], `vio_recording_${Date.now()}.${ext}`, { type: finalType.split(";")[0] });
+				if (!title) setTitle(`Voice Track ${(/* @__PURE__ */ new Date()).toLocaleTimeString([], {
+					hour: "2-digit",
+					minute: "2-digit"
+				})}`);
+				await loadAudioFile(file);
+			};
+			setRecordSeconds(0);
+			setRecording(true);
+			recorder.start(250);
+			recordTimerRef.current = window.setInterval(() => {
+				setRecordSeconds((s) => s + 1);
+			}, 1e3);
+		} catch {
+			setError("Microphone permission was denied. Enable microphone access in browser or Android settings.");
+		}
+	};
+	const stopRecording = () => {
+		setRecording(false);
+		if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+	};
+	const togglePlay = () => {
+		const el = audioRef.current;
+		if (!el || !previewUrl) return;
+		if (isPlaying) {
+			el.pause();
+			setIsPlaying(false);
+		} else {
+			if (el.currentTime < trimStartSec || el.currentTime >= trimEndSec) el.currentTime = trimStartSec;
+			el.play().then(() => setIsPlaying(true)).catch(() => setError("Could not play audio preview."));
+		}
+	};
+	const handleUpload = async (e) => {
+		e.preventDefault();
+		if (!selectedFile) {
+			setError("Select or record an audio file first.");
+			return;
+		}
+		if (!rightsConfirmed) {
+			setError("You must confirm that you own or have permission to upload this audio.");
+			return;
+		}
+		setError(null);
+		setUploading(true);
+		setProgress(0);
+		try {
+			let fileToUpload = selectedFile;
+			let uploadDuration = durationSec;
+			let uploadTrimStart = trimStartSec;
+			let uploadTrimEnd = trimEndSec;
+			let uploadPeaks = peaks;
+			if (durationSec > 0 && (trimStartSec > .1 || trimEndSec < durationSec - .1) && exportTrimmedBeforeUpload && decodedBuffer) {
+				fileToUpload = trimAudioBufferToWavFile({
+					buffer: decodedBuffer,
+					startSec: trimStartSec,
+					endSec: trimEndSec,
+					fileNameBase: title || "vio_audio"
+				});
+				const range = clampAudioTrimRange(trimStartSec, trimEndSec, durationSec);
+				uploadDuration = clampAudioDuration(range.endSec - range.startSec);
+				uploadTrimStart = 0;
+				uploadTrimEnd = uploadDuration;
+				const sIdx = Math.floor(range.startSec / Math.max(1, durationSec) * peaks.length);
+				const eIdx = Math.ceil(range.endSec / Math.max(1, durationSec) * peaks.length);
+				uploadPeaks = peaks.slice(Math.max(0, sIdx), Math.max(sIdx + 1, eIdx));
+			}
+			onUploaded(await uploadUserMusicFile({
+				file: fileToUpload,
+				title,
+				artist,
+				category,
+				durationSeconds: uploadDuration,
+				waveformPeaks: uploadPeaks,
+				trimStartSec: uploadTrimStart,
+				trimEndSec: uploadTrimEnd,
+				rightsConfirmed: true,
+				visibility,
+				onProgress: setProgress
+			}));
+			resetAudio();
+			setTitle("");
+			setRightsConfirmed(false);
+			onClose();
+		} catch (err) {
+			setError(err?.message || "Failed to upload audio.");
+		} finally {
+			setUploading(false);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		onClick: onClose,
+		className: "fixed inset-0 z-[150] flex items-end sm:items-center justify-center bg-[#080D1C]/75 sm:p-4 backdrop-blur-xs",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			onClick: (e) => e.stopPropagation(),
+			className: "w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink)] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5 shrink-0",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					className: "text-base font-bold",
+					children: "Upload or Record Audio"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Close upload modal",
+					className: "rounded-full p-1.5 text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+				onSubmit: handleUpload,
+				className: "p-5 space-y-4 overflow-y-auto flex-1",
+				children: [
+					!storageReady && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "h-4 w-4 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "font-semibold",
+								children: "Cloud Storage bucket not enabled yet"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "leading-relaxed opacity-90",
+								children: storageError || "You can record, preview, and trim audio locally now, but live uploads require enabling Firebase Storage in Firebase Console."
+							})]
+						})]
+					}),
+					error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500",
+						children: error
+					}),
+					!selectedFile ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => fileInputRef.current?.click(),
+								className: "flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#155EEF]/35 bg-[#155EEF]/[0.05] p-6 hover:bg-[#155EEF]/[0.09] transition-colors cursor-pointer",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-7 w-7 text-[#155EEF] dark:text-[#00CFE8]" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-sm font-semibold",
+										children: "Choose Audio File"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-[11px] text-[var(--ink-medium)] text-center",
+										children: [
+											"MP3, M4A, AAC, WAV, OGG, WebM · Max ",
+											Math.round(MUSIC_MAX_AUDIO_BYTES / 1048576),
+											" MB"
+										]
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: recording ? stopRecording : startRecording,
+								className: `flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 transition-colors cursor-pointer ${recording ? "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400" : "border-[#713BFF]/35 bg-[#713BFF]/[0.05] hover:bg-[#713BFF]/[0.09]"}`,
+								children: [
+									recording ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "h-7 w-7 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "h-7 w-7 text-[#713BFF]" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-sm font-semibold",
+										children: recording ? `Stop Recording (${formatAudioTime(recordSeconds)})` : "Record Audio"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-[11px] text-[var(--ink-medium)] text-center",
+										children: recording ? "Tap to finish & trim" : "Use device microphone"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								ref: fileInputRef,
+								type: "file",
+								accept: "audio/*,.mp3,.m4a,.aac,.wav,.ogg,.webm",
+								className: "hidden",
+								onChange: (e) => {
+									const file = e.target.files?.[0];
+									if (file) loadAudioFile(file);
+									e.target.value = "";
+								}
+							})
+						]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-3",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2.5 min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: togglePlay,
+										className: "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white cursor-pointer",
+										"aria-label": isPlaying ? "Pause preview" : "Play preview",
+										children: isPlaying ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-4 w-4 ml-0.5" })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-sm font-semibold truncate",
+											children: selectedFile.name
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "text-[11px] text-[var(--ink-medium)]",
+											children: [
+												(selectedFile.size / 1048576).toFixed(2),
+												" MB · ",
+												formatAudioTime(durationSec)
+											]
+										})]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: resetAudio,
+									className: "text-xs font-medium text-rose-500 hover:underline shrink-0 cursor-pointer",
+									children: "Change"
+								})]
+							}),
+							previewUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
+								ref: audioRef,
+								src: previewUrl,
+								onTimeUpdate: (e) => {
+									const t = e.currentTarget.currentTime;
+									setCurrentTime(t);
+									if (trimEndSec > 0 && t >= trimEndSec) {
+										e.currentTarget.pause();
+										setIsPlaying(false);
+									}
+								},
+								onEnded: () => setIsPlaying(false),
+								className: "hidden"
+							}),
+							analyzing ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2 py-4 justify-center text-xs text-[var(--ink-medium)]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "Decoding waveform…"]
+							}) : durationSec > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WaveformTrimmer, {
+								peaks,
+								durationSeconds: durationSec,
+								trimStartSec,
+								trimEndSec,
+								currentTimeSec: currentTime,
+								onTrimChange: (s, end) => {
+									setTrimStartSec(s);
+									setTrimEndSec(end);
+								},
+								onSeek: (t) => {
+									if (audioRef.current) {
+										audioRef.current.currentTime = t;
+										setCurrentTime(t);
+									}
+								}
+							}), decodedBuffer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+								className: "flex items-center gap-2 text-xs text-[var(--ink-medium)] cursor-pointer",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "checkbox",
+										checked: exportTrimmedBeforeUpload,
+										onChange: (e) => setExportTrimmedBeforeUpload(e.target.checked),
+										className: "accent-[#155EEF]"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Scissors, { className: "h-3.5 w-3.5" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Export trimmed clip (16-bit WAV) when trimmed" })
+								]
+							})] })
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs font-medium",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Track title *" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								required: true,
+								maxLength: 120,
+								value: title,
+								onChange: (e) => setTitle(e.target.value),
+								placeholder: "Original beat / voiceover",
+								className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[#155EEF]"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs font-medium",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Artist / Creator name" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								maxLength: 100,
+								value: artist,
+								onChange: (e) => setArtist(e.target.value),
+								placeholder: "Your name",
+								className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[#155EEF]"
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-2 gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs font-medium",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Category" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: category,
+								onChange: (e) => setCategory(e.target.value),
+								className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[#155EEF]",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "custom",
+										children: "Original / Custom"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "hindi",
+										children: "Hindi"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "english",
+										children: "English"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "international",
+										children: "International"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "instrumental",
+										children: "Instrumental"
+									})
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs font-medium",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Availability" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								value: visibility,
+								onChange: (e) => setVisibility(e.target.value),
+								className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none focus:border-[#155EEF]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "private",
+									children: "Private (Only me)"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "public_reuse",
+									children: "Allow creator reuse"
+								})]
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "flex items-start gap-2.5 rounded-xl border border-[#155EEF]/25 bg-[#155EEF]/[0.05] p-3 text-xs leading-relaxed cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "checkbox",
+							checked: rightsConfirmed,
+							onChange: (e) => setRightsConfirmed(e.target.checked),
+							className: "mt-0.5 accent-[#155EEF]"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: RIGHTS_DECLARATION_TEXT })]
+					}),
+					uploading && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "space-y-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex justify-between text-xs text-[var(--ink-medium)]",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Uploading audio…" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "tabular-nums font-semibold",
+								children: [progress, "%"]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "h-2 rounded-full bg-[var(--card-hover)] overflow-hidden",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								style: { width: `${progress}%` },
+								className: "h-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8] transition-all"
+							})
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-end gap-2 pt-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onClose,
+							className: "rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer",
+							children: "Cancel"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "submit",
+							disabled: uploading || !selectedFile || !rightsConfirmed || recording,
+							className: "inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer",
+							children: [uploading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "Save & Upload"]
+						})]
+					})
+				]
+			})]
+		})
+	});
+};
+// src/components/music/CopyrightReportModal.tsx
+var REASON_OPTIONS = [
+	{
+		value: "unauthorized_upload",
+		label: "Unauthorized upload of my audio"
+	},
+	{
+		value: "copyright_infringement",
+		label: "Copyright infringement"
+	},
+	{
+		value: "wrong_attribution",
+		label: "Missing or incorrect attribution"
+	},
+	{
+		value: "trademark_issue",
+		label: "Trademark concern"
+	},
+	{
+		value: "other",
+		label: "Other rights issue"
+	}
+];
+var CopyrightReportModal = ({ open, onClose, targetType, targetId, targetTitle, defaultClaimantName = "", defaultClaimantEmail = "" }) => {
+	const [reason, setReason] = (0, import_react.useState)("copyright_infringement");
+	const [claimantName, setClaimantName] = (0, import_react.useState)(defaultClaimantName);
+	const [claimantEmail, setClaimantEmail] = (0, import_react.useState)(defaultClaimantEmail);
+	const [details, setDetails] = (0, import_react.useState)("");
+	const [confirmed, setConfirmed] = (0, import_react.useState)(false);
+	const [submitting, setSubmitting] = (0, import_react.useState)(false);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [submitted, setSubmitted] = (0, import_react.useState)(false);
+	if (!open) return null;
+	const handleSubmit = async (e) => {
+		e.preventDefault();
+		setError(null);
+		setSubmitting(true);
+		try {
+			await submitCopyrightReport({
+				targetType,
+				targetId,
+				targetTitle,
+				reason,
+				claimantName,
+				claimantEmail,
+				details,
+				ownershipStatementConfirmed: confirmed
+			});
+			setSubmitted(true);
+		} catch (err) {
+			setError(err?.message || "Could not submit copyright report.");
+		} finally {
+			setSubmitting(false);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		onClick: onClose,
+		className: "fixed inset-0 z-[160] flex items-center justify-center bg-[#080D1C]/75 p-4 backdrop-blur-xs",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			onClick: (e) => e.stopPropagation(),
+			className: "w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink)] shadow-2xl overflow-hidden",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldAlert, { className: "h-5 w-5 text-rose-500" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						className: "text-base font-bold",
+						children: "Report Copyright Issue"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Close report modal",
+					className: "rounded-full p-1.5 text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
+				})]
+			}), submitted ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "p-6 text-center space-y-3",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-10 w-10 text-emerald-500 mx-auto" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+						className: "text-base font-bold",
+						children: "Report submitted for review"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "text-sm text-[var(--ink-medium)]",
+						children: [
+							"Your copyright complaint for ",
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-semibold text-[var(--ink)]",
+								children: targetTitle
+							}),
+							" has been recorded for administrator review and potential takedown."
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						className: "mt-2 rounded-xl bg-[#155EEF] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#155EEF]/90 cursor-pointer",
+						children: "Done"
+					})
+				]
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+				onSubmit: handleSubmit,
+				className: "p-5 space-y-4 max-h-[80vh] overflow-y-auto",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-2.5 text-xs",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "text-[var(--ink-medium)]",
+							children: "Reporting audio item"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "font-semibold text-[var(--ink)] truncate",
+							children: targetTitle
+						})]
+					}),
+					error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500",
+						children: error
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block space-y-1 text-xs font-medium",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reason" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+							value: reason,
+							onChange: (e) => setReason(e.target.value),
+							className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[#155EEF]",
+							children: REASON_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+								value: opt.value,
+								children: opt.label
+							}, opt.value))
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block space-y-1 text-xs font-medium",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Your full name / Rights holder name *" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							required: true,
+							maxLength: 120,
+							value: claimantName,
+							onChange: (e) => setClaimantName(e.target.value),
+							placeholder: "Name or label",
+							className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[#155EEF]"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block space-y-1 text-xs font-medium",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Contact email (optional)" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "email",
+							maxLength: 200,
+							value: claimantEmail,
+							onChange: (e) => setClaimantEmail(e.target.value),
+							placeholder: "you@example.com",
+							className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[#155EEF]"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block space-y-1 text-xs font-medium",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Details & proof reference *" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+							required: true,
+							maxLength: 1e3,
+							rows: 3,
+							value: details,
+							onChange: (e) => setDetails(e.target.value),
+							placeholder: "Describe the copyrighted work and why this upload violates your rights.",
+							className: "w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[#155EEF] resize-none"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-3 text-xs leading-relaxed cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "checkbox",
+							checked: confirmed,
+							onChange: (e) => setConfirmed(e.target.checked),
+							className: "mt-0.5 accent-[#155EEF]"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "I declare in good faith that I am the rights holder or authorized to submit this complaint, and the information provided is accurate." })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex justify-end gap-2 pt-1",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onClose,
+							className: "rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer",
+							children: "Cancel"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "submit",
+							disabled: submitting || !confirmed,
+							className: "inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer",
+							children: [submitting && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "Submit Report"]
+						})]
+					})
+				]
+			})]
+		})
+	});
+};
+// src/components/music/VideoMusicEditor.tsx
+var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, value, initialSelection, openPickerSignal = 0, onOpenAuth, onChange, onExportedMixedVideo }) => {
+	const { currentUser, userProfile } = useAuth();
+	const uid = currentUser?.uid || null;
+	const [pickerOpen, setPickerOpen] = (0, import_react.useState)(false);
+	const [pickerTab, setPickerTab] = (0, import_react.useState)("library");
+	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
+	const [selectedLang, setSelectedLang] = (0, import_react.useState)("all");
+	const [trendingOnly, setTrendingOnly] = (0, import_react.useState)(false);
+	const [loadingPicker, setLoadingPicker] = (0, import_react.useState)(false);
+	const [providerStatus, setProviderStatus] = (0, import_react.useState)(null);
+	const [categories, setCategories] = (0, import_react.useState)([]);
+	const [licensedTracks, setLicensedTracks] = (0, import_react.useState)([]);
+	const [uploads, setUploads] = (0, import_react.useState)([]);
+	const [favorites, setFavorites] = (0, import_react.useState)([]);
+	const [playlists, setPlaylists] = (0, import_react.useState)([]);
+	const [expandedPlaylistId, setExpandedPlaylistId] = (0, import_react.useState)(null);
+	const [uploadOpen, setUploadOpen] = (0, import_react.useState)(false);
+	const [reportTarget, setReportTarget] = (0, import_react.useState)(null);
+	const [previewingId, setPreviewingId] = (0, import_react.useState)(null);
+	const pickerAudioRef = (0, import_react.useRef)(null);
+	const [peaks, setPeaks] = (0, import_react.useState)([]);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [previewPlaying, setPreviewPlaying] = (0, import_react.useState)(false);
+	const [audioCurrentTime, setAudioCurrentTime] = (0, import_react.useState)(0);
+	const [mixing, setMixing] = (0, import_react.useState)(false);
+	const [mixProgress, setMixProgress] = (0, import_react.useState)(0);
+	const [mixExportedMsg, setMixExportedMsg] = (0, import_react.useState)(null);
+	const previewVideoRef = (0, import_react.useRef)(null);
+	const previewAudioRef = (0, import_react.useRef)(null);
+	const appliedInitialRef = (0, import_react.useRef)(null);
+	const lastSignalRef = (0, import_react.useRef)(openPickerSignal);
+	const mixingSupported = (0, import_react.useMemo)(() => isVideoMixingSupported(), []);
+	const favoriteIds = (0, import_react.useMemo)(() => new Set(favorites.map((f) => f.trackId)), [favorites]);
+	const loadAllPickerData = (0, import_react.useCallback)(async () => {
+		setLoadingPicker(true);
+		setError(null);
+		try {
+			const [status, cats, catalog, userUploads, userFavs, userPlaylists] = await Promise.all([
+				fetchMusicProviderStatus(),
+				fetchMusicCategories(),
+				fetchLicensedMusicTracks({
+					language: selectedLang,
+					trendingOnly,
+					search: searchQuery.trim() || void 0
+				}),
+				uid ? fetchUserMusicUploads(uid).catch(() => []) : Promise.resolve([]),
+				uid ? fetchMusicFavorites().catch(() => []) : Promise.resolve([]),
+				uid ? fetchMusicPlaylists().catch(() => []) : Promise.resolve([])
+			]);
+			setProviderStatus(status);
+			setCategories(cats);
+			setLicensedTracks(catalog.tracks);
+			setUploads(userUploads);
+			setFavorites(userFavs);
+			setPlaylists(userPlaylists);
+		} finally {
+			setLoadingPicker(false);
+		}
+	}, [
+		selectedLang,
+		trendingOnly,
+		searchQuery,
+		uid
+	]);
+	(0, import_react.useEffect)(() => {
+		if (openPickerSignal > 0 && openPickerSignal !== lastSignalRef.current) {
+			lastSignalRef.current = openPickerSignal;
+			setPickerOpen(true);
+			loadAllPickerData();
+		}
+	}, [openPickerSignal, loadAllPickerData]);
+	(0, import_react.useEffect)(() => {
+		if (!pickerOpen) return;
+		const timer = window.setTimeout(() => {
+			loadAllPickerData();
+		}, 180);
+		return () => window.clearTimeout(timer);
+	}, [pickerOpen, loadAllPickerData]);
+	(0, import_react.useEffect)(() => {
+		if (!initialSelection) return;
+		if (appliedInitialRef.current === `${target}_${initialSelection.id}`) return;
+		appliedInitialRef.current = `${target}_${initialSelection.id}`;
+		const rights = evaluateMusicUsageRights({
+			item: initialSelection,
+			target,
+			userId: uid
+		});
+		if (!rights.allowed) {
+			setError(rights.reason || "This track cannot be used here.");
+			return;
+		}
+		const dur = Math.max(1, initialSelection.durationSeconds || 30);
+		onChange({
+			trackId: initialSelection.id,
+			sourceKind: initialSelection.sourceKind,
+			title: initialSelection.title,
+			artist: initialSelection.artist,
+			audioUrl: initialSelection.audioUrl,
+			licenseId: initialSelection.licenseId,
+			attributionText: initialSelection.attributionText,
+			trimStartSec: 0,
+			trimEndSec: dur,
+			videoOffsetSec: 0,
+			musicVolume: target === "reel" ? .85 : .45,
+			originalVolume: target === "reel" ? .7 : 1,
+			trackDurationSec: dur
+		});
+		if (initialSelection.waveformPeaks?.length) setPeaks(initialSelection.waveformPeaks);
+	}, [
+		initialSelection,
+		onChange,
+		target,
+		uid
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!value?.audioUrl) {
+			setPeaks([]);
+			return;
+		}
+		let cancelled = false;
+		decodeAudioFromSource(value.audioUrl, 56).then((res) => {
+			if (!cancelled) setPeaks(res.peaks);
+		}).catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [value?.audioUrl]);
+	const stopPickerPreview = () => {
+		pickerAudioRef.current?.pause();
+		setPreviewingId(null);
+	};
+	const togglePickerPreview = (item) => {
+		const el = pickerAudioRef.current;
+		if (!el || !item.audioUrl) return;
+		if (previewingId === item.id) {
+			stopPickerPreview();
+			return;
+		}
+		setError(null);
+		el.src = item.audioUrl;
+		el.currentTime = 0;
+		el.play().then(() => setPreviewingId(item.id)).catch(() => {
+			setPreviewingId(null);
+			setError("Could not preview this audio track.");
+		});
+	};
+	const resolveTrackById = (0, import_react.useCallback)((trackId) => {
+		const licensed = licensedTracks.find((t) => t.id === trackId);
+		if (licensed) return mapLicensedTrackToSelection(licensed);
+		const uploaded = uploads.find((u) => u.id === trackId);
+		if (uploaded) return mapUserUploadToSelection(uploaded);
+		return null;
+	}, [licensedTracks, uploads]);
+	const selectItem = (item) => {
+		const rights = evaluateMusicUsageRights({
+			item,
+			target,
+			userId: uid
+		});
+		if (!rights.allowed) {
+			setError(rights.reason || "License restrictions prevent using this track here.");
+			return;
+		}
+		stopPickerPreview();
+		setError(null);
+		setMixExportedMsg(null);
+		const dur = Math.max(1, item.durationSeconds || 30);
+		onChange({
+			trackId: item.id,
+			sourceKind: item.sourceKind,
+			title: item.title,
+			artist: item.artist,
+			audioUrl: item.audioUrl,
+			licenseId: item.licenseId,
+			attributionText: item.attributionText,
+			trimStartSec: 0,
+			trimEndSec: dur,
+			videoOffsetSec: 0,
+			musicVolume: target === "reel" ? .85 : .45,
+			originalVolume: target === "reel" ? .7 : 1,
+			trackDurationSec: dur
+		});
+		if (item.waveformPeaks?.length) setPeaks(item.waveformPeaks);
+		setPickerOpen(false);
+	};
+	const handleToggleFavorite = async (item) => {
+		if (!uid) {
+			onOpenAuth?.();
+			return;
+		}
+		const already = favoriteIds.has(item.id);
+		try {
+			await toggleMusicFavorite(item, already);
+			if (already) setFavorites((prev) => prev.filter((f) => f.trackId !== item.id));
+			else setFavorites((prev) => [{
+				id: `${uid}_${item.id}`,
+				userId: uid,
+				trackId: item.id,
+				sourceKind: item.sourceKind,
+				title: item.title,
+				artist: item.artist,
+				durationSeconds: item.durationSeconds,
+				coverUrl: item.coverUrl,
+				createdAt: Date.now()
+			}, ...prev]);
+		} catch (err) {
+			setError(err?.message || "Could not update favorites.");
+		}
+	};
+	const handleDeleteUpload = async (upload) => {
+		try {
+			await deleteUserMusicUpload(upload);
+			setUploads((prev) => prev.filter((u) => u.id !== upload.id));
+			if (previewingId === upload.id) stopPickerPreview();
+			if (value?.trackId === upload.id) onChange(null);
+		} catch (err) {
+			setError(err?.message || "Could not delete uploaded audio.");
+		}
+	};
+	const toggleSyncPreview = () => {
+		const v = previewVideoRef.current;
+		const a = previewAudioRef.current;
+		if (!a || !value) return;
+		stopPickerPreview();
+		if (previewPlaying) {
+			v?.pause();
+			a.pause();
+			setPreviewPlaying(false);
+			return;
+		}
+		setError(null);
+		a.volume = clampVolume(value.musicVolume);
+		if (v) {
+			v.volume = clampVolume(value.originalVolume);
+			v.currentTime = 0;
+			v.play().catch(() => {});
+		}
+		if (target === "video" && value.videoOffsetSec > 0 && v) {
+			a.currentTime = value.trimStartSec;
+			setPreviewPlaying(true);
+			const startListener = () => {
+				if (v.currentTime >= value.videoOffsetSec) {
+					v.removeEventListener("timeupdate", startListener);
+					a.play().catch(() => {});
+				}
+			};
+			v.addEventListener("timeupdate", startListener);
+		} else {
+			a.currentTime = value.trimStartSec;
+			a.play().then(() => setPreviewPlaying(true)).catch(() => setError("Could not play synchronized audio preview."));
+		}
+	};
+	const handleExportMixed = async () => {
+		if (!value || !videoFile) {
+			setError("Select a local video file to export a mixed video.");
+			return;
+		}
+		setError(null);
+		setMixExportedMsg(null);
+		setMixing(true);
+		setMixProgress(0);
+		try {
+			const mixedFile = await mixVideoWithMusicToFile({
+				videoFile,
+				musicUrl: value.audioUrl,
+				trimStartSec: value.trimStartSec,
+				trimEndSec: value.trimEndSec,
+				videoOffsetSec: target === "video" ? value.videoOffsetSec : 0,
+				musicVolume: value.musicVolume,
+				originalVolume: value.originalVolume,
+				maxDurationSec: target === "reel" ? 180 : 600,
+				onProgress: setMixProgress
+			});
+			onExportedMixedVideo?.(mixedFile);
+			setMixExportedMsg(`Mixed video exported (${(mixedFile.size / 1048576).toFixed(2)} MB) and attached for upload.`);
+		} catch (err) {
+			setError(err?.message || "Failed to export mixed video.");
+		} finally {
+			setMixing(false);
+		}
+	};
+	const filteredUploads = (0, import_react.useMemo)(() => {
+		if (!searchQuery.trim()) return uploads;
+		const q = searchQuery.trim().toLowerCase();
+		return uploads.filter((u) => u.title.toLowerCase().includes(q) || u.artist.toLowerCase().includes(q) || u.category.includes(q));
+	}, [uploads, searchQuery]);
+	const safeVideoDur = Math.max(1, Number.isFinite(videoDurationSec) ? videoDurationSec : 30);
+	const openPicker = (defaultTab = "library") => {
+		setPickerTab(defaultTab);
+		setPickerOpen(true);
+		loadAllPickerData();
+	};
+	const renderTrackRow = (item, options) => {
+		const rights = evaluateMusicUsageRights({
+			item,
+			target,
+			userId: uid
+		});
+		const isPreviewing = previewingId === item.id;
+		const isFav = favoriteIds.has(item.id);
+		const isSelected = value?.trackId === item.id;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `flex items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${isSelected ? "border-[#155EEF] bg-[#155EEF]/10" : "border-[var(--border-subtle)] bg-[var(--surface)] hover:bg-[var(--card-hover)]/70"}`,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: () => togglePickerPreview(item),
+					"aria-label": isPreviewing ? `Pause ${item.title}` : `Preview ${item.title}`,
+					className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white cursor-pointer",
+					children: isPreviewing ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-4 w-4 ml-0.5" })
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0 flex-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-1.5 text-xs font-semibold truncate text-[var(--ink)]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "truncate",
+							children: item.title
+						}), item.verifiedLicense && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck$1, { className: "h-3.5 w-3.5 text-emerald-500 shrink-0" })]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "text-[11px] text-[var(--ink-medium)] truncate",
+						children: [
+							item.artist,
+							" · ",
+							formatAudioTime(item.durationSeconds),
+							!rights.allowed && ` · ${rights.reason}`
+						]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-1 shrink-0",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => void handleToggleFavorite(item),
+							"aria-label": isFav ? "Remove favorite" : "Add favorite",
+							className: `rounded-lg p-1.5 hover:bg-[var(--bg)] cursor-pointer ${isFav ? "text-rose-500" : "text-[var(--ink-medium)]"}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Heart, { className: `h-3.5 w-3.5 ${isFav ? "fill-current" : ""}` })
+						}),
+						options?.isOwnerUpload && options.rawUpload ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => void handleDeleteUpload(options.rawUpload),
+							"aria-label": "Delete upload",
+							className: "rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-3.5 w-3.5" })
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => {
+								if (!uid) {
+									onOpenAuth?.();
+									return;
+								}
+								setReportTarget({
+									type: item.sourceKind === "licensed" ? "music_track" : "user_music_upload",
+									id: item.id,
+									title: item.title
+								});
+							},
+							"aria-label": "Report copyright issue",
+							className: "rounded-lg p-1.5 text-[var(--ink-medium)] hover:text-rose-500 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flag, { className: "h-3.5 w-3.5" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							disabled: !rights.allowed,
+							onClick: () => selectItem(item),
+							className: "rounded-lg bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40 cursor-pointer",
+							children: isSelected ? "Selected" : "Use"
+						})
+					]
+				})
+			]
+		}, `${item.sourceKind}_${item.id}`);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-4",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
+				ref: pickerAudioRef,
+				onEnded: () => setPreviewingId(null),
+				className: "hidden"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2.5 min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music2, { className: "h-4 w-4" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+							className: "text-sm font-bold text-[var(--ink)]",
+							children: target === "reel" ? "Add Music to Reel" : "Background Music & Audio Mix"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-[var(--ink-medium)]",
+							children: target === "reel" ? "Choose from Music Library, My Uploads, Favorites, or Playlists. Trim & balance audio." : "Add background music, position it on your timeline, balance volumes independently, and export."
+						})]
+					})]
+				}), !value ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: () => openPicker("library"),
+					className: "shrink-0 rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer",
+					children: "Add Music"
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: () => {
+						previewVideoRef.current?.pause();
+						previewAudioRef.current?.pause();
+						setPreviewPlaying(false);
+						onChange(null);
+					},
+					"aria-label": "Remove music",
+					className: "rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 cursor-pointer",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-4 w-4" })
+				})]
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: error }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: () => setError(null),
+					className: "cursor-pointer shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-3.5 w-3.5" })
+				})]
+			}),
+			mixExportedMsg && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-4 w-4 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: mixExportedMsg })]
+			}),
+			pickerOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "rounded-2xl border border-[#155EEF]/30 bg-[var(--bg)] p-3.5 space-y-3",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music2, { className: "h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Select Music" })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									if (!uid) {
+										onOpenAuth?.();
+										return;
+									}
+									setUploadOpen(true);
+								},
+								className: "inline-flex items-center gap-1 rounded-lg border border-[#713BFF]/40 bg-[#713BFF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#713BFF] dark:text-[#00CFE8] hover:bg-[#713BFF]/20 cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-3 w-3" }), "Upload / Record"]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => {
+									stopPickerPreview();
+									setPickerOpen(false);
+								},
+								"aria-label": "Close music picker",
+								className: "rounded-lg p-1 text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4 w-4" })
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar",
+						children: [
+							{
+								id: "library",
+								label: "Music Library",
+								icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Library, { className: "h-3.5 w-3.5" })
+							},
+							{
+								id: "uploads",
+								label: "My Uploads",
+								icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-3.5 w-3.5" })
+							},
+							{
+								id: "favorites",
+								label: "Favorites",
+								icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Heart, { className: "h-3.5 w-3.5" })
+							},
+							{
+								id: "playlists",
+								label: "Playlists",
+								icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ListMusic, { className: "h-3.5 w-3.5" })
+							}
+						].map((item) => {
+							const active = pickerTab === item.id;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									stopPickerPreview();
+									setPickerTab(item.id);
+								},
+								className: `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${active ? "bg-[#155EEF] text-white" : "bg-[var(--surface)] text-[var(--ink-medium)] border border-[var(--border-subtle)] hover:text-[var(--ink)]"}`,
+								children: [item.icon, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: item.label })]
+							}, item.id);
+						})
+					}),
+					(pickerTab === "library" || pickerTab === "uploads") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "h-3.5 w-3.5 text-[var(--ink-medium)] absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "search",
+								value: searchQuery,
+								onChange: (e) => setSearchQuery(e.target.value),
+								placeholder: pickerTab === "library" ? "Search verified tracks or artists…" : "Search your uploads…",
+								className: "w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] pl-8 pr-3 py-2 text-xs outline-none focus:border-[#155EEF]"
+							})]
+						}), pickerTab === "library" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap gap-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setSelectedLang("all"),
+									className: `rounded-md px-2.5 py-1 text-[10.5px] font-medium cursor-pointer ${selectedLang === "all" ? "bg-[#713BFF] text-white" : "bg-[var(--surface)] text-[var(--ink-medium)] border border-[var(--border-subtle)]"}`,
+									children: "All"
+								}),
+								categories.map((cat) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setSelectedLang(cat.language),
+									className: `rounded-md px-2.5 py-1 text-[10.5px] font-medium cursor-pointer ${selectedLang === cat.language ? "bg-[#713BFF] text-white" : "bg-[var(--surface)] text-[var(--ink-medium)] border border-[var(--border-subtle)]"}`,
+									children: cat.name
+								}, cat.id)),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setTrendingOnly((v) => !v),
+									className: `rounded-md px-2.5 py-1 text-[10.5px] font-medium cursor-pointer ${trendingOnly ? "bg-[#00CFE8] text-[#080D1C]" : "bg-[var(--surface)] text-[var(--ink-medium)] border border-[var(--border-subtle)]"}`,
+									children: "Trending"
+								})
+							]
+						})]
+					}),
+					loadingPicker ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-center gap-2 py-6 text-xs text-[var(--ink-medium)]",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-4 w-4 animate-spin" }), "Loading music…"]
+					}) : pickerTab === "library" ? licensedTracks.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center space-y-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs font-semibold text-[var(--ink)]",
+							children: "No verified licensed tracks available yet"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-[var(--ink-medium)] leading-relaxed",
+							children: providerStatus && !providerStatus.configured ? "No external licensed music provider is configured. VIO never displays fake or unlicensed songs. Use \"Upload / Record\" to attach your own permitted audio." : "No verified tracks match this filter."
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "space-y-1.5 max-h-60 overflow-y-auto",
+						children: licensedTracks.map((t) => renderTrackRow(mapLicensedTrackToSelection(t)))
+					}) : pickerTab === "uploads" ? !uid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-[var(--ink-medium)]",
+							children: "Sign in to view, upload, or record your own audio."
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => onOpenAuth?.(),
+							className: "rounded-lg bg-[#155EEF] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer",
+							children: "Sign in"
+						})]
+					}) : filteredUploads.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-[var(--ink-medium)]",
+							children: "No uploaded audio yet. Upload from storage or record audio."
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: () => setUploadOpen(true),
+							className: "inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "h-3.5 w-3.5" }), "Upload / Record Audio"]
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "space-y-1.5 max-h-60 overflow-y-auto",
+						children: filteredUploads.map((u) => renderTrackRow(mapUserUploadToSelection(u), {
+							isOwnerUpload: true,
+							rawUpload: u
+						}))
+					}) : pickerTab === "favorites" ? !uid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-[var(--ink-medium)]",
+							children: "Sign in to access your saved Favorites."
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => onOpenAuth?.(),
+							className: "rounded-lg bg-[#155EEF] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer",
+							children: "Sign in"
+						})]
+					}) : favorites.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center text-xs text-[var(--ink-medium)]",
+						children: "No favorite tracks saved yet. Tap the heart icon on any track to save it."
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "space-y-1.5 max-h-60 overflow-y-auto",
+						children: favorites.map((fav) => {
+							const resolved = resolveTrackById(fav.trackId);
+							if (resolved) return renderTrackRow(resolved);
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink-medium)]",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "truncate",
+									children: [
+										fav.title,
+										" · ",
+										fav.artist,
+										" (Unavailable)"
+									]
+								})
+							}, fav.id);
+						})
+					}) : !uid ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-[var(--ink-medium)]",
+							children: "Sign in to browse your music Playlists."
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => onOpenAuth?.(),
+							className: "rounded-lg bg-[#155EEF] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer",
+							children: "Sign in"
+						})]
+					}) : playlists.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-center text-xs text-[var(--ink-medium)]",
+						children: "No music playlists yet."
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "space-y-2 max-h-64 overflow-y-auto",
+						children: playlists.map((pl) => {
+							const isExpanded = expandedPlaylistId === pl.id;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => setExpandedPlaylistId(isExpanded ? null : pl.id),
+									className: "flex w-full items-center justify-between px-3 py-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)]/60 cursor-pointer",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "truncate",
+										children: [
+											pl.title,
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-normal text-[var(--ink-medium)]",
+												children: [
+													"(",
+													pl.trackRefs.length,
+													")"
+												]
+											})
+										]
+									}), isExpanded ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronUp, { className: "h-4 w-4 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "h-4 w-4 shrink-0" })]
+								}), isExpanded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "border-t border-[var(--border-subtle)] p-2 space-y-1.5 bg-[var(--bg)]/60",
+									children: pl.trackRefs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] text-[var(--ink-medium)] text-center py-2",
+										children: "Playlist is empty."
+									}) : pl.trackRefs.map((ref) => {
+										const resolved = resolveTrackById(ref.trackId);
+										if (resolved) return renderTrackRow(resolved);
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "rounded-lg bg-[var(--surface)] px-2.5 py-2 text-[11px] text-[var(--ink-medium)] truncate",
+											children: [
+												ref.title,
+												" · ",
+												ref.artist,
+												" (Unavailable)"
+											]
+										}, ref.trackId);
+									})
+								})]
+							}, pl.id);
+						})
+					})
+				]
+			}),
+			value && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-3 rounded-xl border border-[#155EEF]/25 bg-[#155EEF]/[0.05] px-3 py-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-1.5 text-sm font-bold truncate",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "truncate",
+									children: value.title
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck$1, { className: "h-3.5 w-3.5 text-emerald-500 shrink-0" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-[11px] text-[var(--ink-medium)] truncate",
+								children: [
+									value.artist,
+									" · ",
+									value.sourceKind === "licensed" ? "Licensed Catalog" : "User Upload"
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => openPicker(value.sourceKind === "licensed" ? "library" : "uploads"),
+							className: "shrink-0 text-xs font-semibold text-[#155EEF] dark:text-[#00CFE8] hover:underline cursor-pointer",
+							children: "Change"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WaveformTrimmer, {
+						peaks,
+						durationSeconds: value.trackDurationSec,
+						trimStartSec: value.trimStartSec,
+						trimEndSec: value.trimEndSec,
+						currentTimeSec: audioCurrentTime,
+						compact: true,
+						onTrimChange: (s, end) => {
+							const clamped = clampAudioTrimRange(s, end, value.trackDurationSec);
+							onChange({
+								...value,
+								trimStartSec: clamped.startSec,
+								trimEndSec: clamped.endSec
+							});
+						},
+						onSeek: (t) => {
+							if (previewAudioRef.current) previewAudioRef.current.currentTime = t;
+							setAudioCurrentTime(t);
+						}
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-1.5 font-medium",
+									children: [value.originalVolume > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "h-3.5 w-3.5 text-rose-500" }), "Original Video Audio"]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "tabular-nums font-semibold",
+									children: [Math.round(value.originalVolume * 100), "%"]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "range",
+								min: 0,
+								max: 1,
+								step: .01,
+								value: value.originalVolume,
+								onChange: (e) => {
+									const v = clampVolume(Number(e.target.value));
+									onChange({
+										...value,
+										originalVolume: v
+									});
+									if (previewVideoRef.current) previewVideoRef.current.volume = v;
+								},
+								className: "w-full accent-[#155EEF]"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "space-y-1 text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-1.5 font-medium",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music2, { className: "h-3.5 w-3.5 text-[#713BFF]" }), "Music Volume"]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "tabular-nums font-semibold",
+									children: [Math.round(value.musicVolume * 100), "%"]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "range",
+								min: 0,
+								max: 1,
+								step: .01,
+								value: value.musicVolume,
+								onChange: (e) => {
+									const v = clampVolume(Number(e.target.value));
+									onChange({
+										...value,
+										musicVolume: v
+									});
+									if (previewAudioRef.current) previewAudioRef.current.volume = v;
+								},
+								className: "w-full accent-[#713BFF]"
+							})]
+						})]
+					}),
+					target === "video" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block space-y-1 text-xs",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-medium",
+								children: "Start music at video timestamp"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "tabular-nums font-semibold text-[#155EEF] dark:text-[#00CFE8]",
+								children: formatAudioTime(value.videoOffsetSec)
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "range",
+							min: 0,
+							max: Math.max(0, Number((safeVideoDur - .5).toFixed(1))),
+							step: .5,
+							value: value.videoOffsetSec,
+							onChange: (e) => onChange({
+								...value,
+								videoOffsetSec: Number(e.target.value)
+							}),
+							className: "w-full accent-[#00CFE8]"
+						})]
+					}),
+					videoPreviewUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+						ref: previewVideoRef,
+						src: videoPreviewUrl,
+						playsInline: true,
+						onEnded: () => {
+							previewAudioRef.current?.pause();
+							setPreviewPlaying(false);
+						},
+						className: `w-full rounded-xl bg-black object-contain ${target === "reel" ? "max-h-52" : "max-h-44"}`
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
+						ref: previewAudioRef,
+						src: value.audioUrl,
+						onTimeUpdate: (e) => {
+							const t = e.currentTarget.currentTime;
+							setAudioCurrentTime(t);
+							if (value.trimEndSec > 0 && t >= value.trimEndSec) {
+								e.currentTarget.pause();
+								previewVideoRef.current?.pause();
+								setPreviewPlaying(false);
+							}
+						},
+						onEnded: () => setPreviewPlaying(false),
+						className: "hidden"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: toggleSyncPreview,
+							className: "inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer",
+							children: [previewPlaying ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "h-3.5 w-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-3.5 w-3.5" }), previewPlaying ? "Pause Sync Preview" : "Preview Mix"]
+						}), videoFile && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							disabled: mixing || !mixingSupported,
+							onClick: () => void handleExportMixed(),
+							className: "inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer",
+							children: [mixing ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "h-3.5 w-3.5" }), mixing ? `Exporting ${mixProgress}%` : "Export Mixed Video"]
+						})]
+					}),
+					!mixingSupported && videoFile && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[11px] text-amber-600 dark:text-amber-400",
+						children: "In-browser video re-encoding is unavailable on this WebView/browser; mix preview works and your mix metadata will be saved with the video."
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MusicUploadModal, {
+				open: uploadOpen,
+				onClose: () => setUploadOpen(false),
+				defaultArtist: userProfile?.displayName || currentUser?.displayName || "",
+				storageReady: Boolean(providerStatus?.storageReady),
+				storageError: providerStatus?.storageError,
+				onUploaded: (u) => {
+					setUploads((prev) => [u, ...prev]);
+					setPickerTab("uploads");
+				}
+			}),
+			reportTarget && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CopyrightReportModal, {
+				open: Boolean(reportTarget),
+				onClose: () => setReportTarget(null),
+				targetType: reportTarget.type,
+				targetId: reportTarget.id,
+				targetTitle: reportTarget.title,
+				defaultClaimantName: userProfile?.displayName || currentUser?.displayName || "",
+				defaultClaimantEmail: currentUser?.email || ""
+			})
+		]
+	});
+};
 // src/components/VideoUploadModal.tsx
 var VIDEO_FILTER_PRESETS = [
 	{
@@ -108900,7 +111579,7 @@ var STEPS = [
 		number: 4
 	}
 ];
-var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaultTarget = "video", channels, onOpenAuth }) => {
+var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaultTarget = "video", channels, onOpenAuth, preselectedMusic = null }) => {
 	const { currentUser, isFirebaseAuthenticated, signInWithGoogle } = useAuth();
 	const { t } = useLanguage();
 	const [signingInGoogle, setSigningInGoogle] = (0, import_react.useState)(false);
@@ -108921,6 +111600,8 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const [cropAspect, setCropAspect] = (0, import_react.useState)(defaultTarget === "reel" ? "9:16" : "original");
 	const [cropFit, setCropFit] = (0, import_react.useState)(defaultTarget === "reel" ? "cover" : "contain");
 	const [isMutedAudio, setIsMutedAudio] = (0, import_react.useState)(false);
+	const [musicMixConfig, setMusicMixConfig] = (0, import_react.useState)(null);
+	const [musicPickerSignal, setMusicPickerSignal] = (0, import_react.useState)(0);
 	const [previewMuted, setPreviewMuted] = (0, import_react.useState)(false);
 	const [hashtagsInput, setHashtagsInput] = (0, import_react.useState)(defaultTarget === "reel" ? "#shorts #reels #vio" : "");
 	const [selectedFilterId, setSelectedFilterId] = (0, import_react.useState)("normal");
@@ -109810,8 +112491,9 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					views: 0,
 					likes: 0,
 					commentsCount: 0,
-					audioTrack: isMutedAudio ? "Muted Audio · Original" : `Original Sound · ${selectedChannel?.name || "Vio Creator"}`,
-					audioArtist: selectedChannel?.name || "Vio Creator",
+					audioTrack: musicMixConfig ? musicMixConfig.title : isMutedAudio ? "Muted Audio · Original" : `Original Sound · ${selectedChannel?.name || "Vio Creator"}`,
+					audioArtist: musicMixConfig ? musicMixConfig.artist : selectedChannel?.name || "Vio Creator",
+					...musicMixConfig ? { musicConfig: musicMixConfig } : {},
 					tags: mergedTags.length > 0 ? mergedTags : [category, "Reels"],
 					...mergedHashtags ? { hashtags: mergedHashtags } : {},
 					category,
@@ -109836,6 +112518,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					streamQualities: ladder
 				};
 				await addReelDoc(newReel);
+				if (musicMixConfig) await recordMusicUsage({
+					targetType: "reel",
+					targetId: finalVideoId,
+					mix: musicMixConfig
+				}).catch(() => {});
 				let transcodeQueued = false;
 				if (uploadedSourcePath) {
 					setUploadProgress(97);
@@ -109913,10 +112600,16 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					cropAspect,
 					cropFit,
 					isMutedAudio,
+					...musicMixConfig ? { musicConfig: musicMixConfig } : {},
 					sourceWidth,
 					sourceHeight
 				};
 				await addVideoDoc(newVideo);
+				if (musicMixConfig) await recordMusicUsage({
+					targetType: "video",
+					targetId: finalVideoId,
+					mix: musicMixConfig
+				}).catch(() => {});
 				let transcodeQueued = false;
 				if (uploadedSourcePath) {
 					setUploadProgress(97);
@@ -110517,6 +113210,33 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Change video" })]
 													})]
 												}),
+												publishTarget === "reel" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													onClick: () => {
+														setActiveStep("elements");
+														setMusicPickerSignal((s) => s + 1);
+													},
+													className: "flex w-full items-center justify-between gap-3 rounded-xl border border-[#713BFF]/30 bg-gradient-to-r from-[#155EEF]/[0.08] via-[#713BFF]/[0.08] to-[#00CFE8]/[0.08] px-3.5 py-2.5 text-left hover:from-[#155EEF]/15 hover:to-[#00CFE8]/15 transition-colors cursor-pointer",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2.5 min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music2, { className: "h-4 w-4" })
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "min-w-0",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "text-xs font-bold text-[var(--ink)] truncate",
+																children: musicMixConfig ? musicMixConfig.title : "Add Music"
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "text-[11px] text-[var(--ink-medium)] truncate",
+																children: musicMixConfig ? `${musicMixConfig.artist} · Tap to trim or change` : "Library, My Uploads, Favorites & Playlists"
+															})]
+														})]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "shrink-0 text-xs font-semibold text-[#155EEF] dark:text-[#00CFE8]",
+														children: musicMixConfig ? "Edit" : "Choose"
+													})]
+												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 													className: "rounded-xl border border-[var(--ink-faint)] focus-within:border-[#00CFE8] bg-[var(--surface)] px-3.5 py-2.5 transition-colors",
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -110973,6 +113693,20 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															})]
 														})
 													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoMusicEditor, {
+													target: publishTarget,
+													videoFile: file,
+													videoPreviewUrl: resolvedVideoUrl || null,
+													videoDurationSec: trimmedDuration,
+													value: musicMixConfig,
+													initialSelection: preselectedMusic,
+													openPickerSignal: musicPickerSignal,
+													onOpenAuth,
+													onChange: setMusicMixConfig,
+													onExportedMixedVideo: (mixedFile) => {
+														applySelectedVideoFile(mixedFile);
+													}
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 													className: "space-y-2",
@@ -121940,7 +124674,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-DwrgRXyr.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-CfkkwpND.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -126714,7 +129448,21 @@ var WebRtcCallController = class {
 			},
 			video: false
 		};
-		const local = await navigator.mediaDevices.getUserMedia(constraints);
+		let local;
+		try {
+			local = await navigator.mediaDevices.getUserMedia(constraints);
+		} catch (firstErr) {
+			const errName = firstErr?.name || "";
+			if (mode === "video" && (errName === "NotAllowedError" || errName === "NotFoundError" || errName === "OverconstrainedError" || errName === "NotReadableError")) local = await navigator.mediaDevices.getUserMedia({
+				audio: true,
+				video: false
+			});
+			else if (errName === "OverconstrainedError" || errName === "NotReadableError" || errName === "TypeError") local = await navigator.mediaDevices.getUserMedia({
+				audio: true,
+				video: false
+			});
+			else throw firstErr;
+		}
 		if (this.disposed) {
 			local.getTracks().forEach((t) => t.stop());
 			throw new Error("Call cancelled.");
@@ -132969,7 +135717,6 @@ function useCallManager({ currentUser, blockedUserIds }) {
 		} catch (err) {
 			const message = getCallErrorMessage(err, params.mode);
 			finishCallUi("Unable to start call", message);
-			showNotice(message, "error");
 		}
 	}, [
 		currentUser,
@@ -133464,7 +136211,7 @@ function sanitizePrivacyUidList(list, selfUid) {
 	for (const raw of list) {
 		if (typeof raw !== "string") continue;
 		const clean = raw.trim();
-		if (!clean || clean === selfUid || !isValidStoryId(clean)) continue;
+		if (!clean || clean === selfUid || clean.length > 128 || !isValidStoryId(clean)) continue;
 		out.add(clean);
 		if (out.size >= 500) break;
 	}
@@ -134905,6 +137652,13 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 		privacySettings.allowReplies
 	]);
 	(0, import_react.useEffect)(() => {
+		if (error && visibility === "close_friends" && privacySettings.closeFriendsIds.length > 0) setError(null);
+	}, [
+		error,
+		visibility,
+		privacySettings.closeFriendsIds.length
+	]);
+	(0, import_react.useEffect)(() => {
 		return () => {
 			stopCamera();
 		};
@@ -135495,9 +138249,17 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "px-3 py-3 pb-safe border-t border-white/10 bg-[#080D1C] space-y-2.5 z-20",
-					children: [error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-[11px] font-medium text-rose-300",
-						children: error
+					children: [error && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-[11px] font-medium text-rose-200 flex items-center justify-between gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "leading-snug",
+							children: error
+						}), visibility === "close_friends" && privacySettings.closeFriendsIds.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onOpenPrivacy,
+							className: "shrink-0 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white px-2.5 py-1 text-[10px] font-bold cursor-pointer",
+							children: "Add Friends"
+						})]
 					}), activeSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex items-center gap-2 overflow-x-auto no-scrollbar",
@@ -135538,51 +138300,17 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "h-4 w-4" })
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							type: "text",
-							value: activeSlide.caption,
-							onChange: (e) => updateActiveSlide((s) => ({
-								...s,
-								caption: e.target.value.slice(0, 500)
-							})),
-							placeholder: "Add a caption...",
-							className: "w-full h-10 rounded-full bg-white/10 border border-white/15 px-4 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#00CFE8]"
-						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-between gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center gap-1 overflow-x-auto no-scrollbar",
-								children: [
-									{
-										v: "public",
-										label: "Public",
-										icon: Globe
-									},
-									{
-										v: "followers",
-										label: "Followers",
-										icon: Users
-									},
-									{
-										v: "close_friends",
-										label: "Close",
-										icon: Star
-									},
-									{
-										v: "private",
-										label: "Only Me",
-										icon: Lock
-									}
-								].map(({ v, label, icon: Icon }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => setVisibility(v),
-									className: `h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition ${visibility === v ? v === "close_friends" ? "bg-emerald-500 text-white" : "bg-white text-[#080D1C]" : "bg-white/10 text-white/80 hover:bg-white/20"}`,
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "h-3 w-3" }),
-										label,
-										visibility === v && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-3 w-3" })
-									]
-								}, v))
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								value: activeSlide.caption,
+								onChange: (e) => updateActiveSlide((s) => ({
+									...s,
+									caption: e.target.value.slice(0, 500)
+								})),
+								placeholder: "Add a caption...",
+								className: "flex-1 min-w-0 h-10 rounded-full bg-white/10 border border-white/15 px-4 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#00CFE8]"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								onClick: handlePublish,
@@ -135594,6 +138322,46 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 									slides.length > 1 ? `(${slides.length})` : ""
 								]
 							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "grid grid-cols-4 gap-1.5",
+							children: [
+								{
+									v: "public",
+									label: "Public",
+									icon: Globe
+								},
+								{
+									v: "followers",
+									label: "Followers",
+									icon: Users
+								},
+								{
+									v: "close_friends",
+									label: "Close",
+									icon: Star
+								},
+								{
+									v: "private",
+									label: "Only Me",
+									icon: Lock
+								}
+							].map(({ v, label, icon: Icon }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => {
+									setVisibility(v);
+									setError(null);
+								},
+								className: `h-8 px-1.5 rounded-full text-[10.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition min-w-0 ${visibility === v ? v === "close_friends" ? "bg-emerald-500 text-white" : "bg-white text-[#080D1C]" : "bg-white/10 text-white/80 hover:bg-white/20"}`,
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "h-3 w-3 shrink-0" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "truncate",
+										children: label
+									}),
+									visibility === v && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-3 w-3 shrink-0" })
+								]
+							}, v))
 						})
 					] })]
 				})
@@ -135707,7 +138475,7 @@ var StoryPrivacyModal = ({ isOpen, onClose, currentUserId, settings, channels, o
 		role: "dialog",
 		"aria-modal": "true",
 		"aria-label": "Story Privacy Settings",
-		className: "fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4",
+		className: "fixed inset-0 z-[140] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4",
 		onClick: onClose,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink)] shadow-2xl overflow-hidden",
@@ -138472,9 +141240,9 @@ function MainApp() {
 				onReplaceAudioTrack: callManager.replaceAudioTrack,
 				onDismiss: callManager.dismissCallOverlay
 			}),
-			callManager.callNotice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			callManager.callNotice && !callManager.activeCall?.errorText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				role: "status",
-				className: `fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] max-w-sm rounded-full px-4 py-2 text-xs font-semibold shadow-2xl border backdrop-blur-md ${callManager.callNotice.tone === "error" ? "bg-rose-600/95 text-white border-rose-300/40" : "bg-[#080D1C]/95 text-white border-[#00CFE8]/30"}`,
+				className: `fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] w-[calc(100%-2rem)] max-w-sm rounded-2xl px-4 py-2.5 text-center text-xs font-semibold leading-snug shadow-2xl border backdrop-blur-md ${callManager.callNotice.tone === "error" ? "bg-rose-600/95 text-white border-rose-300/40" : "bg-[#080D1C]/95 text-white border-[#00CFE8]/30"}`,
 				children: callManager.callNotice.text
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryViewerModal, {

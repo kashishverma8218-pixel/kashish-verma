@@ -1,3 +1,5 @@
+import { VideoMusicMixConfig } from './music';
+
 export interface Channel {
   id: string;
   name: string;
@@ -112,6 +114,7 @@ export interface VideoItem {
   storagePath?: string;
   thumbnailStoragePath?: string;
   hashtags?: string[];
+  musicConfig?: VideoMusicMixConfig;
 }
 
 export interface VideoChapter {
@@ -237,4 +240,5 @@ export interface ReelItem {
   storagePath?: string;
   thumbnailStoragePath?: string;
   hashtags?: string[];
+  musicConfig?: VideoMusicMixConfig;
 }

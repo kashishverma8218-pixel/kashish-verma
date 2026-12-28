@@ -46,6 +46,7 @@ import {
   resolveCdnOrOriginUrl,
 } from './server/cdnService';
 import { createManagementRouter } from './server/managementRoutes';
+import { createMusicRouter } from './server/musicRoutes';
 import {
   isOriginAllowedByPolicy,
   isPermissionDeniedErr,
@@ -1485,6 +1486,9 @@ async function startServer() {
       }
     }
   );
+
+  // 10b. Music System Provider Proxy & Storage Health Routes
+  app.use('/api/music', createMusicRouter());
 
   // 11. Creator Monetization, Account Management & Owner Administration Routes
   app.use('/api', interactionLimiter, createManagementRouter());
