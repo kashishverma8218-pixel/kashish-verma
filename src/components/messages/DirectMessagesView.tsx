@@ -28,11 +28,43 @@ import {
   Play,
   AlertCircle,
   User as UserIcon,
+  UserMinus,
   Phone,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
   Video,
+  Camera,
+  Mic,
+  Plus,
+  Heart,
+  ChevronUp,
+  ChevronDown,
+  Info,
+  Square,
 } from 'lucide-react';
-import { CallMode } from '../../types/calls';
+import { CallMode, CallSessionDocument } from '../../types/calls';
+import { subscribeConversationCallHistory } from '../../services/callService';
 import { SmartZoomImage } from '../SmartZoomImage';
+import { DmChatInfoDrawer } from './DmChatInfoDrawer';
+import {
+  DM_STICKER_LIST,
+  DisappearingMode,
+  DmChatThemeId,
+  buildDmTimelineItems,
+  formatCallCardMeta,
+  formatDateSeparator,
+  formatRecordingSeconds,
+  getDmChatTheme,
+  isSingleEmojiMessage,
+  loadChatThemeId,
+  loadDisappearingSetting,
+  loadRestrictedUserIds,
+  saveChatThemeId,
+  saveDisappearingSetting,
+  saveRestrictedUserIds,
+  shouldShowDateSeparator,
+} from './dmUiHelpers';
 import {
   DM_EMOJI_PICKER_LIST,
   DM_MAX_TEXT_LENGTH,
@@ -136,13 +168,52 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [draft, setDraft] = useState('');
   const [replyTarget, setReplyTarget] = useState<DmReplyPreview | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [emojiTab, setEmojiTab] = useState<'emoji' | 'stickers'>('emoji');
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [showSharePicker, setShowSharePicker] = useState(false);
   const [sharePickerTab, setSharePickerTab] = useState<'videos' | 'reels'>('videos');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const [callMenuOpen, setCallMenuOpen] = useState(false);
+  const [chatInfoOpen, setChatInfoOpen] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<{ url: string; kind: 'image' | 'video' } | null>(null);
+
+  // Per-chat local visual customization & safety state
+  const [chatThemeId, setChatThemeId] = useState<DmChatThemeId>('vio_classic');
+  const [disappearingMode, setDisappearingMode] = useState<DisappearingMode>('off');
+  const [restrictedUserIds, setRestrictedUserIds] = useState<Set<string>>(() => new Set());
+  const [safetyConfirm, setSafetyConfirm] = useState<{
+    action: 'restrict' | 'unrestrict' | 'block' | 'unblock';
+    uid: string;
+    name: string;
+  } | null>(null);
+
+  // Call history (read-only from existing calls collection)
+  const [callHistory, setCallHistory] = useState<CallSessionDocument[]>([]);
+
+  // In-chat search
+  const [inChatSearchOpen, setInChatSearchOpen] = useState(false);
+  const [inChatSearchQuery, setInChatSearchQuery] = useState('');
+  const [inChatSearchIdx, setInChatSearchIdx] = useState(0);
+
+  // Double-tap heart burst animation
+  const [heartBurstMsgId, setHeartBurstMsgId] = useState<string | null>(null);
+
+  // Voice recording preview (MediaRecorder — honest cloud upload notice)
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [recordedVoiceUrl, setRecordedVoiceUrl] = useState<string | null>(null);
+  const [recordedVoiceDuration, setRecordedVoiceDuration] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const recordingTimerRef = useRef<number | null>(null);
+
+  // VisualViewport height for Android soft keyboard adaptation
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    height: number | null;
+    keyboardOpen: boolean;
+  }>({ height: null, keyboardOpen: false });
 
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [directoryUsers, setDirectoryUsers] = useState<DmDirectoryUser[]>([]);
@@ -164,16 +235,26 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [, setTick] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const callMenuRef = useRef<HTMLDivElement>(null);
+  const headerMenuRef = useRef<HTMLDivElement>(null);
+  const attachMenuRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const lastTypingSentRef = useRef<number>(0);
+  const lastTapRef = useRef<{ msgId: string; ts: number }>({ msgId: '', ts: 0 });
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const msgRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
 
   useEffect(() => {
-    if (!callMenuOpen) return;
+    if (!headerMenuOpen && !showAttachMenu) return;
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (callMenuRef.current && !callMenuRef.current.contains(e.target as Node)) {
-        setCallMenuOpen(false);
+      if (headerMenuOpen && headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setHeaderMenuOpen(false);
+      }
+      if (showAttachMenu && attachMenuRef.current && !attachMenuRef.current.contains(e.target as Node)) {
+        setShowAttachMenu(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -182,13 +263,53 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
     };
-  }, [callMenuOpen]);
+  }, [headerMenuOpen, showAttachMenu]);
+
+  // Adapt height to Android soft keyboard using VisualViewport API
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      const keyboardOpen = vv.height < window.innerHeight - 120;
+      setViewportMetrics({ height: Math.round(vv.height), keyboardOpen });
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  // Load restricted users locally per signed-in user
+  useEffect(() => {
+    if (!currentUser?.uid) {
+      setRestrictedUserIds(new Set());
+      return;
+    }
+    setRestrictedUserIds(loadRestrictedUserIds(currentUser.uid));
+  }, [currentUser?.uid]);
+
+  // Load per-conversation theme & disappearing preference
+  useEffect(() => {
+    if (!selectedConvId) return;
+    setChatThemeId(loadChatThemeId(selectedConvId));
+    setDisappearingMode(loadDisappearingSetting(selectedConvId));
+    setInChatSearchOpen(false);
+    setInChatSearchQuery('');
+    setInChatSearchIdx(0);
+    setChatInfoOpen(false);
+    setShowAttachMenu(false);
+    setShowEmojiPicker(false);
+    setActiveActionMsgId(null);
+  }, [selectedConvId]);
 
   const showToast = useCallback((text: string, tone: 'info' | 'error' = 'info') => {
     setToast({ text, tone });
     window.setTimeout(() => {
       setToast((prev) => (prev?.text === text ? null : prev));
-    }, 3200);
+    }, 3400);
   }, []);
 
   useEffect(() => {
@@ -226,6 +347,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   );
 
   const isOtherBlocked = Boolean(otherParticipant && blockedUserIds.has(otherParticipant.uid));
+  const isOtherRestricted = Boolean(otherParticipant && restrictedUserIds.has(otherParticipant.uid));
   const isIncomingRequest = Boolean(
     selectedConv &&
       currentUser &&
@@ -234,6 +356,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   );
   const isMuted = Boolean(selectedConv && currentUser && selectedConv.mutedBy?.includes(currentUser.uid));
   const otherTyping = Boolean(currentUser && isOtherUserTyping(selectedConv, currentUser.uid));
+  const activeTheme = useMemo(() => getDmChatTheme(chatThemeId), [chatThemeId]);
 
   // Subscribe to active conversation messages
   useEffect(() => {
@@ -263,6 +386,24 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     return unsub;
   }, [selectedConvId, currentUser?.uid]);
 
+  // Subscribe to real call history for active conversation (read-only, participant-scoped)
+  useEffect(() => {
+    if (!selectedConvId || !currentUser?.uid) {
+      setCallHistory([]);
+      return;
+    }
+    const unsub = subscribeConversationCallHistory(
+      currentUser.uid,
+      selectedConvId,
+      setCallHistory,
+      () => {
+        // Silently degrade if calls rules aren't deployed yet
+        setCallHistory([]);
+      }
+    );
+    return unsub;
+  }, [selectedConvId, currentUser?.uid]);
+
   // Mark conversation delivered & read when opened
   useEffect(() => {
     if (!selectedConv || !currentUser?.uid) return;
@@ -282,10 +423,21 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     return subscribeUserPresence(otherParticipant.uid, setOtherPresence);
   }, [otherParticipant?.uid]);
 
-  // Scroll to bottom when messages change
+  // Scroll to bottom when messages or calls change
   useEffect(() => {
+    if (inChatSearchOpen && inChatSearchQuery.trim()) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, optimisticMessages.length, selectedConvId]);
+  }, [messages.length, optimisticMessages.length, callHistory.length, selectedConvId, inChatSearchOpen, inChatSearchQuery]);
+
+  // Cleanup any recorded audio object URL & microphone stream on unmount
+  useEffect(() => {
+    return () => {
+      if (recordingTimerRef.current) window.clearInterval(recordingTimerRef.current);
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      recordingStreamRef.current?.getTracks().forEach((t) => t.stop());
+      if (recordedVoiceUrl) URL.revokeObjectURL(recordedVoiceUrl);
+    };
+  }, [recordedVoiceUrl]);
 
   // Load directory for New Message modal
   useEffect(() => {
@@ -315,10 +467,14 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     for (const c of conversations) {
       const other = getParticipantOtherThan(c, currentUser.uid);
       if (other && blockedUserIds.has(other.uid)) continue;
-      const isReq = c.status === 'request' && c.initiatorId !== currentUser.uid;
+      const isReq =
+        (c.status === 'request' && c.initiatorId !== currentUser.uid) ||
+        Boolean(other && restrictedUserIds.has(other.uid));
       if (isReq) requests.push(c);
       else primary.push(c);
-      if ((c.unreadCounts?.[currentUser.uid] || 0) > 0) unread.push(c);
+      if ((c.unreadCounts?.[currentUser.uid] || 0) > 0 && !(other && restrictedUserIds.has(other.uid))) {
+        unread.push(c);
+      }
     }
 
     const base = inboxTab === 'requests' ? requests : inboxTab === 'unread' ? unread : primary;
@@ -340,7 +496,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       unreadCount: unread.length,
       filteredConversations: filtered,
     };
-  }, [conversations, currentUser, inboxTab, searchQuery, blockedUserIds]);
+  }, [conversations, currentUser, inboxTab, searchQuery, blockedUserIds, restrictedUserIds]);
 
   const combinedMessages = useMemo(() => {
     if (!currentUser) return [];
@@ -348,8 +504,222 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     return [...visibleRemote, ...optimisticMessages];
   }, [messages, optimisticMessages, currentUser]);
 
+  const timelineItems = useMemo(
+    () => buildDmTimelineItems(combinedMessages, callHistory),
+    [combinedMessages, callHistory]
+  );
+
+  const searchMatches = useMemo(() => {
+    const q = inChatSearchQuery.trim().toLowerCase();
+    if (!q) return [] as string[];
+    return combinedMessages
+      .filter((m) => !m.unsent && (m.text?.toLowerCase().includes(q) || m.sharedContent?.title?.toLowerCase().includes(q)))
+      .map((m) => m.id);
+  }, [combinedMessages, inChatSearchQuery]);
+
+  const jumpToMatch = useCallback(
+    (index: number) => {
+      if (searchMatches.length === 0) return;
+      const wrapped = ((index % searchMatches.length) + searchMatches.length) % searchMatches.length;
+      setInChatSearchIdx(wrapped);
+      const targetId = searchMatches[wrapped];
+      const node = msgRefsMap.current.get(targetId);
+      node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+    [searchMatches]
+  );
+
+  const handleSelectTheme = useCallback(
+    (nextTheme: DmChatThemeId) => {
+      if (!selectedConvId) return;
+      setChatThemeId(nextTheme);
+      saveChatThemeId(selectedConvId, nextTheme);
+    },
+    [selectedConvId]
+  );
+
+  const handleSelectDisappearing = useCallback(
+    (nextMode: DisappearingMode) => {
+      if (!selectedConvId) return;
+      setDisappearingMode(nextMode);
+      saveDisappearingSetting(selectedConvId, nextMode);
+      showToast(
+        nextMode === 'off'
+          ? 'Disappearing message preview turned off.'
+          : `Local preview set to ${nextMode} (server auto-expiry not enabled yet).`
+      );
+    },
+    [selectedConvId, showToast]
+  );
+
+  const handleConfirmSafetyAction = useCallback(async () => {
+    if (!safetyConfirm || !currentUser?.uid) return;
+    const { action, uid, name } = safetyConfirm;
+    setSafetyConfirm(null);
+    if (action === 'restrict') {
+      const next = new Set(restrictedUserIds);
+      next.add(uid);
+      setRestrictedUserIds(next);
+      saveRestrictedUserIds(currentUser.uid, next);
+      showToast(`${name} restricted on this device. Moved to Requests.`);
+    } else if (action === 'unrestrict') {
+      const next = new Set(restrictedUserIds);
+      next.delete(uid);
+      setRestrictedUserIds(next);
+      saveRestrictedUserIds(currentUser.uid, next);
+      showToast(`${name} unrestricted.`);
+    } else if (action === 'block') {
+      await blockUserDm(currentUser.uid, uid);
+      setChatInfoOpen(false);
+      showToast(`Blocked ${name}.`);
+    } else if (action === 'unblock') {
+      await unblockUserDm(currentUser.uid, uid);
+      showToast(`Unblocked ${name}.`);
+    }
+  }, [safetyConfirm, currentUser?.uid, restrictedUserIds, showToast]);
+
+  const handleTriggerHeartReact = useCallback(
+    (msg: DmMessage) => {
+      if (!selectedConv || !currentUser?.uid || msg.unsent || msg.localStatus) return;
+      setHeartBurstMsgId(msg.id);
+      window.setTimeout(() => {
+        setHeartBurstMsgId((prev) => (prev === msg.id ? null : prev));
+      }, 720);
+      const myReaction = msg.reactions?.[currentUser.uid];
+      if (myReaction !== '❤️') {
+        void toggleMessageReaction(selectedConv.id, msg.id, currentUser.uid, '❤️', myReaction);
+      }
+    },
+    [selectedConv, currentUser?.uid]
+  );
+
+  const handleBubbleTap = useCallback(
+    (e: React.MouseEvent, msg: DmMessage) => {
+      e.stopPropagation();
+      if (longPressTriggeredRef.current) {
+        longPressTriggeredRef.current = false;
+        return;
+      }
+      if (msg.unsent) return;
+      const now = Date.now();
+      if (lastTapRef.current.msgId === msg.id && now - lastTapRef.current.ts < 310) {
+        lastTapRef.current = { msgId: '', ts: 0 };
+        handleTriggerHeartReact(msg);
+        return;
+      }
+      lastTapRef.current = { msgId: msg.id, ts: now };
+      setActiveActionMsgId((prev) => (prev === msg.id ? null : msg.id));
+    },
+    [handleTriggerHeartReact]
+  );
+
+  const handleBubbleTouchStart = useCallback((msg: DmMessage) => {
+    if (msg.unsent) return;
+    longPressTriggeredRef.current = false;
+    if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      setActiveActionMsgId(msg.id);
+    }, 450);
+  }, []);
+
+  const handleBubbleTouchEnd = useCallback(() => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const stopRecordingStream = useCallback(() => {
+    if (recordingTimerRef.current) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    recordingStreamRef.current?.getTracks().forEach((t) => t.stop());
+    recordingStreamRef.current = null;
+  }, []);
+
+  const handleStartVoiceRecording = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Voice recording is not supported on this device or browser.', 'error');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      recordingChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+        ? 'audio/mp4'
+        : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data.size > 0) recordingChunksRef.current.push(evt.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size > 0) {
+          const url = URL.createObjectURL(blob);
+          setRecordedVoiceUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return url;
+          });
+        }
+        stopRecordingStream();
+      };
+
+      recorder.start();
+      setIsRecording(true);
+      setRecordingSeconds(0);
+      setRecordedVoiceDuration(0);
+      recordingTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((s) => {
+          const next = s + 1;
+          setRecordedVoiceDuration(next);
+          if (next >= 120) {
+            recorder.stop();
+            setIsRecording(false);
+          }
+          return next;
+        });
+      }, 1000);
+    } catch {
+      stopRecordingStream();
+      showToast('Microphone permission denied. Allow mic access to record a voice note.', 'error');
+    }
+  }, [showToast, stopRecordingStream]);
+
+  const handleStopVoiceRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+  }, []);
+
+  const handleDiscardVoiceRecording = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+    }
+    stopRecordingStream();
+    setIsRecording(false);
+    setRecordingSeconds(0);
+    setRecordedVoiceDuration(0);
+    setRecordedVoiceUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }, [stopRecordingStream]);
+
   const handleDraftChange = (value: string) => {
     setDraft(value.slice(0, DM_MAX_TEXT_LENGTH));
+    if (composerRef.current) {
+      composerRef.current.style.height = 'auto';
+      composerRef.current.style.height = `${Math.min(110, composerRef.current.scrollHeight)}px`;
+    }
     if (!selectedConv || !currentUser?.uid || isOtherBlocked) return;
     const now = Date.now();
     if (value.trim() && now - lastTypingSentRef.current > 2500) {
@@ -459,7 +829,9 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     const clean = draft.trim();
     if (!clean) return;
     setDraft('');
+    if (composerRef.current) composerRef.current.style.height = 'auto';
     setShowEmojiPicker(false);
+    setShowAttachMenu(false);
     await executeSend({ type: 'text', text: clean });
   };
 
@@ -587,8 +959,20 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     ? { online: true, text: 'Typing...' }
     : formatPresenceLabel(otherPresence);
 
+  const containerStyle: React.CSSProperties | undefined =
+    viewportMetrics.keyboardOpen && viewportMetrics.height
+      ? { height: `${Math.max(260, viewportMetrics.height - 56)}px` }
+      : undefined;
+
   return (
-    <div className="mx-auto max-w-[1600px] h-[calc(100vh-56px)] md:h-[calc(100vh-56px)] flex flex-col bg-[var(--bg)] pb-[60px] md:pb-0">
+    <div
+      style={containerStyle}
+      className={`mx-auto max-w-[1600px] ${
+        containerStyle ? '' : 'h-[calc(100dvh-56px)]'
+      } flex flex-col bg-[var(--bg)] ${
+        viewportMetrics.keyboardOpen ? 'pb-0' : 'pb-[60px] md:pb-0'
+      }`}
+    >
       {/* Offline banner */}
       {!isOnline && (
         <div className="flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
@@ -768,6 +1152,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 const isSelected = conv.id === selectedConvId;
                 const typingNow = isOtherUserTyping(conv, currentUser.uid);
                 const convMuted = conv.mutedBy?.includes(currentUser.uid);
+                const convRestricted = restrictedUserIds.has(other.uid);
 
                 return (
                   <button
@@ -780,12 +1165,18 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                         : 'hover:bg-[var(--card-hover)]/70'
                     }`}
                   >
-                    <div className="relative shrink-0">
+                    <div
+                      className={`relative shrink-0 rounded-full p-[2px] ${
+                        unread > 0
+                          ? 'bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8]'
+                          : 'bg-transparent'
+                      }`}
+                    >
                       <img
                         src={other.avatar || DEFAULT_AVATAR_URL}
                         alt={other.name}
                         referrerPolicy="no-referrer"
-                        className="h-12 w-12 rounded-full object-cover bg-[var(--thumb-bg)]"
+                        className="h-12 w-12 rounded-full object-cover bg-[var(--thumb-bg)] ring-2 ring-[var(--bg)]"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -800,6 +1191,11 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           </span>
                           {other.verified && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#00CFE8]" />}
                           {convMuted && <BellOff className="h-3 w-3 shrink-0 text-[var(--ink-medium)]" />}
+                          {convRestricted && (
+                            <span className="rounded bg-amber-500/15 px-1 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                              Restricted
+                            </span>
+                          )}
                         </div>
                         <span className="text-[11px] text-[var(--ink-medium)] shrink-0">
                           {formatRelativeMessageTime(conv.lastMessageAt)}
@@ -862,30 +1258,28 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Chat Header */}
-              <div className="flex items-center justify-between gap-3 px-3 sm:px-5 py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
+              {/* Instagram-style Chat Header */}
+              <div className={`flex items-center justify-between gap-2 px-2.5 sm:px-4 py-2.5 border-b border-[var(--border-subtle)] bg-gradient-to-r ${activeTheme.headerTintClass} bg-[var(--surface-elevated)] backdrop-blur-md shrink-0`}>
+                <div className="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
                     onClick={() => setSelectedConvId(null)}
                     aria-label="Back to inbox"
-                    className="md:hidden flex h-9 w-9 items-center justify-center rounded-full hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer"
+                    className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer"
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (otherParticipant.channelId) onOpenChannel(otherParticipant.channelId);
-                    }}
-                    className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                    onClick={() => setChatInfoOpen(true)}
+                    className="flex items-center gap-2.5 min-w-0 text-left rounded-2xl py-1 pr-2 hover:bg-[var(--card-hover)]/60 transition-colors cursor-pointer"
                   >
                     <div className="relative shrink-0">
                       <img
                         src={otherParticipant.avatar || DEFAULT_AVATAR_URL}
                         alt={otherParticipant.name}
                         referrerPolicy="no-referrer"
-                        className="h-10 w-10 rounded-full object-cover bg-[var(--thumb-bg)]"
+                        className="h-10 w-10 rounded-full object-cover bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)]"
                       />
                       {peerStatus.online && !otherTyping && !isOtherBlocked && (
                         <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-[var(--surface-elevated)]" />
@@ -893,7 +1287,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
-                        <span className="text-sm font-bold text-[var(--ink)] truncate">
+                        <span className="text-sm font-bold text-[var(--ink)] truncate leading-tight">
                           {otherParticipant.name}
                         </span>
                         {otherParticipant.verified && (
@@ -901,179 +1295,244 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                         )}
                       </div>
                       <div
-                        className={`text-[11px] truncate ${
+                        className={`text-[11px] truncate leading-tight mt-0.5 ${
                           otherTyping
                             ? 'font-semibold text-[#155EEF] dark:text-[#00CFE8]'
+                            : peerStatus.online && !isOtherBlocked
+                            ? 'text-emerald-600 dark:text-emerald-400 font-medium'
                             : 'text-[var(--ink-medium)]'
                         }`}
                       >
-                        {isOtherBlocked ? 'Blocked' : peerStatus.text || otherParticipant.handle || 'Direct Message'}
+                        {isOtherBlocked
+                          ? 'Blocked'
+                          : isOtherRestricted
+                          ? 'Restricted · Tap for details'
+                          : otherTyping
+                          ? 'Typing...'
+                          : peerStatus.text || otherParticipant.handle || 'Tap for chat details'}
                       </div>
                     </div>
                   </button>
                 </div>
 
-                {/* Instagram-style Call Menu + Thread Menu */}
-                <div className="flex items-center gap-1 shrink-0">
+                {/* Dedicated Audio Call + Video Call + Options */}
+                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                   {onStartCall && !isOtherBlocked && !isIncomingRequest && (
-                    <div ref={callMenuRef} className="relative">
+                    <>
                       <button
                         type="button"
                         disabled={!isOnline}
-                        onClick={() => {
-                          setHeaderMenuOpen(false);
-                          setCallMenuOpen((v) => !v);
-                        }}
-                        aria-label={`Call ${otherParticipant.name}`}
-                        aria-expanded={callMenuOpen}
-                        title={isOnline ? 'Audio or Video Call' : 'Reconnect to place a call'}
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-45 transition-colors cursor-pointer"
+                        onClick={() =>
+                          onStartCall({
+                            conversationId: selectedConv.id,
+                            callee: otherParticipant,
+                            mode: 'audio',
+                          })
+                        }
+                        aria-label={`Audio call ${otherParticipant.name}`}
+                        title={isOnline ? 'Audio Call' : 'Reconnect to place a call'}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-40 transition-colors cursor-pointer"
                       >
                         <Phone className="h-[19px] w-[19px]" />
                       </button>
-
-                      {callMenuOpen && (
-                        <div
-                          role="menu"
-                          aria-label="Call options"
-                          className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs animate-in fade-in slide-in-from-top-1 duration-150"
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setCallMenuOpen(false);
-                              onStartCall({
-                                conversationId: selectedConv.id,
-                                callee: otherParticipant,
-                                mode: 'video',
-                              });
-                            }}
-                            className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer"
-                          >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white">
-                              <Video className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-[var(--ink)]">Video Call</div>
-                              <div className="text-[10px] text-[var(--ink-medium)]">Start a video call</div>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setCallMenuOpen(false);
-                              onStartCall({
-                                conversationId: selectedConv.id,
-                                callee: otherParticipant,
-                                mode: 'audio',
-                              });
-                            }}
-                            className="mt-0.5 flex w-full items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] text-left transition-colors cursor-pointer"
-                          >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]">
-                              <Phone className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-bold text-[var(--ink)]">Audio Call</div>
-                              <div className="text-[10px] text-[var(--ink-medium)]">Start a voice call</div>
-                            </div>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                      <button
+                        type="button"
+                        disabled={!isOnline}
+                        onClick={() =>
+                          onStartCall({
+                            conversationId: selectedConv.id,
+                            callee: otherParticipant,
+                            mode: 'video',
+                          })
+                        }
+                        aria-label={`Video call ${otherParticipant.name}`}
+                        title={isOnline ? 'Video Call' : 'Reconnect to place a call'}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] disabled:opacity-40 transition-colors cursor-pointer"
+                      >
+                        <Video className="h-[21px] w-[21px]" />
+                      </button>
+                    </>
                   )}
 
-                  <div className="relative">
+                  <div ref={headerMenuRef} className="relative">
                     <button
                       type="button"
-                      onClick={() => {
-                        setCallMenuOpen(false);
-                        setHeaderMenuOpen((v) => !v);
-                      }}
+                      onClick={() => setHeaderMenuOpen((v) => !v)}
                       aria-label="Conversation options"
                       className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
                     >
                       <MoreVertical className="h-5 w-5" />
                     </button>
-                  {headerMenuOpen && (
-                    <div className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs">
-                      {otherParticipant.channelId && (
+                    {headerMenuOpen && (
+                      <div className="absolute right-0 top-11 z-40 w-56 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs">
                         <button
                           type="button"
                           onClick={() => {
                             setHeaderMenuOpen(false);
-                            onOpenChannel(otherParticipant.channelId!);
+                            setChatInfoOpen(true);
                           }}
                           className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
                         >
-                          <UserIcon className="h-4 w-4 text-[var(--ink-medium)]" />
-                          <span>View Profile</span>
+                          <Info className="h-4 w-4 text-[#155EEF] dark:text-[#00CFE8]" />
+                          <span className="font-semibold">Chat Details & Media</span>
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderMenuOpen(false);
-                          void toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() =>
-                            showToast(isMuted ? 'Notifications unmuted.' : 'Conversation muted.')
-                          );
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                      >
-                        {isMuted ? <Bell className="h-4 w-4 text-[var(--ink-medium)]" /> : <BellOff className="h-4 w-4 text-[var(--ink-medium)]" />}
-                        <span>{isMuted ? 'Unmute Notifications' : 'Mute Notifications'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleOpenPrivacyModal}
-                        className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
-                      >
-                        <Shield className="h-4 w-4 text-[var(--ink-medium)]" />
-                        <span>Privacy Controls</span>
-                      </button>
-                      <div className="my-1 border-t border-[var(--border-subtle)]" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderMenuOpen(false);
-                          setReportTarget({
-                            id: otherParticipant.uid,
-                            type: 'user',
-                            label: otherParticipant.name,
-                          });
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer"
-                      >
-                        <Flag className="h-4 w-4" />
-                        <span>Report User</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderMenuOpen(false);
-                          if (isOtherBlocked) {
-                            void unblockUserDm(currentUser.uid, otherParticipant.uid).then(() =>
-                              showToast(`Unblocked ${otherParticipant.name}.`)
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setInChatSearchOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                        >
+                          <Search className="h-4 w-4 text-[var(--ink-medium)]" />
+                          <span>Search in Conversation</span>
+                        </button>
+                        {otherParticipant.channelId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHeaderMenuOpen(false);
+                              onOpenChannel(otherParticipant.channelId!);
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                          >
+                            <UserIcon className="h-4 w-4 text-[var(--ink-medium)]" />
+                            <span>View Profile</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            void toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() =>
+                              showToast(isMuted ? 'Notifications unmuted.' : 'Conversation muted.')
                             );
-                          } else {
-                            void blockUserDm(currentUser.uid, otherParticipant.uid).then(() =>
-                              showToast(`Blocked ${otherParticipant.name}.`)
-                            );
-                          }
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer"
-                      >
-                        <Ban className="h-4 w-4" />
-                        <span>{isOtherBlocked ? 'Unblock User' : 'Block User'}</span>
-                      </button>
-                    </div>
-                  )}
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                        >
+                          {isMuted ? <Bell className="h-4 w-4 text-[var(--ink-medium)]" /> : <BellOff className="h-4 w-4 text-[var(--ink-medium)]" />}
+                          <span>{isMuted ? 'Unmute Notifications' : 'Mute Notifications'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenPrivacyModal}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                        >
+                          <Shield className="h-4 w-4 text-[var(--ink-medium)]" />
+                          <span>Privacy Controls</span>
+                        </button>
+                        <div className="my-1 border-t border-[var(--border-subtle)]" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setSafetyConfirm({
+                              action: isOtherRestricted ? 'unrestrict' : 'restrict',
+                              uid: otherParticipant.uid,
+                              name: otherParticipant.name,
+                            });
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-[var(--ink)] cursor-pointer"
+                        >
+                          <UserMinus className="h-4 w-4 text-amber-500" />
+                          <span>{isOtherRestricted ? 'Unrestrict User' : 'Restrict User'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setReportTarget({
+                              id: otherParticipant.uid,
+                              type: 'user',
+                              label: otherParticipant.name,
+                            });
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[var(--card-hover)] text-amber-600 dark:text-amber-400 cursor-pointer"
+                        >
+                          <Flag className="h-4 w-4" />
+                          <span>Report User</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setSafetyConfirm({
+                              action: isOtherBlocked ? 'unblock' : 'block',
+                              uid: otherParticipant.uid,
+                              name: otherParticipant.name,
+                            });
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 cursor-pointer"
+                        >
+                          <Ban className="h-4 w-4" />
+                          <span>{isOtherBlocked ? 'Unblock User' : 'Block User'}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
+
+              {/* Collapsible In-Chat Search Bar */}
+              {inChatSearchOpen && (
+                <div className="flex items-center gap-2 px-3 sm:px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface)] shrink-0">
+                  <Search className="h-4 w-4 text-[var(--ink-medium)] shrink-0" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={inChatSearchQuery}
+                    onChange={(e) => {
+                      setInChatSearchQuery(e.target.value);
+                      setInChatSearchIdx(0);
+                    }}
+                    placeholder="Find in conversation..."
+                    className="flex-1 min-w-0 bg-transparent text-xs text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:outline-none"
+                  />
+                  {inChatSearchQuery.trim() && (
+                    <span className="text-[11px] font-semibold text-[var(--ink-medium)] shrink-0">
+                      {searchMatches.length === 0
+                        ? '0/0'
+                        : `${Math.min(inChatSearchIdx + 1, searchMatches.length)}/${searchMatches.length}`}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={searchMatches.length === 0}
+                    onClick={() => jumpToMatch(inChatSearchIdx - 1)}
+                    aria-label="Previous match"
+                    className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--card-hover)] disabled:opacity-35 cursor-pointer"
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={searchMatches.length === 0}
+                    onClick={() => jumpToMatch(inChatSearchIdx + 1)}
+                    aria-label="Next match"
+                    className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--card-hover)] disabled:opacity-35 cursor-pointer"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInChatSearchOpen(false);
+                      setInChatSearchQuery('');
+                    }}
+                    aria-label="Close search"
+                    className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[var(--card-hover)] cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Subtle Disappearing Preview Banner */}
+              {disappearingMode !== 'off' && (
+                <div className="flex items-center justify-center gap-1.5 px-3 py-1 bg-[#713BFF]/8 border-b border-[#713BFF]/15 text-[10px] font-semibold text-[#713BFF] dark:text-[#00CFE8]">
+                  <span>Disappearing preview: {disappearingMode} (local preference only)</span>
+                </div>
+              )}
 
               {/* Message Request Banner */}
               {isIncomingRequest && (
@@ -1109,9 +1568,10 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     <button
                       type="button"
                       onClick={() =>
-                        void blockUserDm(currentUser.uid, otherParticipant.uid).then(() => {
-                          setSelectedConvId(null);
-                          showToast(`Blocked ${otherParticipant.name}.`);
+                        setSafetyConfirm({
+                          action: 'block',
+                          uid: otherParticipant.uid,
+                          name: otherParticipant.name,
                         })
                       }
                       className="rounded-full border border-rose-500/40 px-3.5 py-1.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
@@ -1139,174 +1599,329 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Loading conversation...
                   </div>
-                ) : combinedMessages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-center space-y-2">
-                    <img
-                      src={otherParticipant.avatar || DEFAULT_AVATAR_URL}
-                      alt={otherParticipant.name}
-                      referrerPolicy="no-referrer"
-                      className="h-16 w-16 rounded-full object-cover bg-[var(--thumb-bg)]"
-                    />
-                    <div className="font-bold text-sm text-[var(--ink)]">{otherParticipant.name}</div>
+                ) : timelineItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-14 text-center space-y-3">
+                    <div className="rounded-full p-[3px] bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8]">
+                      <img
+                        src={otherParticipant.avatar || DEFAULT_AVATAR_URL}
+                        alt={otherParticipant.name}
+                        referrerPolicy="no-referrer"
+                        className="h-20 w-20 rounded-full object-cover bg-[var(--thumb-bg)] ring-2 ring-[var(--bg)]"
+                      />
+                    </div>
+                    <div>
+                      <div className="font-display font-extrabold text-base text-[var(--ink)]">
+                        {otherParticipant.name}
+                      </div>
+                      {otherParticipant.handle && (
+                        <div className="text-xs text-[var(--ink-medium)]">{otherParticipant.handle}</div>
+                      )}
+                    </div>
                     <p className="text-xs text-[var(--ink-medium)] max-w-xs">
-                      No messages yet. Say hi or share a VIO video or Reel!
+                      Say hi, send a photo or voice note, or share a VIO video or Reel!
                     </p>
+                    {otherParticipant.channelId && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenChannel(otherParticipant.channelId!)}
+                        className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
+                      >
+                        View Profile
+                      </button>
+                    )}
                   </div>
                 ) : (
-                  combinedMessages.map((msg, idx) => {
+                  timelineItems.map((item, idx) => {
+                    const prevItem = idx > 0 ? timelineItems[idx - 1] : null;
+                    const nextItem = idx < timelineItems.length - 1 ? timelineItems[idx + 1] : null;
+                    const showDate = shouldShowDateSeparator(prevItem?.createdAt, item.createdAt);
+
+                    if (item.kind === 'call') {
+                      const callMeta = formatCallCardMeta(item.call, currentUser.uid);
+                      const isMineCall = item.call.callerId === currentUser.uid;
+                      return (
+                        <React.Fragment key={item.id}>
+                          {showDate && (
+                            <div className="flex justify-center my-3">
+                              <span className="rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] px-3 py-1 text-[10px] font-semibold text-[var(--ink-medium)]">
+                                {formatDateSeparator(item.createdAt)}
+                              </span>
+                            </div>
+                          )}
+                          <div className={`flex ${isMineCall ? 'justify-end' : 'justify-start'} my-1`}>
+                            <div
+                              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 max-w-[82%] sm:max-w-[300px] shadow-xs ${
+                                callMeta.isMissed
+                                  ? 'border-rose-500/30 bg-rose-500/8'
+                                  : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)]'
+                              }`}
+                            >
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                                  callMeta.isMissed
+                                    ? 'bg-rose-500/15 text-rose-500'
+                                    : 'bg-gradient-to-br from-[#155EEF]/15 to-[#713BFF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                                }`}
+                              >
+                                {callMeta.mode === 'video' ? (
+                                  <Video className="h-4 w-4" />
+                                ) : callMeta.isMissed ? (
+                                  <PhoneMissed className="h-4 w-4" />
+                                ) : isMineCall ? (
+                                  <PhoneOutgoing className="h-4 w-4" />
+                                ) : (
+                                  <PhoneIncoming className="h-4 w-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-[var(--ink)] truncate">
+                                  {callMeta.title}
+                                </div>
+                                <div className="text-[11px] text-[var(--ink-medium)] flex items-center gap-1.5">
+                                  <span>{callMeta.subtitle}</span>
+                                  <span>·</span>
+                                  <span>{formatBubbleTime(item.createdAt)}</span>
+                                </div>
+                              </div>
+                              {callMeta.canCallBack && onStartCall && !isOtherBlocked && !isIncomingRequest && (
+                                <button
+                                  type="button"
+                                  disabled={!isOnline}
+                                  onClick={() =>
+                                    onStartCall({
+                                      conversationId: selectedConv.id,
+                                      callee: otherParticipant,
+                                      mode: callMeta.mode,
+                                    })
+                                  }
+                                  className="shrink-0 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1 text-[10px] font-bold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                                >
+                                  Call back
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </React.Fragment>
+                      );
+                    }
+
+                    const msg = item.message;
                     const isMine = msg.senderId === currentUser.uid;
+                    const isLastInGroup =
+                      !nextItem ||
+                      nextItem.kind !== 'message' ||
+                      nextItem.message.senderId !== msg.senderId ||
+                      nextItem.createdAt - msg.createdAt > 5 * 60_000;
+                    const isFirstInGroup =
+                      !prevItem ||
+                      prevItem.kind !== 'message' ||
+                      prevItem.message.senderId !== msg.senderId ||
+                      msg.createdAt - prevItem.createdAt > 5 * 60_000 ||
+                      showDate;
                     const isLastMine =
                       isMine &&
-                      !combinedMessages.slice(idx + 1).some((later) => later.senderId === currentUser.uid);
+                      !combinedMessages
+                        .slice(combinedMessages.findIndex((m) => m.id === msg.id) + 1)
+                        .some((later) => later.senderId === currentUser.uid);
                     const delivery = deriveMessageDeliveryState(msg, selectedConv, currentUser.uid);
                     const reactionsList = Object.entries(msg.reactions || {});
                     const myReaction = msg.reactions?.[currentUser.uid];
                     const showActions = activeActionMsgId === msg.id;
+                    const isSearchMatch = searchMatches.includes(msg.id);
+                    const isCurrentSearchMatch = searchMatches[inChatSearchIdx] === msg.id;
+                    const isBigEmoji =
+                      !msg.unsent &&
+                      msg.type === 'text' &&
+                      !msg.replyTo &&
+                      isSingleEmojiMessage(msg.text);
+                    const bubbleRadius = isMine
+                      ? `rounded-[22px] ${!isFirstInGroup ? 'rounded-tr-md' : ''} ${!isLastInGroup ? 'rounded-br-md' : ''}`
+                      : `rounded-[22px] ${!isFirstInGroup ? 'rounded-tl-md' : ''} ${!isLastInGroup ? 'rounded-bl-md' : ''}`;
 
                     return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                      >
-                        <div className={`group flex items-end gap-2 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
-                          {!isMine && (
-                            <img
-                              src={otherParticipant.avatar || DEFAULT_AVATAR_URL}
-                              alt={otherParticipant.name}
-                              referrerPolicy="no-referrer"
-                              className="h-7 w-7 rounded-full object-cover shrink-0 bg-[var(--thumb-bg)]"
-                            />
-                          )}
-
-                          <div className="relative space-y-1">
-                            {/* Reply quote */}
-                            {!msg.unsent && msg.replyTo && (
-                              <div
-                                className={`rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-1.5 text-[11px] text-[var(--ink-medium)] ${
-                                  isMine ? 'ml-auto' : ''
-                                }`}
-                              >
-                                <div className="font-semibold text-[var(--ink)]">
-                                  Replying to {msg.replyTo.senderName}
-                                </div>
-                                <div className="truncate max-w-[240px]">
-                                  {msg.replyTo.text || msg.replyTo.type}
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Bubble */}
-                            <div
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (!msg.unsent) setActiveActionMsgId(showActions ? null : msg.id);
-                              }}
-                              className={`rounded-2xl overflow-hidden transition-all cursor-pointer ${
-                                msg.unsent
-                                  ? 'border border-dashed border-[var(--ink-faint)] bg-transparent px-3.5 py-2 text-xs italic text-[var(--ink-medium)]'
-                                  : isMine
-                                  ? 'bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white shadow-sm'
-                                  : 'bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--ink)]'
-                              }`}
-                            >
-                              {msg.unsent ? (
-                                <span>Message unsent</span>
+                      <React.Fragment key={item.id}>
+                        {showDate && (
+                          <div className="flex justify-center my-3">
+                            <span className="rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] px-3 py-1 text-[10px] font-semibold text-[var(--ink-medium)]">
+                              {formatDateSeparator(msg.createdAt)}
+                            </span>
+                          </div>
+                        )}
+                        <div
+                          ref={(el) => {
+                            if (el) msgRefsMap.current.set(msg.id, el);
+                            else msgRefsMap.current.delete(msg.id);
+                          }}
+                          className={`flex flex-col ${isMine ? 'items-end' : 'items-start'} ${
+                            isFirstInGroup ? 'mt-2.5' : 'mt-0.5'
+                          }`}
+                        >
+                          <div className={`group flex items-end gap-2 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
+                            {!isMine && (
+                              isLastInGroup ? (
+                                <img
+                                  src={otherParticipant.avatar || DEFAULT_AVATAR_URL}
+                                  alt={otherParticipant.name}
+                                  referrerPolicy="no-referrer"
+                                  className="h-7 w-7 rounded-full object-cover shrink-0 bg-[var(--thumb-bg)]"
+                                />
                               ) : (
-                                <>
-                                  {msg.type === 'image' && msg.mediaUrl && (
-                                    <img
-                                      src={msg.mediaUrl}
-                                      alt={msg.mediaName || 'Shared photo'}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setLightboxMedia({ url: msg.mediaUrl!, kind: 'image' });
-                                      }}
-                                      className="max-h-72 w-full object-cover"
-                                    />
-                                  )}
-
-                                  {msg.type === 'video' && msg.mediaUrl && (
-                                    <video
-                                      src={msg.mediaUrl}
-                                      controls
-                                      playsInline
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="max-h-72 w-full bg-black"
-                                    />
-                                  )}
-
-                                  {(msg.type === 'video_share' || msg.type === 'reel_share') &&
-                                    msg.sharedContent && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (msg.sharedContent!.kind === 'reel') {
-                                            onPlayReel(msg.sharedContent!.id);
-                                          } else {
-                                            onPlayVideo(msg.sharedContent!.id);
-                                          }
-                                        }}
-                                        className="block w-full min-w-[220px] max-w-[280px] text-left bg-black/15 hover:bg-black/25 transition-colors cursor-pointer"
-                                      >
-                                        <div className="relative aspect-video bg-black/40 overflow-hidden">
-                                          {msg.sharedContent.poster && (
-                                            <img
-                                              src={msg.sharedContent.poster}
-                                              alt={msg.sharedContent.title}
-                                              className="h-full w-full object-cover"
-                                            />
-                                          )}
-                                          <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#080D1C] shadow-lg">
-                                              <Play className="h-4.5 w-4.5 fill-current ml-0.5" />
-                                            </div>
-                                          </div>
-                                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                            {msg.sharedContent.kind === 'reel' ? (
-                                              <>
-                                                <Sparkles className="h-2.5 w-2.5" /> Reel
-                                              </>
-                                            ) : (
-                                              <>
-                                                <Film className="h-2.5 w-2.5" /> Video
-                                              </>
-                                            )}
-                                          </span>
-                                        </div>
-                                        <div className="px-3 py-2">
-                                          <div className="text-xs font-bold line-clamp-2">
-                                            {msg.sharedContent.title}
-                                          </div>
-                                          <div className="text-[11px] opacity-80 truncate mt-0.5">
-                                            {msg.sharedContent.channelName}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    )}
-
-                                  {msg.text && (
-                                    <div className="px-3.5 py-2 text-sm whitespace-pre-wrap break-words leading-snug">
-                                      {msg.text}
-                                    </div>
-                                  )}
-                                </>
-                              )}
-                            </div>
-
-                            {/* Reaction pills */}
-                            {reactionsList.length > 0 && !msg.unsent && (
-                              <div className={`flex gap-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
-                                {reactionsList.map(([uid, emoji]) => (
-                                  <span
-                                    key={uid}
-                                    className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-xs shadow-xs"
-                                  >
-                                    {emoji}
-                                  </span>
-                                ))}
-                              </div>
+                                <div className="h-7 w-7 shrink-0" />
+                              )
                             )}
+
+                            <div className="relative space-y-0.5">
+                              {/* Reply quote */}
+                              {!msg.unsent && msg.replyTo && (
+                                <div
+                                  className={`rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-1.5 text-[11px] text-[var(--ink-medium)] ${
+                                    isMine ? 'ml-auto' : ''
+                                  }`}
+                                >
+                                  <div className="font-semibold text-[var(--ink)]">
+                                    Replying to {msg.replyTo.senderName}
+                                  </div>
+                                  <div className="truncate max-w-[240px]">
+                                    {msg.replyTo.text || msg.replyTo.type}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Bubble */}
+                              <div className="relative">
+                                <div
+                                  onClick={(e) => handleBubbleTap(e, msg)}
+                                  onTouchStart={() => handleBubbleTouchStart(msg)}
+                                  onTouchEnd={handleBubbleTouchEnd}
+                                  onTouchMove={handleBubbleTouchEnd}
+                                  className={`overflow-hidden transition-all select-none sm:select-text cursor-pointer ${
+                                    isBigEmoji
+                                      ? 'bg-transparent px-1 py-0.5'
+                                      : msg.unsent
+                                      ? `${bubbleRadius} border border-dashed border-[var(--ink-faint)] bg-transparent px-3.5 py-2 text-xs italic text-[var(--ink-medium)]`
+                                      : isMine
+                                      ? `${bubbleRadius} ${activeTheme.gradientClass} shadow-sm`
+                                      : `${bubbleRadius} bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--ink)]`
+                                  } ${
+                                    isCurrentSearchMatch
+                                      ? 'ring-2 ring-[#00CFE8]'
+                                      : isSearchMatch
+                                      ? 'ring-1 ring-[#155EEF]/60'
+                                      : ''
+                                  }`}
+                                >
+                                  {msg.unsent ? (
+                                    <span>Message unsent</span>
+                                  ) : (
+                                    <>
+                                      {msg.type === 'image' && msg.mediaUrl && (
+                                        <img
+                                          src={msg.mediaUrl}
+                                          alt={msg.mediaName || 'Shared photo'}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setLightboxMedia({ url: msg.mediaUrl!, kind: 'image' });
+                                          }}
+                                          className="max-h-72 w-full object-cover"
+                                        />
+                                      )}
+
+                                      {msg.type === 'video' && msg.mediaUrl && (
+                                        <video
+                                          src={msg.mediaUrl}
+                                          controls
+                                          playsInline
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="max-h-72 w-full bg-black"
+                                        />
+                                      )}
+
+                                      {(msg.type === 'video_share' || msg.type === 'reel_share') &&
+                                        msg.sharedContent && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              if (msg.sharedContent!.kind === 'reel') {
+                                                onPlayReel(msg.sharedContent!.id);
+                                              } else {
+                                                onPlayVideo(msg.sharedContent!.id);
+                                              }
+                                            }}
+                                            className="block w-full min-w-[220px] max-w-[280px] text-left bg-black/15 hover:bg-black/25 transition-colors cursor-pointer"
+                                          >
+                                            <div className="relative aspect-video bg-black/40 overflow-hidden">
+                                              {msg.sharedContent.poster && (
+                                                <img
+                                                  src={msg.sharedContent.poster}
+                                                  alt={msg.sharedContent.title}
+                                                  className="h-full w-full object-cover"
+                                                />
+                                              )}
+                                              <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#080D1C] shadow-lg">
+                                                  <Play className="h-4.5 w-4.5 fill-current ml-0.5" />
+                                                </div>
+                                              </div>
+                                              <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                                {msg.sharedContent.kind === 'reel' ? (
+                                                  <>
+                                                    <Sparkles className="h-2.5 w-2.5" /> Reel
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Film className="h-2.5 w-2.5" /> Video
+                                                  </>
+                                                )}
+                                              </span>
+                                            </div>
+                                            <div className="px-3 py-2">
+                                              <div className="text-xs font-bold line-clamp-2">
+                                                {msg.sharedContent.title}
+                                              </div>
+                                              <div className="text-[11px] opacity-80 truncate mt-0.5">
+                                                {msg.sharedContent.channelName}
+                                              </div>
+                                            </div>
+                                          </button>
+                                        )}
+
+                                      {msg.text && (
+                                        <div
+                                          className={
+                                            isBigEmoji
+                                              ? 'text-4xl leading-none py-1'
+                                              : 'px-3.5 py-2 text-sm whitespace-pre-wrap break-words leading-snug'
+                                          }
+                                        >
+                                          {msg.text}
+                                        </div>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+
+                                {/* Double-tap floating heart burst */}
+                                {heartBurstMsgId === msg.id && (
+                                  <span className="pointer-events-none absolute left-1/2 top-1/2 z-20 vio-heart-pop">
+                                    <Heart className="h-12 w-12 fill-rose-500 text-rose-500 drop-shadow-xl" />
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Reaction pills (overlapping bottom edge) */}
+                              {reactionsList.length > 0 && !msg.unsent && (
+                                <div className={`flex gap-1 -mt-2 relative z-10 px-2 ${isMine ? 'justify-end' : 'justify-start'}`}>
+                                  {reactionsList.map(([uid, emoji]) => (
+                                    <span
+                                      key={uid}
+                                      className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-xs shadow-sm"
+                                    >
+                                      {emoji}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
 
                             {/* Floating action bar */}
                             {showActions && !msg.unsent && (
@@ -1413,50 +2028,53 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Time + receipt indicator */}
-                        <div
-                          className={`mt-0.5 flex items-center gap-1 text-[10px] text-[var(--ink-medium)] px-1 ${
-                            !isMine ? 'ml-9' : ''
-                          }`}
-                        >
-                          <span>{formatBubbleTime(msg.createdAt)}</span>
-                          {isMine && delivery === 'failed' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void executeSend({
-                                  type: msg.type,
-                                  text: msg.text,
-                                  mediaUrl: msg.mediaUrl,
-                                  mediaMimeType: msg.mediaMimeType,
-                                  mediaName: msg.mediaName,
-                                  sharedContent: msg.sharedContent,
-                                  retryClientId: msg.clientId,
-                                })
-                              }
-                              className="font-bold text-rose-500 underline cursor-pointer"
-                            >
-                              Failed · Retry
-                            </button>
-                          )}
-                          {isMine && delivery === 'sending' && <span>Sending...</span>}
-                          {isLastMine && delivery === 'seen' && (
-                            <span className="inline-flex items-center gap-0.5 text-[#00CFE8] font-semibold">
-                              <CheckCheck className="h-3 w-3" /> Seen
-                            </span>
-                          )}
-                          {isLastMine && delivery === 'delivered' && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <CheckCheck className="h-3 w-3" /> Delivered
-                            </span>
-                          )}
-                          {isLastMine && delivery === 'sent' && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <Check className="h-3 w-3" /> Sent
-                            </span>
-                          )}
-                        </div>
+                        {/* Time + receipt indicator (only on last in group, failed, sending, or latest mine) */}
+                        {(isLastInGroup || isLastMine || delivery === 'failed' || delivery === 'sending') && (
+                          <div
+                            className={`mt-0.5 flex items-center gap-1 text-[10px] text-[var(--ink-medium)] px-1 ${
+                              !isMine ? 'ml-9' : ''
+                            }`}
+                          >
+                            <span>{formatBubbleTime(msg.createdAt)}</span>
+                            {isMine && delivery === 'failed' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void executeSend({
+                                    type: msg.type,
+                                    text: msg.text,
+                                    mediaUrl: msg.mediaUrl,
+                                    mediaMimeType: msg.mediaMimeType,
+                                    mediaName: msg.mediaName,
+                                    sharedContent: msg.sharedContent,
+                                    retryClientId: msg.clientId,
+                                  })
+                                }
+                                className="font-bold text-rose-500 underline cursor-pointer"
+                              >
+                                Failed · Retry
+                              </button>
+                            )}
+                            {isMine && delivery === 'sending' && <span>Sending...</span>}
+                            {isLastMine && delivery === 'seen' && (
+                              <span className="inline-flex items-center gap-0.5 text-[#00CFE8] font-semibold">
+                                <CheckCheck className="h-3 w-3" /> Seen
+                              </span>
+                            )}
+                            {isLastMine && delivery === 'delivered' && (
+                              <span className="inline-flex items-center gap-0.5">
+                                <CheckCheck className="h-3 w-3" /> Delivered
+                              </span>
+                            )}
+                            {isLastMine && delivery === 'sent' && (
+                              <span className="inline-flex items-center gap-0.5">
+                                <Check className="h-3 w-3" /> Sent
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
+                    </React.Fragment>
                     );
                   })
                 )}
@@ -1512,10 +2130,10 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 sm:px-4 py-2.5 space-y-2 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+                <div className="border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 sm:px-4 py-2 space-y-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shrink-0">
                   {/* Reply bar */}
                   {replyTarget && (
-                    <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface)] px-3 py-1.5 text-xs">
                       <div className="min-w-0">
                         <div className="font-semibold text-[#155EEF] dark:text-[#00CFE8]">
                           Replying to {replyTarget.senderName}
@@ -1532,19 +2150,99 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     </div>
                   )}
 
-                  {/* Emoji picker */}
+                  {/* Emoji & Stickers picker */}
                   {showEmojiPicker && (
-                    <div className="grid grid-cols-8 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-2">
-                      {DM_EMOJI_PICKER_LIST.map((emoji) => (
+                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-2 space-y-2">
+                      <div className="flex gap-1 border-b border-[var(--border-subtle)] pb-1.5">
                         <button
-                          key={emoji}
                           type="button"
-                          onClick={() => setDraft((prev) => (prev + emoji).slice(0, DM_MAX_TEXT_LENGTH))}
-                          className="h-8 rounded-lg text-lg hover:bg-[var(--card-hover)] cursor-pointer"
+                          onClick={() => setEmojiTab('emoji')}
+                          className={`rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
+                            emojiTab === 'emoji'
+                              ? 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                              : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                          }`}
                         >
-                          {emoji}
+                          Emoji
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => setEmojiTab('stickers')}
+                          className={`rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
+                            emojiTab === 'stickers'
+                              ? 'bg-[#713BFF]/15 text-[#713BFF] dark:text-[#00CFE8]'
+                              : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          Stickers
+                        </button>
+                      </div>
+                      {emojiTab === 'emoji' ? (
+                        <div className="grid grid-cols-8 gap-1">
+                          {DM_EMOJI_PICKER_LIST.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => setDraft((prev) => (prev + emoji).slice(0, DM_MAX_TEXT_LENGTH))}
+                              className="h-8 rounded-lg text-lg hover:bg-[var(--card-hover)] cursor-pointer"
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-8 gap-1">
+                          {DM_STICKER_LIST.map((sticker) => (
+                            <button
+                              key={sticker}
+                              type="button"
+                              onClick={() => {
+                                setShowEmojiPicker(false);
+                                void executeSend({ type: 'text', text: sticker });
+                              }}
+                              className="h-10 rounded-xl text-2xl hover:bg-[var(--card-hover)] transition-transform hover:scale-110 cursor-pointer"
+                            >
+                              {sticker}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Recorded voice note preview */}
+                  {recordedVoiceUrl && !isRecording && (
+                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <audio src={recordedVoiceUrl} controls className="h-8 flex-1 min-w-0" />
+                        <span className="text-[11px] font-mono text-[var(--ink-medium)] shrink-0">
+                          {formatRecordingSeconds(recordedVoiceDuration)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleDiscardVoiceRecording}
+                          aria-label="Discard voice recording"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            showToast(
+                              'Voice note preview ready, but cloud audio upload requires enabling audio rules in Firebase Storage.',
+                              'error'
+                            );
+                          }}
+                          aria-label="Send voice note"
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${activeTheme.gradientClass} cursor-pointer`}
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-[10px] text-[var(--ink-medium)]">
+                        Local preview only — voice message upload will activate once Firebase Storage allows audio files.
+                      </p>
                     </div>
                   )}
 
@@ -1555,62 +2253,177 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     onChange={(e) => void handleMediaSelected(e)}
                     className="hidden"
                   />
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    capture="environment"
+                    onChange={(e) => void handleMediaSelected(e)}
+                    className="hidden"
+                  />
 
-                  <div className="flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] bg-[var(--surface)] px-2 py-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowEmojiPicker((v) => !v)}
-                      title="Emoji"
-                      aria-label="Toggle emoji picker"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      <Smile className="h-5 w-5" />
-                    </button>
+                  {/* Instagram-style Rounded Pill Composer */}
+                  {isRecording ? (
+                    <div className="flex items-center gap-2 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                      <span className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono shrink-0">
+                        {formatRecordingSeconds(recordingSeconds)}
+                      </span>
+                      <div className="flex-1 flex items-center gap-0.5 overflow-hidden px-1">
+                        {Array.from({ length: 18 }).map((_, i) => (
+                          <span
+                            key={i}
+                            className="flex-1 h-3 rounded-full bg-rose-500/50 animate-pulse"
+                            style={{ animationDelay: `${(i % 6) * 110}ms` }}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleDiscardVoiceRecording}
+                        aria-label="Cancel recording"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleStopVoiceRecording}
+                        aria-label="Stop recording"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-end gap-1 rounded-[26px] border border-[var(--ink-faint)] bg-[var(--surface)] px-1.5 py-1.5 focus-within:border-[#155EEF]/55 transition-colors">
+                      {/* Camera shortcut */}
+                      <button
+                        type="button"
+                        onClick={() => cameraInputRef.current?.click()}
+                        title="Camera"
+                        aria-label="Open camera"
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${activeTheme.gradientClass} hover:brightness-110 transition-all cursor-pointer`}
+                      >
+                        <Camera className="h-4.5 w-4.5" />
+                      </button>
 
-                    <input
-                      type="text"
-                      value={draft}
-                      onChange={(e) => handleDraftChange(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          void handleSendText();
-                        }
-                      }}
-                      placeholder="Message..."
-                      className="flex-1 min-w-0 bg-transparent px-1.5 py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:outline-none"
-                    />
+                      {/* Auto-growing Message Input */}
+                      <textarea
+                        ref={composerRef}
+                        rows={1}
+                        value={draft}
+                        onChange={(e) => handleDraftChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            void handleSendText();
+                          }
+                        }}
+                        placeholder="Message..."
+                        className="flex-1 min-w-0 max-h-[110px] resize-none bg-transparent px-2 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:outline-none leading-snug"
+                      />
 
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      title="Attach photo or video"
-                      aria-label="Attach photo or video"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      <ImageIcon className="h-5 w-5" />
-                    </button>
+                      {draft.trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleSendText()}
+                          aria-label="Send message"
+                          className={`flex h-9 px-3.5 shrink-0 items-center justify-center gap-1 rounded-full ${activeTheme.gradientClass} text-xs font-bold hover:brightness-110 transition-all cursor-pointer`}
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleStartVoiceRecording()}
+                            title="Record voice note"
+                            aria-label="Record voice note"
+                            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            <Mic className="h-5 w-5" />
+                          </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowSharePicker(true)}
-                      title="Share VIO Video or Reel"
-                      aria-label="Share VIO Video or Reel"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[#713BFF] cursor-pointer"
-                    >
-                      <Film className="h-5 w-5" />
-                    </button>
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            title="Gallery"
+                            aria-label="Attach photo or video"
+                            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            <ImageIcon className="h-5 w-5" />
+                          </button>
 
-                    <button
-                      type="button"
-                      onClick={() => void handleSendText()}
-                      disabled={!draft.trim()}
-                      aria-label="Send message"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white hover:brightness-110 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-default"
-                    >
-                      <Send className="h-4 w-4" />
-                    </button>
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAttachMenu(false);
+                              setShowEmojiPicker((v) => !v);
+                            }}
+                            title="Emoji and stickers"
+                            aria-label="Toggle emoji and stickers"
+                            className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            <Smile className="h-5 w-5" />
+                          </button>
+
+                          <div ref={attachMenuRef} className="relative">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowEmojiPicker(false);
+                                setShowAttachMenu((v) => !v);
+                              }}
+                              title="More attachments"
+                              aria-label="More attachment options"
+                              className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
+                            >
+                              <Plus className={`h-5 w-5 transition-transform ${showAttachMenu ? 'rotate-45' : ''}`} />
+                            </button>
+
+                            {showAttachMenu && (
+                              <div className="absolute right-0 bottom-11 z-40 w-52 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5 shadow-2xl text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAttachMenu(false);
+                                    setShowSharePicker(true);
+                                  }}
+                                  className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                                >
+                                  <Film className="h-4 w-4 text-[#713BFF]" />
+                                  <span className="font-semibold">Share VIO Video / Reel</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAttachMenu(false);
+                                    fileInputRef.current?.click();
+                                  }}
+                                  className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                                >
+                                  <ImageIcon className="h-4 w-4 text-[#155EEF]" />
+                                  <span className="font-semibold">Upload Photo or Video</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAttachMenu(false);
+                                    cameraInputRef.current?.click();
+                                  }}
+                                  className="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-[var(--card-hover)] cursor-pointer"
+                                >
+                                  <Camera className="h-4 w-4 text-[#00CFE8]" />
+                                  <span className="font-semibold">Take Photo or Video</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -2001,6 +2814,132 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 className="rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
               >
                 {submittingReport ? 'Submitting...' : 'Submit Report'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CHAT INFO & SETTINGS DRAWER */}
+      {selectedConv && otherParticipant && (
+        <DmChatInfoDrawer
+          open={chatInfoOpen}
+          onClose={() => setChatInfoOpen(false)}
+          participant={otherParticipant}
+          peerOnline={peerStatus.online}
+          peerStatusText={peerStatus.text}
+          isMuted={isMuted}
+          isRestricted={isOtherRestricted}
+          isBlocked={isOtherBlocked}
+          canCall={Boolean(onStartCall && isOnline && !isOtherBlocked && !isIncomingRequest)}
+          themeId={chatThemeId}
+          disappearingMode={disappearingMode}
+          messages={combinedMessages}
+          onSelectTheme={handleSelectTheme}
+          onSelectDisappearing={handleSelectDisappearing}
+          onViewProfile={() => {
+            if (otherParticipant.channelId) onOpenChannel(otherParticipant.channelId);
+          }}
+          onStartSearch={() => setInChatSearchOpen(true)}
+          onToggleMute={() => {
+            void toggleMuteConversation(selectedConv.id, currentUser.uid, !isMuted).then(() =>
+              showToast(isMuted ? 'Notifications unmuted.' : 'Conversation muted.')
+            );
+          }}
+          onOpenPrivacyControls={handleOpenPrivacyModal}
+          onRequestRestrict={() =>
+            setSafetyConfirm({
+              action: isOtherRestricted ? 'unrestrict' : 'restrict',
+              uid: otherParticipant.uid,
+              name: otherParticipant.name,
+            })
+          }
+          onRequestBlock={() =>
+            setSafetyConfirm({
+              action: isOtherBlocked ? 'unblock' : 'block',
+              uid: otherParticipant.uid,
+              name: otherParticipant.name,
+            })
+          }
+          onRequestReport={() =>
+            setReportTarget({
+              id: otherParticipant.uid,
+              type: 'user',
+              label: otherParticipant.name,
+            })
+          }
+          onStartCall={
+            onStartCall
+              ? (mode) =>
+                  onStartCall({
+                    conversationId: selectedConv.id,
+                    callee: otherParticipant,
+                    mode,
+                  })
+              : undefined
+          }
+          onOpenImage={(url) => setLightboxMedia({ url, kind: 'image' })}
+          onPlayVideo={onPlayVideo}
+          onPlayReel={onPlayReel}
+        />
+      )}
+
+      {/* SAFETY CONFIRMATION DIALOG (Restrict / Block / Unblock / Unrestrict) */}
+      {safetyConfirm && (
+        <div
+          onClick={() => setSafetyConfirm(null)}
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 shadow-2xl space-y-4"
+          >
+            <h3 className="font-display text-base font-bold text-[var(--ink)]">
+              {safetyConfirm.action === 'restrict'
+                ? `Restrict ${safetyConfirm.name}?`
+                : safetyConfirm.action === 'unrestrict'
+                ? `Unrestrict ${safetyConfirm.name}?`
+                : safetyConfirm.action === 'block'
+                ? `Block ${safetyConfirm.name}?`
+                : `Unblock ${safetyConfirm.name}?`}
+            </h3>
+            <p className="text-xs text-[var(--ink-medium)] leading-relaxed">
+              {safetyConfirm.action === 'restrict'
+                ? 'This chat moves out of your Primary inbox into Requests and silences unread badge counts on this device. No messages are deleted.'
+                : safetyConfirm.action === 'unrestrict'
+                ? 'This chat will return to your Primary inbox with normal unread indicators.'
+                : safetyConfirm.action === 'block'
+                ? 'They will no longer be able to send you messages or start audio/video calls with you. You can unblock them anytime.'
+                : 'They will be able to message and call you again.'}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSafetyConfirm(null)}
+                className="rounded-xl border border-[var(--ink-faint)] px-4 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmSafetyAction()}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold text-white cursor-pointer ${
+                  safetyConfirm.action === 'block'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : safetyConfirm.action === 'restrict'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110'
+                }`}
+              >
+                {safetyConfirm.action === 'restrict'
+                  ? 'Restrict'
+                  : safetyConfirm.action === 'unrestrict'
+                  ? 'Unrestrict'
+                  : safetyConfirm.action === 'block'
+                  ? 'Block'
+                  : 'Unblock'}
               </button>
             </div>
           </div>

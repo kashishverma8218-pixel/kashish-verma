@@ -216,6 +216,41 @@ export function subscribeIncomingCalls(
   );
 }
 
+/**
+ * Subscribes to recent calls for a specific DM conversation where the signed-in user
+ * is a participant. Uses the exact participantIds array-contains query permitted by
+ * firestore.rules and filters conversationId client-side (no composite index needed).
+ */
+export function subscribeConversationCallHistory(
+  currentUserId: string,
+  conversationId: string,
+  onData: (calls: CallSessionDocument[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(
+    collection(db, CALL_COLLECTIONS.CALLS),
+    where('participantIds', 'array-contains', currentUserId),
+    limit(25)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const history: CallSessionDocument[] = [];
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as CallSessionDocument;
+        if (data.conversationId === conversationId) {
+          history.push({ ...data, id: docSnap.id });
+        }
+      });
+      history.sort((a, b) => a.createdAt - b.createdAt);
+      onData(history);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
 export function subscribeCallDoc(
   callId: string,
   onData: (call: CallSessionDocument | null) => void,

@@ -1515,6 +1515,28 @@ async function startServer() {
     return res.status(status).json({ error: message, code });
   });
 
+  // 14. Public AdMob app-ads.txt endpoint (strictly scoped read-only file, zero auth weakened on other routes)
+  app.get('/app-ads.txt', (_req: Request, res: Response) => {
+    const prodFile = path.resolve(process.cwd(), 'dist', 'app-ads.txt');
+    const pubFile = path.resolve(process.cwd(), 'public', 'app-ads.txt');
+    const targetFile = serverConfig.nodeEnv === 'production' ? prodFile : pubFile;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.sendFile(targetFile, (err) => {
+      if (err && !res.headersSent) {
+        if (targetFile !== pubFile) {
+          return res.sendFile(pubFile, (pubErr) => {
+            if (pubErr && !res.headersSent) {
+              res.status(404).type('text/plain').send('app-ads.txt not found');
+            }
+          });
+        }
+        res.status(404).type('text/plain').send('app-ads.txt not found');
+      }
+    });
+  });
+
   // Vite Integration (Dev middleware / Prod static files)
   if (serverConfig.nodeEnv === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');

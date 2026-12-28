@@ -152,6 +152,29 @@
   }
 }
 
+@keyframes vioHeartPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1.0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -82%) scale(0.9);
+  }
+}
+
+.vio-heart-pop {
+  animation: vioHeartPop 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Custom sleek slider styling */
 input[type="range"] {
   -webkit-appearance: none;

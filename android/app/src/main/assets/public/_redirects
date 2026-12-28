@@ -1,2 +1,5 @@
-/api/*    /api-unavailable.json   404
-/*        /index.html             200
+/app-ads.txt          /app-ads.txt          200
+/privacy-policy.html  /privacy-policy.html  200
+/terms.html           /terms.html           200
+/api/*                /api-unavailable.json 404
+/*                    /index.html           200

@@ -1,7 +1,17 @@
 {
+  "headers": [
+    {
+      "source": "/app-ads.txt",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ],
   "rewrites": [
     {
-      "source": "/((?!api(?:/|$)).*)",
+      "source": "/((?!api(?:/|$)|app-ads\\.txt$|privacy-policy\\.html$|terms\\.html$|manifest\\.json$|sw\\.js$|assets/).*)",
       "destination": "/index.html"
     }
   ]
