@@ -3117,9 +3117,12 @@ function MainApp() {
         />
       )}
 
-      {/* Mobile Bottom Navigation Bar (Hidden on desktop) */}
+      {/* Mobile 5-Tab Bottom Navigation Bar (Hidden on desktop) */}
       <MobileBottomNav
         currentPage={currentPage}
+        unreadDmCount={unreadDmCount}
+        userAvatar={currentUser?.photoURL || userProfile?.photoURL || null}
+        userName={userProfile?.displayName || currentUser?.displayName || null}
         onNavigate={(page) => {
           setCurrentPage(page);
           setMobileMenuOpen(false);
@@ -3134,6 +3137,16 @@ function MainApp() {
           setCreateTarget(target);
           setIsCreateOpen(true);
         }}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenSettings={() => {
+          setSettingsInitialTab('account');
+          setIsSettingsOpen(true);
+        }}
+        onOpenOwnChannel={
+          currentUser?.uid
+            ? () => handleSelectChannel(`channel-${currentUser.uid}`)
+            : () => setIsAuthOpen(true)
+        }
         onCreateSheetOpenChange={setMobileCreateSheetOpen}
       />
 
@@ -3251,6 +3264,7 @@ function MainApp() {
         onToggleVideo={callManager.toggleVideo}
         onToggleSpeaker={callManager.toggleSpeaker}
         onSwitchCamera={() => void callManager.switchCamera()}
+        onToggleScreenShare={() => void callManager.toggleScreenShare()}
         onSendEffectEvent={callManager.sendEffectEvent}
         onReplaceAudioTrack={callManager.replaceAudioTrack}
         onDismiss={callManager.dismissCallOverlay}

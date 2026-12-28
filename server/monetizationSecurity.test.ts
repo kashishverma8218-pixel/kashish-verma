@@ -2205,6 +2205,22 @@ async function runAsyncSecurityChecks() {
     'firestore.rules must prevent users from self-writing /admins/{uid}'
   );
 
+  // Ensure creator-facing monetization UI and API payloads never expose revenue share details
+  const creatorDashSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'CreatorDashboard.tsx'), 'utf8');
+  const langCtxSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'context', 'LanguageContext.tsx'), 'utf8');
+  for (const forbidden of ['30/70', '30%', '70%', 'platformShare', 'creatorShareUsd']) {
+    assert.ok(!creatorDashSrc.includes(forbidden), `CreatorDashboard.tsx must not expose "${forbidden}"`);
+    assert.ok(!langCtxSrc.includes(forbidden), `LanguageContext.tsx must not expose "${forbidden}"`);
+  }
+  const summaryStart = mgmtRoutesSrc.indexOf("'/monetization/summary'");
+  const summaryEnd = mgmtRoutesSrc.indexOf("'/monetization/payout-profile'", summaryStart);
+  assert.ok(summaryStart > -1 && summaryEnd > summaryStart, 'Creator monetization summary route must exist');
+  const summaryBlock = mgmtRoutesSrc.slice(summaryStart, summaryEnd);
+  assert.ok(summaryBlock.includes('netEarningsUsd:'), 'Creator summary must expose netEarningsUsd');
+  assert.ok(!summaryBlock.includes('creatorShareUsd:'), 'Creator summary must not expose creatorShareUsd');
+  assert.ok(!summaryBlock.includes('platformShareUsd:'), 'Creator summary must not expose platformShareUsd');
+  assert.ok(!summaryBlock.includes('grossUsd:'), 'Creator summary must not expose grossUsd');
+
   console.log('PASS: All monetization, security, playback HMAC, CDN edge cache, CORS, Android/PWA, telemetry hardening, database sync, backup, Step 13 account deletion/revocation/admin, and hygiene tests passed.');
 }
 

@@ -45,6 +45,9 @@ export interface ActiveCallSnapshot {
   isAudioMuted: boolean;
   isVideoOff: boolean;
   isSpeakerOn: boolean;
+  isScreenSharing?: boolean;
+  networkQuality?: 'hd' | 'good' | 'low' | null;
+  rttMs?: number | null;
   facingMode: 'user' | 'environment';
   durationSeconds: number;
   localStream: MediaStream | null;
@@ -244,6 +247,24 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
       setCallActiveForSounds(false);
     };
   }, [activeCall]);
+
+  // Poll WebRTC connection quality & apply adaptive bitrate hint while connected
+  useEffect(() => {
+    if (activeCall?.phase !== 'connected') return;
+    const callId = activeCall.callId;
+    const timer = window.setInterval(() => {
+      const controller = controllerRef.current;
+      if (!controller || activeCallIdRef.current !== callId) return;
+      void controller.getConnectionQuality().then(({ quality, rttMs }) => {
+        setActiveCall((prev) =>
+          prev && prev.callId === callId
+            ? { ...prev, networkQuality: quality, rttMs }
+            : prev
+        );
+      });
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [activeCall?.phase, activeCall?.callId]);
 
   // Clean up media & listeners on app unmount
   useEffect(() => {
@@ -536,6 +557,22 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     }
   }, [showNotice]);
 
+  const toggleScreenShare = useCallback(async () => {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    try {
+      const active = await controller.toggleScreenShare(() => {
+        setActiveCall((prev) => (prev ? { ...prev, isScreenSharing: false } : prev));
+      });
+      setActiveCall((prev) => (prev ? { ...prev, isScreenSharing: active } : prev));
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'Screen sharing is not supported on this device.',
+        'error'
+      );
+    }
+  }, [showNotice]);
+
   const sendEffectEvent = useCallback((event: CallEffectEvent): boolean => {
     return controllerRef.current?.sendEffectEvent(event) ?? false;
   }, []);
@@ -567,6 +604,7 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     toggleVideo,
     toggleSpeaker,
     switchCamera,
+    toggleScreenShare,
     sendEffectEvent,
     replaceAudioTrack,
     dismissCallOverlay,

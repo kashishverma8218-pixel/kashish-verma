@@ -15,6 +15,10 @@ import {
   Eye,
   EyeOff,
   X,
+  MonitorUp,
+  Minimize2,
+  Maximize2,
+  Signal,
 } from 'lucide-react';
 import { ActiveCallSnapshot } from '../../hooks/useCallManager';
 import { formatCallDuration } from '../../services/callHelpers';
@@ -58,6 +62,7 @@ interface CallOverlayProps {
   onToggleVideo: () => void;
   onToggleSpeaker: () => void;
   onSwitchCamera: () => void;
+  onToggleScreenShare?: () => void;
   onSendEffectEvent?: (event: CallEffectEvent) => boolean;
   onReplaceAudioTrack?: (track: MediaStreamTrack | null) => Promise<void>;
   onDismiss: () => void;
@@ -74,6 +79,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
   onToggleVideo,
   onToggleSpeaker,
   onSwitchCamera,
+  onToggleScreenShare,
   onSendEffectEvent,
   onReplaceAudioTrack,
   onDismiss,
@@ -85,6 +91,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
   const lastRemoteEventTsRef = useRef<number>(0);
 
   const [effectsOpen, setEffectsOpen] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
   const [effectState, setEffectState] = useState<CallEffectsState>(DEFAULT_CALL_EFFECTS_STATE);
   const [floatingItems, setFloatingItems] = useState<FloatingOverlayItem[]>([]);
   const [pinnedSticker, setPinnedSticker] = useState<PinnedStickerItem | null>(null);
@@ -226,10 +233,11 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     }
   }, [effectState.audioMode, effectState.rawBypass, onReplaceAudioTrack]);
 
-  // Reset call effects & revoke custom background blob when call ends/closes
+  // Reset call effects, PiP state & revoke custom background blob when call ends/closes
   useEffect(() => {
     if (!call || call.phase === 'ended') {
       setEffectsOpen(false);
+      setIsMinimized(false);
       setFloatingItems([]);
       setPinnedSticker(null);
       setWaveActive(false);
@@ -478,6 +486,79 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     </div>
   );
 
+  const handleTogglePip = async () => {
+    if (isMinimized) {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture().catch(() => {});
+      }
+      setIsMinimized(false);
+      return;
+    }
+    setEffectsOpen(false);
+    setIsMinimized(true);
+    const rv = remoteVideoRef.current as (HTMLVideoElement & { requestPictureInPicture?: () => Promise<void> }) | null;
+    if (hasRemoteVideo && rv && typeof rv.requestPictureInPicture === 'function' && document.pictureInPictureEnabled) {
+      void rv.requestPictureInPicture().catch(() => {});
+    }
+  };
+
+  if (isMinimized && !isIncoming && !isEnded) {
+    return (
+      <>
+        <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+        <div
+          role="region"
+          aria-label={`Minimized call with ${call.peer.name}`}
+          className="fixed bottom-20 right-3 sm:bottom-6 sm:right-6 z-[120] flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#080D1C]/95 backdrop-blur-xl px-3 py-2 text-white shadow-2xl max-w-[300px]"
+        >
+          <img
+            src={call.peer.avatar || DEFAULT_AVATAR_URL}
+            alt={call.peer.name}
+            referrerPolicy="no-referrer"
+            className="h-9 w-9 rounded-full object-cover ring-2 ring-[#00CFE8]/50 shrink-0"
+          />
+          <button
+            type="button"
+            onClick={() => void handleTogglePip()}
+            className="min-w-0 flex-1 text-left cursor-pointer"
+          >
+            <div className="truncate text-xs font-bold">{call.peer.name}</div>
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-300 tabular-nums">
+              <span>{isConnected ? formatCallDuration(call.durationSeconds) : call.statusText}</span>
+              {call.isScreenSharing && <span className="text-[#00CFE8]">· Screen</span>}
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={call.isAudioMuted ? 'Unmute' : 'Mute'}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full cursor-pointer ${
+              call.isAudioMuted ? 'bg-white text-[#080D1C]' : 'bg-white/15 text-white'
+            }`}
+          >
+            {call.isAudioMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleTogglePip()}
+            aria-label="Expand call"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white cursor-pointer"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onEnd}
+            aria-label="End call"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white cursor-pointer"
+          >
+            <PhoneOff className="h-4 w-4" />
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div
       role="dialog"
@@ -564,6 +645,21 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
               {formatCallDuration(call.durationSeconds)}
             </span>
           )}
+          {isConnected && call.networkQuality && (
+            <span
+              title={call.rttMs != null ? `Latency: ${call.rttMs} ms` : 'Adaptive connection quality'}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide border backdrop-blur-md ${
+                call.networkQuality === 'hd'
+                  ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                  : call.networkQuality === 'good'
+                  ? 'bg-[#155EEF]/25 border-[#00CFE8]/35 text-[#00CFE8]'
+                  : 'bg-amber-500/20 border-amber-400/35 text-amber-200'
+              }`}
+            >
+              <Signal className="h-3 w-3" />
+              <span>{call.networkQuality === 'hd' ? 'HD' : call.networkQuality === 'good' ? 'Good' : 'Low'}</span>
+            </span>
+          )}
           {/* Active Effect On-Screen Indicator with One-Tap Bypass to Raw Feed */}
           {!isIncoming && !isEnded && (activeCount > 0 || effectState.rawBypass) && (
             <button
@@ -583,16 +679,29 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
           )}
         </div>
 
-        {isEnded && (
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label="Close call screen"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isIncoming && !isEnded && (
+            <button
+              type="button"
+              onClick={() => void handleTogglePip()}
+              aria-label="Minimize call to Picture-in-Picture"
+              title="Picture-in-Picture"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            >
+              <Minimize2 className="h-4.5 w-4.5" />
+            </button>
+          )}
+          {isEnded && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="Close call screen"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Floating PiP Local Video Preview (hidden when Split View renders both side-by-side) */}
@@ -773,6 +882,22 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
                 >
                   <SwitchCamera className="h-5 w-5" />
                 </button>
+
+                {onToggleScreenShare && (
+                  <button
+                    type="button"
+                    onClick={onToggleScreenShare}
+                    aria-label={call.isScreenSharing ? 'Stop screen share' : 'Share screen'}
+                    title={call.isScreenSharing ? 'Stop sharing' : 'Share screen'}
+                    className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full transition-all cursor-pointer active:scale-95 ${
+                      call.isScreenSharing
+                        ? 'bg-[#00CFE8] text-[#080D1C]'
+                        : 'bg-white/15 hover:bg-white/25 text-white'
+                    }`}
+                  >
+                    <MonitorUp className="h-5 w-5" />
+                  </button>
+                )}
               </>
             )}
 

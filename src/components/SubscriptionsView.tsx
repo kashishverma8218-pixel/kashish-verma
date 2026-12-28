@@ -59,8 +59,19 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   playlists = [],
   onAddToPlaylist,
 }) => {
+  const [sortMode, setSortMode] = useState<'latest' | 'relevant'>('latest');
   const subscribedIds = new Set(subscribedChannels.map((c) => c.id));
-  const subVideos = videos.filter((v) => subscribedIds.has(v.channelId));
+  const rawSubVideos = videos.filter((v) => subscribedIds.has(v.channelId));
+  const subVideos = [...rawSubVideos].sort((a, b) => {
+    if (sortMode === 'relevant') {
+      const scoreA = (a.views || 0) + (a.likes || 0) * 12;
+      const scoreB = (b.views || 0) + (b.likes || 0) * 12;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+    }
+    const tsA = typeof a.createdAt === 'number' ? a.createdAt : 0;
+    const tsB = typeof b.createdAt === 'number' ? b.createdAt : 0;
+    return tsB - tsA;
+  });
 
   if (subscribedChannels.length === 0) {
     return (
@@ -144,11 +155,37 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
 
       {/* Latest Uploads Feed */}
       <div>
-        <div className="flex items-center justify-between pb-4 border-b border-[var(--ink-faint)]">
-          <h2 className="text-lg font-bold text-[var(--ink)]">
-            Latest from Followed Channels
-          </h2>
-          <span className="text-xs text-[var(--ink-medium)]">{subVideos.length} videos</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--ink-faint)]">
+          <div>
+            <h2 className="text-lg font-bold text-[var(--ink)]">
+              {sortMode === 'latest' ? 'Latest from Followed Channels' : 'Top Picks from Followed Channels'}
+            </h2>
+            <span className="text-xs text-[var(--ink-medium)] tabular-nums">{subVideos.length} videos</span>
+          </div>
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-1">
+            <button
+              type="button"
+              onClick={() => setSortMode('latest')}
+              className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                sortMode === 'latest'
+                  ? 'bg-[#155EEF] text-white'
+                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Latest
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('relevant')}
+              className={`min-h-[34px] rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                sortMode === 'relevant'
+                  ? 'bg-[#155EEF] text-white'
+                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Relevant
+            </button>
+          </div>
         </div>
 
         {subVideos.length === 0 ? (

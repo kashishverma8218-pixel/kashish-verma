@@ -76,8 +76,7 @@ export interface CreatorLedgerEntry {
   mediaId?: string;
   mediaType?: 'video' | 'reel';
   mediaTitle?: string;
-  creatorShareUsd: number;
-  netEarningsUsd?: number;
+  netEarningsUsd: number;
   note?: string;
   createdAt: number;
 }
@@ -86,8 +85,7 @@ export interface CreatorMediaEarningsBreakdownItem {
   mediaId: string;
   mediaType: 'video' | 'reel';
   title: string;
-  creatorShareUsd: number;
-  netEarningsUsd?: number;
+  netEarningsUsd: number;
   pendingUsd: number;
   availableUsd: number;
   entriesCount: number;

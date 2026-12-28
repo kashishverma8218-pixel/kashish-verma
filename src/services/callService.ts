@@ -327,7 +327,10 @@ export class WebRtcCallController {
   private candidateCount = 0;
   private disconnectTimer: number | null = null;
   private disposed = false;
+  private screenStream: MediaStream | null = null;
+  private savedCameraTrack: MediaStreamTrack | null = null;
   public currentFacingMode: 'user' | 'environment' = 'user';
+  public isScreenSharing = false;
 
   constructor(private readonly callbacks: WebRtcCallbacks) {}
 
@@ -594,6 +597,125 @@ export class WebRtcCallController {
     return nextFacing;
   }
 
+  async toggleScreenShare(onEnded?: () => void): Promise<boolean> {
+    if (!this.pc || !this.localStream || this.disposed) {
+      throw new Error('No active call for screen sharing.');
+    }
+    if (this.isScreenSharing) {
+      await this.stopScreenShare();
+      return false;
+    }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      throw new Error('Screen sharing is not supported on this browser or WebView.');
+    }
+    const displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: false,
+    });
+    const screenTrack = displayStream.getVideoTracks()[0];
+    if (!screenTrack) {
+      displayStream.getTracks().forEach((t) => t.stop());
+      throw new Error('No screen video track was selected.');
+    }
+
+    const currentVideoTrack = this.localStream.getVideoTracks()[0] || null;
+    if (currentVideoTrack && !this.savedCameraTrack) {
+      this.savedCameraTrack = currentVideoTrack;
+    }
+
+    const videoSender = this.pc.getSenders().find((s) => s.track?.kind === 'video');
+    if (videoSender) {
+      await videoSender.replaceTrack(screenTrack);
+    }
+    if (currentVideoTrack) {
+      this.localStream.removeTrack(currentVideoTrack);
+    }
+    this.localStream.addTrack(screenTrack);
+    this.screenStream = displayStream;
+    this.isScreenSharing = true;
+    screenTrack.onended = () => {
+      void this.stopScreenShare().finally(() => onEnded?.());
+    };
+    this.callbacks.onLocalStream(this.localStream);
+    return true;
+  }
+
+  async stopScreenShare(): Promise<void> {
+    if (!this.screenStream && !this.isScreenSharing) return;
+    const screenTracks = this.screenStream?.getVideoTracks() || [];
+    if (this.localStream) {
+      for (const st of screenTracks) {
+        this.localStream.removeTrack(st);
+      }
+    }
+    if (this.screenStream) {
+      this.screenStream.getTracks().forEach((t) => t.stop());
+      this.screenStream = null;
+    }
+    const restoreTrack = this.savedCameraTrack;
+    this.savedCameraTrack = null;
+    this.isScreenSharing = false;
+
+    if (restoreTrack && restoreTrack.readyState === 'live') {
+      const videoSender = this.pc?.getSenders().find((s) => s.track?.kind === 'video');
+      if (videoSender) {
+        await videoSender.replaceTrack(restoreTrack).catch(() => {});
+      }
+      this.localStream?.addTrack(restoreTrack);
+      if (this.localStream) {
+        this.callbacks.onLocalStream(this.localStream);
+      }
+    }
+  }
+
+  async getConnectionQuality(): Promise<{ quality: 'hd' | 'good' | 'low'; rttMs: number | null }> {
+    if (!this.pc || this.disposed) {
+      return { quality: 'good', rttMs: null };
+    }
+    try {
+      const stats = await this.pc.getStats();
+      let rttMs: number | null = null;
+      let lossRatio = 0;
+      stats.forEach((report) => {
+        if (report.type === 'candidate-pair' && report.state === 'succeeded' && typeof report.currentRoundTripTime === 'number') {
+          rttMs = Math.round(report.currentRoundTripTime * 1000);
+        }
+        if (report.type === 'inbound-rtp' && (report.kind === 'video' || report.kind === 'audio')) {
+          const lost = Number(report.packetsLost || 0);
+          const received = Number(report.packetsReceived || 0);
+          const total = lost + received;
+          if (total > 0) {
+            lossRatio = Math.max(lossRatio, lost / total);
+          }
+        }
+      });
+
+      let quality: 'hd' | 'good' | 'low' = 'hd';
+      if ((rttMs !== null && rttMs > 280) || lossRatio > 0.08) {
+        quality = 'low';
+      } else if ((rttMs !== null && rttMs > 120) || lossRatio > 0.03) {
+        quality = 'good';
+      }
+
+      // Adaptive outgoing video bitrate hint based on measured connection quality
+      const videoSender = this.pc.getSenders().find((s) => s.track?.kind === 'video');
+      if (videoSender && typeof videoSender.getParameters === 'function' && typeof videoSender.setParameters === 'function') {
+        const params = videoSender.getParameters();
+        if (params.encodings && params.encodings.length > 0) {
+          const targetMax = quality === 'low' ? 350_000 : quality === 'good' ? 900_000 : 1_800_000;
+          if (params.encodings[0].maxBitrate !== targetMax) {
+            params.encodings[0].maxBitrate = targetMax;
+            void videoSender.setParameters(params).catch(() => {});
+          }
+        }
+      }
+
+      return { quality, rttMs };
+    } catch {
+      return { quality: 'good', rttMs: null };
+    }
+  }
+
   private clearDisconnectTimer(): void {
     if (this.disconnectTimer !== null) {
       window.clearTimeout(this.disconnectTimer);
@@ -605,6 +727,15 @@ export class WebRtcCallController {
     this.disposed = true;
     this.clearDisconnectTimer();
     this.pendingCandidates = [];
+    if (this.screenStream) {
+      this.screenStream.getTracks().forEach((track) => track.stop());
+      this.screenStream = null;
+    }
+    if (this.savedCameraTrack) {
+      this.savedCameraTrack.stop();
+      this.savedCameraTrack = null;
+    }
+    this.isScreenSharing = false;
     if (this.localStream) {
       this.localStream.getTracks().forEach((track) => track.stop());
       this.localStream = null;

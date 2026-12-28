@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
-import { Home, Clapperboard, LayoutGrid, Plus, Tv, Video, X } from 'lucide-react';
+import { Home, Clapperboard, LayoutGrid, Plus, Tv, Video, Radio, X } from 'lucide-react';
 import { NavigationPage } from './Sidebar';
 import { useLanguage } from '../context/LanguageContext';
 
 interface MobileBottomNavProps {
   currentPage: string;
+  unreadDmCount?: number;
+  userAvatar?: string | null;
+  userName?: string | null;
   onNavigate: (page: NavigationPage) => void;
   onOpenStudio: () => void;
   onOpenCreate: (target?: 'video' | 'reel') => void;
+  onOpenProfile?: () => void;
+  onOpenSettings?: () => void;
+  onOpenOwnChannel?: () => void;
   onCreateSheetOpenChange?: (open: boolean) => void;
 }
 
@@ -48,7 +54,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 type="button"
                 onClick={() => updateCreateSheetOpen(false)}
                 aria-label="Close create options"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)]"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-medium)] hover:bg-[var(--card-hover)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -61,7 +67,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   updateCreateSheetOpen(false);
                   onOpenCreate('video');
                 }}
-                className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#155EEF]/20 bg-[#155EEF]/[0.06] dark:bg-[#155EEF]/12 px-4 py-3 text-left active:scale-[0.99] transition-all"
+                className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#155EEF]/20 bg-[#155EEF]/[0.06] dark:bg-[#155EEF]/12 px-4 py-3 text-left active:scale-[0.99] transition-all cursor-pointer"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#155EEF] text-white shadow-sm">
                   <Video className="h-5 w-5" />
@@ -80,7 +86,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   updateCreateSheetOpen(false);
                   onOpenCreate('reel');
                 }}
-                className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#713BFF]/25 bg-gradient-to-r from-[#713BFF]/10 to-[#00CFE8]/10 px-4 py-3 text-left active:scale-[0.99] transition-all"
+                className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-[#713BFF]/25 bg-gradient-to-r from-[#713BFF]/10 to-[#00CFE8]/10 px-4 py-3 text-left active:scale-[0.99] transition-all cursor-pointer"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#713BFF] to-[#00CFE8] text-white shadow-sm">
                   <Clapperboard className="h-5 w-5" />
@@ -90,6 +96,23 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     {t('nav.uploadReel', 'Upload Reels')}
                   </div>
                   <div className="text-xs text-[var(--ink-medium)]">9:16 vertical feed · Up to 3 minutes</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  updateCreateSheetOpen(false);
+                  onOpenStudio();
+                }}
+                className="flex w-full items-center gap-3.5 min-h-[58px] rounded-2xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-left active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-[#713BFF] text-white shadow-sm">
+                  <Radio className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-[var(--ink)]">Go Live in Studio</div>
+                  <div className="text-xs text-[var(--ink-medium)]">Camera preview, filters &amp; tools</div>
                 </div>
               </button>
             </div>
@@ -104,14 +127,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <div className="flex items-center justify-around max-w-md mx-auto">
           {/* 1. Home Tab */}
           <button
+            type="button"
             onClick={() => onNavigate('home')}
-            className={`flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-all duration-150 active:scale-95 cursor-pointer ${
               currentPage === 'home'
                 ? 'text-[#155EEF] dark:text-[#00CFE8] font-semibold'
                 : 'text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium'
             }`}
           >
-            <Home className={`h-5 w-5 ${currentPage === 'home' ? 'stroke-[2.4]' : ''}`} />
+            {currentPage === 'home' && (
+              <span aria-hidden="true" className="absolute -top-1 h-0.5 w-6 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF]" />
+            )}
+            <Home className={`h-5 w-5 transition-transform duration-150 ${currentPage === 'home' ? 'stroke-[2.4] -translate-y-[1px]' : ''}`} />
             <span className="mt-1 text-[10px] leading-none whitespace-nowrap">
               {t('nav.home', 'Home')}
             </span>
@@ -119,14 +146,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           {/* 2. Reels Tab */}
           <button
+            type="button"
             onClick={() => onNavigate('reels')}
-            className={`flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-all duration-150 active:scale-95 cursor-pointer ${
               currentPage === 'reels'
                 ? 'text-[#155EEF] dark:text-[#00CFE8] font-semibold'
                 : 'text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium'
             }`}
           >
-            <Clapperboard className={`h-5 w-5 ${currentPage === 'reels' ? 'stroke-[2.4]' : ''}`} />
+            {currentPage === 'reels' && (
+              <span aria-hidden="true" className="absolute -top-1 h-0.5 w-6 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF]" />
+            )}
+            <Clapperboard className={`h-5 w-5 transition-transform duration-150 ${currentPage === 'reels' ? 'stroke-[2.4] -translate-y-[1px]' : ''}`} />
             <span className="mt-1 text-[10px] leading-none whitespace-nowrap">
               {t('nav.reelsShort', 'Reels')}
             </span>
@@ -134,26 +165,31 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           {/* 3. Center + Create Action */}
           <button
+            type="button"
             onClick={() => updateCreateSheetOpen(true)}
             aria-label={t('nav.create', 'Create')}
             title={t('nav.create', 'Create')}
-            className="flex flex-col items-center justify-center active:scale-92 transition-transform px-2 py-0.5 min-w-[56px] min-h-[46px]"
+            className="flex flex-col items-center justify-center active:scale-90 transition-transform duration-150 px-2 py-0.5 min-w-[56px] min-h-[46px] cursor-pointer"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-md shadow-[#155EEF]/35 ring-2 ring-[var(--bg)] transition-all">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-[0_6px_18px_rgba(21,94,239,0.38)] ring-2 ring-[var(--bg)] transition-all">
               <Plus className="h-5 w-5 stroke-[2.5]" />
             </div>
           </button>
 
           {/* 4. Following Tab */}
           <button
+            type="button"
             onClick={() => onNavigate('subscriptions')}
-            className={`flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-all duration-150 active:scale-95 cursor-pointer ${
               currentPage === 'subscriptions'
                 ? 'text-[#155EEF] dark:text-[#00CFE8] font-semibold'
                 : 'text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium'
             }`}
           >
-            <Tv className={`h-5 w-5 ${currentPage === 'subscriptions' ? 'stroke-[2.4]' : ''}`} />
+            {currentPage === 'subscriptions' && (
+              <span aria-hidden="true" className="absolute -top-1 h-0.5 w-6 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF]" />
+            )}
+            <Tv className={`h-5 w-5 transition-transform duration-150 ${currentPage === 'subscriptions' ? 'stroke-[2.4] -translate-y-[1px]' : ''}`} />
             <span className="mt-1 text-[10px] leading-none whitespace-nowrap">
               {t('nav.following', 'Following')}
             </span>
@@ -161,14 +197,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           {/* 5. Studio Tab */}
           <button
+            type="button"
             onClick={onOpenStudio}
-            className={`flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-2.5 min-w-[58px] min-h-[46px] rounded-xl transition-all duration-150 active:scale-95 cursor-pointer ${
               currentPage === 'studio'
                 ? 'text-[#155EEF] dark:text-[#00CFE8] font-semibold'
                 : 'text-[var(--ink-medium)] hover:text-[var(--ink)] font-medium'
             }`}
           >
-            <LayoutGrid className={`h-5 w-5 ${currentPage === 'studio' ? 'stroke-[2.4]' : ''}`} />
+            {currentPage === 'studio' && (
+              <span aria-hidden="true" className="absolute -top-1 h-0.5 w-6 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF]" />
+            )}
+            <LayoutGrid className={`h-5 w-5 transition-transform duration-150 ${currentPage === 'studio' ? 'stroke-[2.4] -translate-y-[1px]' : ''}`} />
             <span className="mt-1 text-[10px] leading-none whitespace-nowrap">
               {t('nav.studioShort', 'Studio')}
             </span>

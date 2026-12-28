@@ -136,7 +136,7 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
   if (needsAuth || !token) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 sm:py-16">
-        <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-7 sm:p-10 shadow-sm space-y-6 text-center">
+        <div className="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-7 sm:p-10 shadow-[var(--shadow-card)] space-y-6 text-center">
           <div className="mx-auto flex items-center justify-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-500">
               <Mail className="h-6 w-6" />
@@ -269,14 +269,14 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-1">
+          <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-1 shadow-xs">
             <button
               type="button"
               onClick={() => selectTab('gmail')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg min-h-[34px] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                 activeTab === 'gmail'
-                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-xs'
-                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-[0_3px_10px_rgba(21,94,239,0.28)]'
+                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]/60'
               }`}
             >
               <Mail className="h-3.5 w-3.5" />
@@ -285,10 +285,10 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
             <button
               type="button"
               onClick={() => selectTab('drive')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg min-h-[34px] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                 activeTab === 'drive'
-                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-xs'
-                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-[0_3px_10px_rgba(21,94,239,0.28)]'
+                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]/60'
               }`}
             >
               <HardDrive className="h-3.5 w-3.5" />
@@ -297,10 +297,10 @@ export const WorkspaceHubView: React.FC<WorkspaceHubViewProps> = ({
             <button
               type="button"
               onClick={() => selectTab('meet')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg min-h-[34px] px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer ${
                 activeTab === 'meet'
-                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-xs'
-                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)]'
+                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white shadow-[0_3px_10px_rgba(21,94,239,0.28)]'
+                  : 'text-[var(--ink-medium)] hover:text-[var(--ink)] hover:bg-[var(--card-hover)]/60'
               }`}
             >
               <Video className="h-3.5 w-3.5" />

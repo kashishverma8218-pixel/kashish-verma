@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MoreVertical, Clock, Share2, Copy, Check, CheckCircle2, ListPlus, Trash2, Download, Loader2 } from 'lucide-react';
+import { MoreVertical, Clock, Share2, Copy, Check, CheckCircle2, ListPlus, Trash2, Download, Loader2, Play } from 'lucide-react';
 import { VideoItem, Channel, PlaylistItem } from '../types/video';
 import { formatTime } from '../utils/formatTime';
 import { ShareModal } from './ShareModal';
@@ -66,11 +66,16 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   const [downloaded, setDownloaded] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setAvatarFailed(false);
   }, [channel?.avatar]);
+
+  useEffect(() => {
+    setThumbFailed(false);
+  }, [video.poster]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -183,16 +188,24 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           edgeToEdgeMobile ? 'rounded-none' : 'rounded-xl ring-1 ring-[var(--border-subtle)]'
         }`}
       >
-        <img
-          src={video.poster || ''}
-          alt={displayTitle}
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            const target = e.currentTarget as HTMLImageElement;
-            target.style.display = 'none';
-          }}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-        />
+        {video.poster && !thumbFailed ? (
+          <img
+            src={video.poster}
+            alt={displayTitle}
+            referrerPolicy="no-referrer"
+            onError={() => setThumbFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#155EEF]/15 via-[#713BFF]/10 to-[var(--thumb-bg)] px-4 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-elevated)]/85 text-[#155EEF] dark:text-[#00CFE8] shadow-sm ring-1 ring-[var(--border-subtle)]">
+              <Play className="h-5 w-5 fill-current ml-0.5" />
+            </div>
+            <span className="line-clamp-1 text-xs font-medium text-[var(--ink-medium)] max-w-[85%]">
+              {displayTitle}
+            </span>
+          </div>
+        )}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#080D1C]/70 via-[#080D1C]/20 to-transparent" />
 
         {/* Optional Remove from History Button (Top-Left, non-overlapping) */}

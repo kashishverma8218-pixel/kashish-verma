@@ -45,7 +45,8 @@ import {
   HeartHandshake,
   ShieldAlert,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Radio
 } from 'lucide-react';
 import { VideoItem, ReelItem, Channel, Comment } from '../types/video';
 import { formatTime } from '../utils/formatTime';
@@ -69,6 +70,7 @@ import {
   verifyAdminSessionOnServer,
 } from '../services/managementService';
 import { AdminPanel } from './AdminPanel';
+import { StudioLiveBroadcast } from './StudioLiveBroadcast';
 import { DEFAULT_AVATAR_URL, DEFAULT_POSTER_URL } from '../utils/defaultAssets';
 
 const FALLBACK_POSTER = DEFAULT_POSTER_URL;
@@ -107,7 +109,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
 }) => {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'content' | 'analytics' | 'hls-metrics' | 'customization' | 'comments' | 'monetization' | 'ai-editor' | 'admin'
+    'overview' | 'live' | 'content' | 'analytics' | 'hls-metrics' | 'customization' | 'comments' | 'monetization' | 'ai-editor' | 'admin'
   >('overview');
   const [contentMediaType, setContentMediaType] = useState<'videos' | 'reels'>('videos');
   const [searchQuery, setSearchQuery] = useState('');
@@ -426,6 +428,14 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setActiveTab('live')}
+              className="min-h-[44px] flex items-center gap-2 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-4 py-2 text-xs font-bold text-white shadow-sm hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+            >
+              <Radio className="h-4 w-4" />
+              <span>Go Live</span>
+            </button>
+            <button
+              type="button"
               onClick={() => onOpenUpload('video')}
               className="min-h-[44px] flex items-center gap-2 rounded-full border border-[var(--ink-faint)] bg-[var(--bg)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--card-hover)] active:scale-95 transition-all cursor-pointer"
             >
@@ -447,6 +457,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
         <div className="mt-6 flex items-center gap-2 overflow-x-auto border-t border-[var(--ink-faint)] pt-4 scrollbar-none">
           {[
             { id: 'overview', name: t('studio.dashboard', 'Dashboard'), icon: LayoutDashboard },
+            { id: 'live', name: t('studio.liveBroadcast', 'Live Broadcast'), icon: Radio },
             { id: 'content', name: t('studio.content', 'Content Manager'), icon: Film },
             { id: 'analytics', name: t('studio.analytics', 'Channel Analytics'), icon: BarChart3 },
             { id: 'hls-metrics', name: t('studio.hlsMetrics', 'HLS Telemetry'), icon: Activity },
@@ -476,6 +487,15 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
           })}
         </div>
       </div>
+
+      {/* LIVE BROADCAST HUB */}
+      {activeTab === 'live' && (
+        <StudioLiveBroadcast
+          channel={channel}
+          engagementRatePct={likeRatePct}
+          netEarningsUsd={monetizationSummary?.verifiedLedger?.availableBalanceUsd ?? 0}
+        />
+      )}
 
       {/* TAB 1: DASHBOARD OVERVIEW */}
       {activeTab === 'overview' && (
@@ -706,7 +726,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[var(--ink)] truncate">Creator Monetization</div>
                       <div className="text-[11px] text-[var(--ink-medium)] truncate tabular-nums">
-                        {formatUsdCurrency(monetizationSummary?.verifiedLedger?.availableBalanceUsd ?? 0)} available · 30/70 payouts
+                        {formatUsdCurrency(monetizationSummary?.verifiedLedger?.availableBalanceUsd ?? 0)} available balance
                       </div>
                     </div>
                   </div>
@@ -2164,7 +2184,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                           </div>
                           <div className="text-right font-mono tabular-nums shrink-0">
                             <div className={`font-black ${isPendingEntry ? 'text-amber-500' : 'text-emerald-500'}`}>
-                              +{formatUsdCurrency(entry.netEarningsUsd ?? entry.creatorShareUsd)}
+                              +{formatUsdCurrency(entry.netEarningsUsd ?? 0)}
                             </div>
                             <div className="text-[11px] text-[var(--ink-medium)]">
                               {isPendingEntry ? 'Pending credit' : 'Credited'}
@@ -2314,7 +2334,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
                     ) : (
                       unifiedItems.map((item) => {
                         const vEst = estimateEarningsFromViews(item.monetized ? item.views : 0, item.rpm);
-                        const verifiedCreator = item.verifiedMedia?.netEarningsUsd ?? item.verifiedMedia?.creatorShareUsd ?? 0;
+                        const verifiedCreator = item.verifiedMedia?.netEarningsUsd ?? 0;
                         return (
                           <tr key={`${item.kind}-${item.id}`} className="hover:bg-[var(--card-hover)] transition-colors">
                             <td className="p-3.5 pl-5">

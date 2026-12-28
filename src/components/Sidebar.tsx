@@ -31,6 +31,7 @@ import { Channel } from '../types/video';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage, filterLanguages } from '../context/LanguageContext';
 import { VioLogo } from './VioLogo';
+import { DEFAULT_AVATAR_URL } from '../utils/defaultAssets';
 
 export type NavigationPage =
   | 'home'
@@ -104,9 +105,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const navItemClass = (active: boolean) =>
-    `flex w-full items-center gap-4 px-3 py-2.5 rounded-xl text-[13.5px] transition-all duration-150 whitespace-nowrap cursor-pointer ${
+    `flex w-full items-center gap-3.5 px-3 min-h-[42px] py-2 rounded-xl text-[13.5px] transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.985] ${
       active
-        ? 'bg-[#155EEF]/10 dark:bg-[#155EEF]/20 text-[#155EEF] dark:text-[#00CFE8] font-semibold'
+        ? 'bg-gradient-to-r from-[#155EEF]/12 to-[#713BFF]/10 dark:from-[#155EEF]/22 dark:to-[#713BFF]/18 text-[#155EEF] dark:text-[#00CFE8] font-semibold'
         : 'text-[var(--ink)]/85 font-medium hover:bg-[var(--card-hover)] hover:text-[var(--ink)]'
     }`;
 
@@ -223,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={channel.id}
                 onClick={() => (isMobileDrawer ? handleChannelSelect(channel.id) : onSelectChannel(channel.id))}
-                className="flex w-full items-center gap-4 px-3 py-2 rounded-[10px] text-[14px] text-[var(--ink)]/90 hover:bg-[var(--card-hover)]/70 transition-colors cursor-pointer"
+                className="flex w-full items-center gap-3.5 px-3 min-h-[40px] py-1.5 rounded-xl text-[13.5px] font-medium text-[var(--ink)]/85 hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-all duration-150 active:scale-[0.985] cursor-pointer"
               >
                 <img
                   src={channel.avatar}
@@ -321,9 +322,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => setLangPickerOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-medium text-[var(--ink)]/85 hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            className="flex w-full items-center justify-between gap-2 px-3 min-h-[42px] py-2 rounded-xl text-[13.5px] font-medium text-[var(--ink)]/85 hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-all duration-150 active:scale-[0.985] cursor-pointer"
           >
-            <div className="flex items-center gap-4 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0">
               <Globe className="h-5 w-5 shrink-0" />
               <span className="truncate">{t('nav.language', 'Language')}: {activeOption.nativeLabel}</span>
             </div>
@@ -378,17 +379,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {toggleDarkMode && (
           <button
+            type="button"
             onClick={toggleDarkMode}
-            className="flex w-full items-center justify-between px-3 py-2.5 rounded-[10px] text-[14px] text-[var(--ink)]/90 hover:bg-[var(--card-hover)]/70 transition-colors"
+            role="switch"
+            aria-checked={isDarkMode}
+            className="flex w-full items-center justify-between gap-3 px-3 min-h-[42px] py-2 rounded-xl text-[13.5px] font-medium text-[var(--ink)]/85 hover:bg-[var(--card-hover)] hover:text-[var(--ink)] transition-all duration-150 active:scale-[0.985] cursor-pointer"
           >
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-3.5 min-w-0">
               {isDarkMode ? (
-                <Moon className="h-5 w-5 shrink-0" />
+                <Moon className="h-5 w-5 shrink-0 text-[#00CFE8]" />
               ) : (
-                <Sun className="h-5 w-5 shrink-0" />
+                <Sun className="h-5 w-5 shrink-0 text-amber-500" />
               )}
-              <span>{t('nav.appearance', 'Appearance')}: {isDarkMode ? 'Dark' : 'Light'}</span>
+              <span className="truncate">{t('nav.appearance', 'Appearance')}: {isDarkMode ? 'Dark' : 'Light'}</span>
             </div>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                isDarkMode
+                  ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF]'
+                  : 'bg-[var(--ink-faint)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                  isDarkMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                }`}
+              />
+            </span>
           </button>
         )}
 
@@ -436,13 +454,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
           />
 
-          <aside className="fixed inset-y-0 left-0 z-50 w-[268px] max-w-[85vw] rounded-r-2xl border-r border-[var(--border-subtle)] bg-[var(--bg)] px-3 py-2 shadow-2xl flex flex-col h-full overflow-y-auto animate-in slide-in-from-left duration-200">
+          <aside className="fixed inset-y-0 left-0 z-50 w-[276px] max-w-[85vw] rounded-r-2xl border-r border-[var(--border-subtle)] bg-[var(--bg)] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-elevated)] flex flex-col h-full overflow-y-auto animate-in slide-in-from-left duration-200">
             {/* Drawer Header matching top bar */}
             <div className="flex items-center gap-3 h-12 px-1 mb-2">
               <button
                 onClick={onCloseMobile}
                 aria-label="Close navigation guide"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -452,13 +470,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Mobile Account Quick Card */}
             <div className="mb-3 px-1">
               {currentUser ? (
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--ink-faint)]">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)]">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <img
-                      src={userProfile?.photoURL || currentUser.photoURL || '/assets/defaults/default-avatar.svg'}
+                      src={userProfile?.photoURL || currentUser.photoURL || DEFAULT_AVATAR_URL}
                       alt="Avatar"
                       referrerPolicy="no-referrer"
-                      className="h-8 w-8 rounded-full object-cover shrink-0"
+                      className="h-9 w-9 rounded-full object-cover shrink-0 ring-1 ring-[var(--border-subtle)]"
                     />
                     <div className="min-w-0">
                       <div className="font-semibold text-xs text-[var(--ink)] truncate">

@@ -50,6 +50,11 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({
           </div>
         )}
 
+        {/* Mobile soft left-edge fade hint */}
+        {canScrollLeft && (
+          <div className="pointer-events-none sm:hidden absolute left-0 top-0 bottom-0 w-7 bg-gradient-to-r from-[var(--bg)] to-transparent" />
+        )}
+
         <div
           ref={scrollRef}
           onScroll={checkScroll}
@@ -62,10 +67,10 @@ export const CategoryChips: React.FC<CategoryChipsProps> = ({
                 key={category}
                 type="button"
                 onClick={() => onSelectCategory(category)}
-                className={`rounded-lg h-8 px-3 text-[13px] whitespace-nowrap shrink-0 transition-all duration-150 inline-flex items-center justify-center cursor-pointer active:scale-[0.97] ${
+                className={`rounded-lg h-8 px-3 text-[13px] whitespace-nowrap shrink-0 transition-all duration-150 ease-out inline-flex items-center justify-center cursor-pointer active:scale-[0.96] ${
                   isSelected
-                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white font-semibold shadow-xs shadow-[#155EEF]/25'
-                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink)]/80 font-medium hover:text-[var(--ink)] hover:bg-[var(--card-hover)]'
+                    ? 'bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white font-semibold shadow-[0_4px_12px_rgba(21,94,239,0.28)]'
+                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--ink)]/82 font-medium hover:text-[var(--ink)] hover:border-[var(--border-strong)] hover:bg-[var(--card-hover)]'
                 }`}
               >
                 {t(`cat.${category}`, category)}
