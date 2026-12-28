@@ -100,6 +100,8 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
   const [pulseColor, setPulseColor] = useState('#00CFE8');
   const [bgError, setBgError] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [peerAvatarFailed, setPeerAvatarFailed] = useState(false);
+  const [audioEngineActive, setAudioEngineActive] = useState(false);
   const [batteryInfo, setBatteryInfo] = useState<{ level: number | null; charging: boolean | null }>({
     level: null,
     charging: null,
@@ -116,6 +118,12 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       call?.remoteStream &&
       call.remoteStream.getVideoTracks().some((t) => t.readyState === 'live')
   );
+  const remoteTrackCount = call?.remoteStream?.getTracks().length ?? 0;
+  const localTrackCount = call?.localStream?.getTracks().length ?? 0;
+
+  useEffect(() => {
+    setPeerAvatarFailed(false);
+  }, [call?.peer.avatar]);
 
   // Detect OS prefers-reduced-motion & low battery status
   useEffect(() => {
@@ -176,16 +184,18 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
     [reducedMotion, batteryInfo.level, batteryInfo.charging, deviceMemory]
   );
 
-  // Bind local & remote media streams
+  // Bind local & remote media streams (including when restoring from minimized PiP)
   useEffect(() => {
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = call?.localStream || null;
+      void localVideoRef.current.play().catch(() => {});
     }
-  }, [call?.localStream, call?.mode, call?.phase, effectState.splitMode, effectState.spotlightLocal]);
+  }, [call?.localStream, call?.mode, call?.phase, localTrackCount, isMinimized, effectState.splitMode, effectState.spotlightLocal]);
 
   useEffect(() => {
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = call?.remoteStream || null;
+      remoteVideoRef.current.muted = true; // Audio plays exclusively through remoteAudioRef to prevent double-audio echo
       void remoteVideoRef.current.play().catch(() => {});
     }
     if (remoteAudioRef.current) {
@@ -193,45 +203,59 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       remoteAudioRef.current.volume = call?.isSpeakerOn === false ? 0.3 : 1;
       void remoteAudioRef.current.play().catch(() => {});
     }
-  }, [call?.remoteStream, call?.isSpeakerOn, call?.phase, hasRemoteVideo, effectState.splitMode]);
+  }, [call?.remoteStream, call?.isSpeakerOn, call?.phase, remoteTrackCount, isMinimized, hasRemoteVideo, effectState.splitMode]);
 
-  // Attach local Web Audio API effects processor & speaker volume meter when call stream is live
+  // Attach local Web Audio API effects processor only when a custom audio mode is explicitly chosen
+  // (keeps native hardware echo cancellation / noise suppression untouched by default so calls never go silent on suspended AudioContext).
+  const targetAudioMode = effectState.rawBypass ? 'raw' : effectState.audioMode;
+  const wantsProcessedAudioTrack = targetAudioMode !== 'raw' && targetAudioMode !== 'voice_clarity';
+
   useEffect(() => {
     const stream = call?.localStream;
     if (!stream || isEnded || !stream.getAudioTracks().length) {
       audioEngineRef.current?.dispose();
       audioEngineRef.current = null;
+      setAudioEngineActive(false);
       setSpeakerVolume(0);
       return;
     }
-    const engine = new CallAudioEffectsEngine();
-    audioEngineRef.current = engine;
-    const processedTrack = engine.attach(
-      stream,
-      effectState.rawBypass ? 'raw' : effectState.audioMode,
-      (lvl) => {
+    if (!wantsProcessedAudioTrack && !audioEngineRef.current) {
+      return;
+    }
+    let engine = audioEngineRef.current;
+    if (!engine) {
+      engine = new CallAudioEffectsEngine();
+      audioEngineRef.current = engine;
+      const processedTrack = engine.attach(stream, targetAudioMode, (lvl) => {
         setSpeakerVolume(lvl);
+      });
+      if (processedTrack && onReplaceAudioTrack && wantsProcessedAudioTrack) {
+        void onReplaceAudioTrack(processedTrack);
+        setAudioEngineActive(true);
       }
-    );
-    if (processedTrack && onReplaceAudioTrack && !effectState.rawBypass && effectState.audioMode !== 'raw') {
-      void onReplaceAudioTrack(processedTrack);
+    } else {
+      engine.setMode(targetAudioMode);
+      if (!wantsProcessedAudioTrack) {
+        void onReplaceAudioTrack?.(null);
+        setAudioEngineActive(false);
+      } else if (!audioEngineActive) {
+        const processedTrack = engine.attach(stream, targetAudioMode, (lvl) => {
+          setSpeakerVolume(lvl);
+        });
+        if (processedTrack && onReplaceAudioTrack) {
+          void onReplaceAudioTrack(processedTrack);
+          setAudioEngineActive(true);
+        }
+      }
     }
-    return () => {
-      engine.dispose();
-      if (audioEngineRef.current === engine) {
-        audioEngineRef.current = null;
-      }
-    };
-  }, [call?.localStream, isEnded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [call?.localStream, isEnded, targetAudioMode, wantsProcessedAudioTrack, audioEngineActive, onReplaceAudioTrack]);
 
-  // Update Web Audio mode live without rebuilding AudioContext
   useEffect(() => {
-    const targetMode = effectState.rawBypass ? 'raw' : effectState.audioMode;
-    audioEngineRef.current?.setMode(targetMode);
-    if (effectState.rawBypass || targetMode === 'raw') {
-      void onReplaceAudioTrack?.(null);
-    }
-  }, [effectState.audioMode, effectState.rawBypass, onReplaceAudioTrack]);
+    return () => {
+      audioEngineRef.current?.dispose();
+      audioEngineRef.current = null;
+    };
+  }, [call?.callId]);
 
   // Reset call effects, PiP state & revoke custom background blob when call ends/closes
   useEffect(() => {
@@ -564,6 +588,11 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${isVideo ? 'Video' : 'Audio'} call with ${call.peer.name}`}
+      onClick={() => {
+        if (remoteAudioRef.current && remoteAudioRef.current.paused && call.remoteStream) {
+          void remoteAudioRef.current.play().catch(() => {});
+        }
+      }}
       className="fixed inset-0 z-[120] flex flex-col justify-between bg-[#080D1C] text-white overflow-hidden select-none"
     >
       {/* Hidden audio sink for voice-only calls and consistent speaker control */}
@@ -592,6 +621,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
               ref={remoteVideoRef}
               autoPlay
               playsInline
+              muted
               className="h-full w-full object-cover"
             />
           </div>
@@ -602,6 +632,7 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
           ref={remoteVideoRef}
           autoPlay
           playsInline
+          muted
           className="absolute inset-0 h-full w-full object-cover bg-[#080D1C]"
         />
       ) : (
@@ -727,12 +758,19 @@ export const CallOverlay: React.FC<CallOverlayProps> = ({
                 <span className="absolute -inset-2 rounded-full border border-[#00CFE8]/50 animate-pulse" />
               </>
             )}
-            <img
-              src={call.peer.avatar || DEFAULT_AVATAR_URL}
-              alt={call.peer.name}
-              referrerPolicy="no-referrer"
-              className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover ring-4 ring-white/20 shadow-2xl bg-[#15203C]"
-            />
+            {call.peer.avatar && !peerAvatarFailed ? (
+              <img
+                src={call.peer.avatar}
+                alt={call.peer.name}
+                referrerPolicy="no-referrer"
+                onError={() => setPeerAvatarFailed(true)}
+                className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover ring-4 ring-white/20 shadow-2xl bg-[#15203C]"
+              />
+            ) : (
+              <div className="relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-4xl font-bold text-white ring-4 ring-white/20 shadow-2xl uppercase">
+                {(call.peer.name || 'V').charAt(0)}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-center gap-1.5 max-w-sm">

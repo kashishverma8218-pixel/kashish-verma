@@ -25391,7 +25391,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-D2xkZRLB.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DFwwPVrd.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -113498,7 +113498,12 @@ function getCallErrorMessage(err, mode) {
 * and fetched from GET /api/rtc/ice-servers.
 */
 function buildDefaultIceServers() {
-	return [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+	return [
+		{ urls: "stun:stun.l.google.com:19302" },
+		{ urls: "stun:stun1.l.google.com:19302" },
+		{ urls: "stun:stun2.l.google.com:19302" },
+		{ urls: "stun:stun3.l.google.com:19302" }
+	];
 }
 // src/types/callEffects.ts
 var DEFAULT_CALL_EFFECTS_STATE = {
@@ -121868,7 +121873,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-YED0YMXb.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-Dl6GoRGe.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -126436,6 +126441,7 @@ var WebRtcCallController = class {
 		this.disposed = false;
 		this.screenStream = null;
 		this.savedCameraTrack = null;
+		this.isAudioMuted = false;
 		this.currentFacingMode = "user";
 		this.isScreenSharing = false;
 	}
@@ -126482,6 +126488,15 @@ var WebRtcCallController = class {
 			for (const track of incomingTracks) if (!nextTracks.some((t) => t.id === track.id)) {
 				nextTracks.push(track);
 				changed = true;
+				const emitStreamRefresh = () => {
+					if (this.disposed || !this.remoteStream) return;
+					const liveTracks = this.remoteStream.getTracks();
+					this.remoteStream = new MediaStream(liveTracks);
+					this.callbacks.onRemoteStream(this.remoteStream);
+				};
+				track.onunmute = emitStreamRefresh;
+				track.onmute = emitStreamRefresh;
+				track.onended = emitStreamRefresh;
 			}
 			if (changed || !this.remoteStream) {
 				this.remoteStream = new MediaStream(nextTracks);
@@ -126489,7 +126504,7 @@ var WebRtcCallController = class {
 			}
 		};
 		pc.onicecandidate = (event) => {
-			if (!event.candidate || this.disposed) return;
+			if (!event.candidate || !event.candidate.candidate || this.disposed) return;
 			if (this.candidateCount >= 100) return;
 			this.candidateCount += 1;
 			this.callbacks.onLocalIceCandidate(event.candidate);
@@ -126539,10 +126554,12 @@ var WebRtcCallController = class {
 	}
 	async replaceAudioTrack(nextTrack) {
 		if (!this.pc || this.disposed) return;
-		const sender = this.pc.getSenders().find((s) => s.track?.kind === "audio");
+		const sender = this.pc.getSenders().find((s) => s.track?.kind === "audio" || !s.track && this.localStream?.getAudioTracks().length);
 		if (!sender) return;
 		const target = nextTrack || this.localStream?.getAudioTracks()[0] || null;
 		if (!target) return;
+		target.enabled = !this.isAudioMuted;
+		if (sender.track === target) return;
 		try {
 			await sender.replaceTrack(target);
 		} catch {}
@@ -126593,8 +126610,12 @@ var WebRtcCallController = class {
 		} catch {}
 	}
 	setAudioMuted(muted) {
+		this.isAudioMuted = muted;
 		this.localStream?.getAudioTracks().forEach((track) => {
 			track.enabled = !muted;
+		});
+		this.pc?.getSenders().forEach((sender) => {
+			if (sender.track && sender.track.kind === "audio") sender.track.enabled = !muted;
 		});
 	}
 	setVideoOff(off) {
@@ -131127,6 +131148,8 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 	const [pulseColor, setPulseColor] = (0, import_react.useState)("#00CFE8");
 	const [bgError, setBgError] = (0, import_react.useState)(null);
 	const [reducedMotion, setReducedMotion] = (0, import_react.useState)(false);
+	const [peerAvatarFailed, setPeerAvatarFailed] = (0, import_react.useState)(false);
+	const [audioEngineActive, setAudioEngineActive] = (0, import_react.useState)(false);
 	const [batteryInfo, setBatteryInfo] = (0, import_react.useState)({
 		level: null,
 		charging: null
@@ -131137,6 +131160,11 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 	const isEnded = call?.phase === "ended";
 	const isReconnecting = call?.phase === "reconnecting";
 	const hasRemoteVideo = Boolean(isVideo && isConnected && call?.remoteStream && call.remoteStream.getVideoTracks().some((t) => t.readyState === "live"));
+	const remoteTrackCount = call?.remoteStream?.getTracks().length ?? 0;
+	const localTrackCount = call?.localStream?.getTracks().length ?? 0;
+	(0, import_react.useEffect)(() => {
+		setPeerAvatarFailed(false);
+	}, [call?.peer.avatar]);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined" || !window.matchMedia) return;
 		const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -131183,17 +131211,23 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 		deviceMemory
 	]);
 	(0, import_react.useEffect)(() => {
-		if (localVideoRef.current) localVideoRef.current.srcObject = call?.localStream || null;
+		if (localVideoRef.current) {
+			localVideoRef.current.srcObject = call?.localStream || null;
+			localVideoRef.current.play().catch(() => {});
+		}
 	}, [
 		call?.localStream,
 		call?.mode,
 		call?.phase,
+		localTrackCount,
+		isMinimized,
 		effectState.splitMode,
 		effectState.spotlightLocal
 	]);
 	(0, import_react.useEffect)(() => {
 		if (remoteVideoRef.current) {
 			remoteVideoRef.current.srcObject = call?.remoteStream || null;
+			remoteVideoRef.current.muted = true;
 			remoteVideoRef.current.play().catch(() => {});
 		}
 		if (remoteAudioRef.current) {
@@ -131205,37 +131239,63 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 		call?.remoteStream,
 		call?.isSpeakerOn,
 		call?.phase,
+		remoteTrackCount,
+		isMinimized,
 		hasRemoteVideo,
 		effectState.splitMode
 	]);
+	const targetAudioMode = effectState.rawBypass ? "raw" : effectState.audioMode;
+	const wantsProcessedAudioTrack = targetAudioMode !== "raw" && targetAudioMode !== "voice_clarity";
 	(0, import_react.useEffect)(() => {
 		const stream = call?.localStream;
 		if (!stream || isEnded || !stream.getAudioTracks().length) {
 			audioEngineRef.current?.dispose();
 			audioEngineRef.current = null;
+			setAudioEngineActive(false);
 			setSpeakerVolume(0);
 			return;
 		}
-		const engine = new CallAudioEffectsEngine();
-		audioEngineRef.current = engine;
-		const processedTrack = engine.attach(stream, effectState.rawBypass ? "raw" : effectState.audioMode, (lvl) => {
-			setSpeakerVolume(lvl);
-		});
-		if (processedTrack && onReplaceAudioTrack && !effectState.rawBypass && effectState.audioMode !== "raw") onReplaceAudioTrack(processedTrack);
-		return () => {
-			engine.dispose();
-			if (audioEngineRef.current === engine) audioEngineRef.current = null;
-		};
-	}, [call?.localStream, isEnded]);
-	(0, import_react.useEffect)(() => {
-		const targetMode = effectState.rawBypass ? "raw" : effectState.audioMode;
-		audioEngineRef.current?.setMode(targetMode);
-		if (effectState.rawBypass || targetMode === "raw") onReplaceAudioTrack?.(null);
+		if (!wantsProcessedAudioTrack && !audioEngineRef.current) return;
+		let engine = audioEngineRef.current;
+		if (!engine) {
+			engine = new CallAudioEffectsEngine();
+			audioEngineRef.current = engine;
+			const processedTrack = engine.attach(stream, targetAudioMode, (lvl) => {
+				setSpeakerVolume(lvl);
+			});
+			if (processedTrack && onReplaceAudioTrack && wantsProcessedAudioTrack) {
+				onReplaceAudioTrack(processedTrack);
+				setAudioEngineActive(true);
+			}
+		} else {
+			engine.setMode(targetAudioMode);
+			if (!wantsProcessedAudioTrack) {
+				onReplaceAudioTrack?.(null);
+				setAudioEngineActive(false);
+			} else if (!audioEngineActive) {
+				const processedTrack = engine.attach(stream, targetAudioMode, (lvl) => {
+					setSpeakerVolume(lvl);
+				});
+				if (processedTrack && onReplaceAudioTrack) {
+					onReplaceAudioTrack(processedTrack);
+					setAudioEngineActive(true);
+				}
+			}
+		}
 	}, [
-		effectState.audioMode,
-		effectState.rawBypass,
+		call?.localStream,
+		isEnded,
+		targetAudioMode,
+		wantsProcessedAudioTrack,
+		audioEngineActive,
 		onReplaceAudioTrack
 	]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			audioEngineRef.current?.dispose();
+			audioEngineRef.current = null;
+		};
+	}, [call?.callId]);
 	(0, import_react.useEffect)(() => {
 		if (!call || call.phase === "ended") {
 			setEffectsOpen(false);
@@ -131543,6 +131603,9 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 		role: "dialog",
 		"aria-modal": "true",
 		"aria-label": `${isVideo ? "Video" : "Audio"} call with ${call.peer.name}`,
+		onClick: () => {
+			if (remoteAudioRef.current && remoteAudioRef.current.paused && call.remoteStream) remoteAudioRef.current.play().catch(() => {});
+		},
 		className: "fixed inset-0 z-[120] flex flex-col justify-between bg-[#080D1C] text-white overflow-hidden select-none",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("audio", {
@@ -131570,6 +131633,7 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 						ref: remoteVideoRef,
 						autoPlay: true,
 						playsInline: true,
+						muted: true,
 						className: "h-full w-full object-cover"
 					})
 				}), renderLocalPreviewFrame("relative overflow-hidden rounded-2xl bg-[#0F172D]")]
@@ -131577,6 +131641,7 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 				ref: remoteVideoRef,
 				autoPlay: true,
 				playsInline: true,
+				muted: true,
 				className: "absolute inset-0 h-full w-full object-cover bg-[#080D1C]"
 			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "pointer-events-none absolute inset-0 overflow-hidden",
@@ -131648,11 +131713,15 @@ var CallOverlay = ({ call, remoteEffectEvent = null, localUserId = null, onAccep
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "relative mb-6",
-						children: [(isIncoming || call.phase === "outgoing" || call.phase === "connecting") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-4 rounded-full bg-gradient-to-tr from-[#155EEF]/40 via-[#713BFF]/40 to-[#00CFE8]/40 animate-ping" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-2 rounded-full border border-[#00CFE8]/50 animate-pulse" })] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-							src: call.peer.avatar || "/assets/defaults/default-avatar.svg",
+						children: [(isIncoming || call.phase === "outgoing" || call.phase === "connecting") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-4 rounded-full bg-gradient-to-tr from-[#155EEF]/40 via-[#713BFF]/40 to-[#00CFE8]/40 animate-ping" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -inset-2 rounded-full border border-[#00CFE8]/50 animate-pulse" })] }), call.peer.avatar && !peerAvatarFailed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: call.peer.avatar,
 							alt: call.peer.name,
 							referrerPolicy: "no-referrer",
+							onError: () => setPeerAvatarFailed(true),
 							className: "relative h-28 w-28 sm:h-32 sm:w-32 rounded-full object-cover ring-4 ring-white/20 shadow-2xl bg-[#15203C]"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "relative flex h-28 w-28 sm:h-32 sm:w-32 items-center justify-center rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-4xl font-bold text-white ring-4 ring-white/20 shadow-2xl uppercase",
+							children: (call.peer.name || "V").charAt(0)
 						})]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -131950,6 +132019,13 @@ function useCallManager({ currentUser, blockedUserIds }) {
 						remoteStream: null
 					});
 					startIncomingCallRingtone();
+					if (ringTimeoutRef.current !== null) window.clearTimeout(ringTimeoutRef.current);
+					ringTimeoutRef.current = window.setTimeout(() => {
+						if (activeCallIdRef.current !== call.id) return;
+						if (incomingDocRef.current?.status !== "ringing") return;
+						updateCallStatusDoc(call.id, "missed", "missed").catch(() => {});
+						finishCallUi("Missed call");
+					}, CALL_RING_TIMEOUT_MS);
 					if (callDocUnsubRef.current) callDocUnsubRef.current();
 					callDocUnsubRef.current = subscribeCallDoc(call.id, (updated) => {
 						if (!updated || activeCallIdRef.current !== call.id) return;
@@ -131968,14 +132044,14 @@ function useCallManager({ currentUser, blockedUserIds }) {
 		cleanupTransport,
 		finishCallUi
 	]);
+	const isCallPhaseActive = Boolean(activeCall && activeCall.phase !== "ended");
 	(0, import_react.useEffect)(() => {
-		const busy = Boolean(activeCall && activeCall.phase !== "ended");
-		setCallActiveForSounds(busy);
+		setCallActiveForSounds(isCallPhaseActive);
 		return () => {
-			if (!busy) return;
+			if (!isCallPhaseActive) return;
 			setCallActiveForSounds(false);
 		};
-	}, [activeCall]);
+	}, [isCallPhaseActive]);
 	(0, import_react.useEffect)(() => {
 		if (activeCall?.phase !== "connected") return;
 		const callId = activeCall.callId;
@@ -132041,6 +132117,8 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				...prev,
 				turnConfigured: iceConfig.turnConfigured
 			} : prev);
+			let callDocReady = false;
+			const bufferedLocalCandidates = [];
 			const controller = new WebRtcCallController({
 				onLocalStream: (stream) => {
 					setActiveCall((prev) => prev && prev.callId === callId ? {
@@ -132076,6 +132154,10 @@ function useCallManager({ currentUser, blockedUserIds }) {
 					}
 				},
 				onLocalIceCandidate: (candidate) => {
+					if (!callDocReady) {
+						bufferedLocalCandidates.push(candidate);
+						return;
+					}
 					addIceCandidateDoc(callId, "caller", candidate).catch(() => {});
 				},
 				onEffectEvent: (evt) => {
@@ -132097,6 +132179,13 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				mode: params.mode,
 				offer
 			});
+			if (activeCallIdRef.current !== callId) {
+				updateCallStatusDoc(callId, "ended", "cancelled").catch(() => {});
+				controller.dispose();
+				return;
+			}
+			callDocReady = true;
+			for (const buffered of bufferedLocalCandidates.splice(0)) addIceCandidateDoc(callId, "caller", buffered).catch(() => {});
 			setActiveCall((prev) => prev && prev.callId === callId ? {
 				...prev,
 				statusText: "Ringing..."
@@ -132107,7 +132196,7 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				finishCallUi("No answer");
 			}, CALL_RING_TIMEOUT_MS);
 			iceUnsubRef.current = subscribeRemoteIceCandidates(callId, "callee", (candidate) => {
-				controller.addRemoteIceCandidate(candidate);
+				controller.addRemoteIceCandidate(candidate).catch(() => {});
 			});
 			callDocUnsubRef.current = subscribeCallDoc(callId, (docData) => {
 				if (!docData || activeCallIdRef.current !== callId) return;
@@ -132121,7 +132210,9 @@ function useCallManager({ currentUser, blockedUserIds }) {
 						phase: "connecting",
 						statusText: "Connecting..."
 					} : prev);
-					controller.applyRemoteAnswer(docData.answer);
+					controller.applyRemoteAnswer(docData.answer).catch((err) => {
+						if (activeCallIdRef.current === callId) finishCallUi("Connection failed", getCallErrorMessage(err, params.mode));
+					});
 				} else if (isTerminalCallStatus(docData.status)) finishCallUi(mapTerminalLabel(docData.endReason, docData.status));
 			}, (err) => {
 				finishCallUi("Call failed", getCallErrorMessage(err, params.mode));
@@ -132141,7 +132232,15 @@ function useCallManager({ currentUser, blockedUserIds }) {
 	const acceptIncomingCall = (0, import_react.useCallback)(async () => {
 		const incoming = incomingDocRef.current;
 		if (!incoming || activeCallIdRef.current !== incoming.id) return;
+		if (incoming.status !== "ringing") {
+			finishCallUi(mapTerminalLabel(incoming.endReason, incoming.status));
+			return;
+		}
 		stopIncomingCallRingtone();
+		if (ringTimeoutRef.current !== null) {
+			window.clearTimeout(ringTimeoutRef.current);
+			ringTimeoutRef.current = null;
+		}
 		setActiveCall((prev) => prev && prev.callId === incoming.id ? {
 			...prev,
 			phase: "connecting",
@@ -132154,6 +132253,8 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				...prev,
 				turnConfigured: iceConfig.turnConfigured
 			} : prev);
+			let answerPublished = false;
+			const bufferedCalleeCandidates = [];
 			const controller = new WebRtcCallController({
 				onLocalStream: (stream) => {
 					setActiveCall((prev) => prev && prev.callId === incoming.id ? {
@@ -132189,6 +132290,10 @@ function useCallManager({ currentUser, blockedUserIds }) {
 					}
 				},
 				onLocalIceCandidate: (candidate) => {
+					if (!answerPublished) {
+						bufferedCalleeCandidates.push(candidate);
+						return;
+					}
 					addIceCandidateDoc(incoming.id, "callee", candidate).catch(() => {});
 				},
 				onEffectEvent: (evt) => {
@@ -132197,18 +132302,24 @@ function useCallManager({ currentUser, blockedUserIds }) {
 			});
 			controllerRef.current = controller;
 			await controller.init(incoming.mode, iceConfig.iceServers);
-			if (activeCallIdRef.current !== incoming.id) {
+			if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== "ringing") {
 				controller.dispose();
 				return;
 			}
 			const answer = await controller.createAnswer(incoming.offer);
+			if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== "ringing") {
+				controller.dispose();
+				return;
+			}
 			await acceptCallDoc(incoming.id, answer);
+			answerPublished = true;
+			for (const buffered of bufferedCalleeCandidates.splice(0)) addIceCandidateDoc(incoming.id, "callee", buffered).catch(() => {});
 			iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, "caller", (candidate) => {
-				controller.addRemoteIceCandidate(candidate);
+				controller.addRemoteIceCandidate(candidate).catch(() => {});
 			});
 		} catch (err) {
 			const message = getCallErrorMessage(err, incoming.mode);
-			updateCallStatusDoc(incoming.id, "failed", "permission_denied").catch(() => {});
+			if (incomingDocRef.current?.status === "ringing") updateCallStatusDoc(incoming.id, "failed", "permission_denied").catch(() => {});
 			finishCallUi("Unable to join call", message);
 			showNotice(message, "error");
 		}

@@ -1,17 +1,28 @@
 package com.viostreaming.app;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.WebViewListener;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    private static final int MEDIA_PERMISSION_REQUEST_CODE = 4201;
     private OnBackPressedCallback backPressedCallback;
     private String pendingDeepLinkUrl;
+    private PermissionRequest pendingWebPermissionRequest;
     private boolean pageLoaded = false;
 
     @Override
@@ -50,6 +61,7 @@ public class MainActivity extends BridgeActivity {
 
         if (getBridge() != null) {
             configureWebViewSettings(getBridge().getWebView());
+            installCallPermissionWebChromeClient(getBridge().getWebView());
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public void onPageLoaded(WebView webView) {
@@ -62,6 +74,101 @@ public class MainActivity extends BridgeActivity {
         }
 
         dispatchDeepLinkIntent(getIntent());
+    }
+
+    private void installCallPermissionWebChromeClient(WebView webView) {
+        if (webView == null || getBridge() == null) return;
+        webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> handleWebRtcPermissionRequest(request));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermissionRequest == request) {
+                    pendingWebPermissionRequest = null;
+                }
+                super.onPermissionRequestCanceled(request);
+            }
+        });
+    }
+
+    private void handleWebRtcPermissionRequest(PermissionRequest request) {
+        if (request == null) return;
+        String[] resources = request.getResources();
+        if (resources == null || resources.length == 0) {
+            request.deny();
+            return;
+        }
+
+        List<String> neededAndroidPermissions = new ArrayList<>();
+        boolean wantsAudio = false;
+        boolean wantsVideo = false;
+        for (String res : resources) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                wantsAudio = true;
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                wantsVideo = true;
+            }
+        }
+
+        if (wantsAudio && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            neededAndroidPermissions.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (wantsVideo && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            neededAndroidPermissions.add(Manifest.permission.CAMERA);
+        }
+
+        if (!wantsAudio && !wantsVideo) {
+            request.deny();
+            return;
+        }
+
+        if (neededAndroidPermissions.isEmpty()) {
+            grantRequestedMediaResources(request, wantsAudio, wantsVideo);
+        } else {
+            if (pendingWebPermissionRequest != null && pendingWebPermissionRequest != request) {
+                pendingWebPermissionRequest.deny();
+            }
+            pendingWebPermissionRequest = request;
+            ActivityCompat.requestPermissions(
+                this,
+                neededAndroidPermissions.toArray(new String[0]),
+                MEDIA_PERMISSION_REQUEST_CODE
+            );
+        }
+    }
+
+    private void grantRequestedMediaResources(PermissionRequest request, boolean wantsAudio, boolean wantsVideo) {
+        List<String> grantedResources = new ArrayList<>();
+        if (wantsAudio && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            grantedResources.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+        }
+        if (wantsVideo && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            grantedResources.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+        }
+        if (!grantedResources.isEmpty()) {
+            request.grant(grantedResources.toArray(new String[0]));
+        } else {
+            request.deny();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != MEDIA_PERMISSION_REQUEST_CODE) return;
+        PermissionRequest req = pendingWebPermissionRequest;
+        pendingWebPermissionRequest = null;
+        if (req == null) return;
+        boolean wantsAudio = false;
+        boolean wantsVideo = false;
+        for (String res : req.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) wantsAudio = true;
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) wantsVideo = true;
+        }
+        grantRequestedMediaResources(req, wantsAudio, wantsVideo);
     }
 
     private void configureWebViewSettings(WebView webView) {

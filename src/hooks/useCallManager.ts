@@ -215,6 +215,17 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
 
             startIncomingCallRingtone();
 
+            // Callee-side ring timeout so a crashed caller never leaves the phone ringing forever
+            if (ringTimeoutRef.current !== null) {
+              window.clearTimeout(ringTimeoutRef.current);
+            }
+            ringTimeoutRef.current = window.setTimeout(() => {
+              if (activeCallIdRef.current !== call.id) return;
+              if (incomingDocRef.current?.status !== 'ringing') return;
+              void updateCallStatusDoc(call.id, 'missed', 'missed').catch(() => {});
+              finishCallUi('Missed call');
+            }, CALL_RING_TIMEOUT_MS);
+
             // Subscribe to cancel/missed updates while ringing
             if (callDocUnsubRef.current) callDocUnsubRef.current();
             callDocUnsubRef.current = subscribeCallDoc(call.id, (updated) => {
@@ -238,15 +249,15 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     };
   }, [currentUser?.uid, cleanupTransport, finishCallUi]);
 
-  // Keep global sound service aware of active/incoming calls so alerts never interrupt calls
+  // Keep global sound service aware of active/incoming calls without re-running every second on duration ticks
+  const isCallPhaseActive = Boolean(activeCall && activeCall.phase !== 'ended');
   useEffect(() => {
-    const busy = Boolean(activeCall && activeCall.phase !== 'ended');
-    setCallActiveForSounds(busy);
+    setCallActiveForSounds(isCallPhaseActive);
     return () => {
-      if (!busy) return;
+      if (!isCallPhaseActive) return;
       setCallActiveForSounds(false);
     };
-  }, [activeCall]);
+  }, [isCallPhaseActive]);
 
   // Poll WebRTC connection quality & apply adaptive bitrate hint while connected
   useEffect(() => {
@@ -326,6 +337,9 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           prev && prev.callId === callId ? { ...prev, turnConfigured: iceConfig.turnConfigured } : prev
         );
 
+        let callDocReady = false;
+        const bufferedLocalCandidates: RTCIceCandidate[] = [];
+
         const controller = new WebRtcCallController({
           onLocalStream: (stream) => {
             setActiveCall((prev) => (prev && prev.callId === callId ? { ...prev, localStream: stream } : prev));
@@ -352,6 +366,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
             }
           },
           onLocalIceCandidate: (candidate) => {
+            if (!callDocReady) {
+              bufferedLocalCandidates.push(candidate);
+              return;
+            }
             void addIceCandidateDoc(callId, 'caller', candidate).catch(() => {});
           },
           onEffectEvent: (evt) => {
@@ -378,6 +396,18 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           offer,
         });
 
+        if (activeCallIdRef.current !== callId) {
+          void updateCallStatusDoc(callId, 'ended', 'cancelled').catch(() => {});
+          controller.dispose();
+          return;
+        }
+
+        // Flush early ICE candidates gathered while creating the Firestore call document
+        callDocReady = true;
+        for (const buffered of bufferedLocalCandidates.splice(0)) {
+          void addIceCandidateDoc(callId, 'caller', buffered).catch(() => {});
+        }
+
         setActiveCall((prev) =>
           prev && prev.callId === callId ? { ...prev, statusText: 'Ringing...' } : prev
         );
@@ -391,7 +421,7 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
 
         // Listen for callee ICE candidates
         iceUnsubRef.current = subscribeRemoteIceCandidates(callId, 'callee', (candidate) => {
-          void controller.addRemoteIceCandidate(candidate);
+          void controller.addRemoteIceCandidate(candidate).catch(() => {});
         });
 
         // Listen for answer / reject / end
@@ -409,7 +439,11 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
                   ? { ...prev, phase: 'connecting', statusText: 'Connecting...' }
                   : prev
               );
-              void controller.applyRemoteAnswer(docData.answer);
+              void controller.applyRemoteAnswer(docData.answer).catch((err) => {
+                if (activeCallIdRef.current === callId) {
+                  finishCallUi('Connection failed', getCallErrorMessage(err, params.mode));
+                }
+              });
             } else if (isTerminalCallStatus(docData.status)) {
               finishCallUi(mapTerminalLabel(docData.endReason, docData.status));
             }
@@ -430,7 +464,15 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
   const acceptIncomingCall = useCallback(async () => {
     const incoming = incomingDocRef.current;
     if (!incoming || activeCallIdRef.current !== incoming.id) return;
+    if (incoming.status !== 'ringing') {
+      finishCallUi(mapTerminalLabel(incoming.endReason, incoming.status));
+      return;
+    }
     stopIncomingCallRingtone();
+    if (ringTimeoutRef.current !== null) {
+      window.clearTimeout(ringTimeoutRef.current);
+      ringTimeoutRef.current = null;
+    }
 
     setActiveCall((prev) =>
       prev && prev.callId === incoming.id
@@ -445,6 +487,9 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
       setActiveCall((prev) =>
         prev && prev.callId === incoming.id ? { ...prev, turnConfigured: iceConfig.turnConfigured } : prev
       );
+
+      let answerPublished = false;
+      const bufferedCalleeCandidates: RTCIceCandidate[] = [];
 
       const controller = new WebRtcCallController({
         onLocalStream: (stream) => {
@@ -476,6 +521,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           }
         },
         onLocalIceCandidate: (candidate) => {
+          if (!answerPublished) {
+            bufferedCalleeCandidates.push(candidate);
+            return;
+          }
           void addIceCandidateDoc(incoming.id, 'callee', candidate).catch(() => {});
         },
         onEffectEvent: (evt) => {
@@ -487,21 +536,31 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
       controllerRef.current = controller;
 
       await controller.init(incoming.mode, iceConfig.iceServers);
-      if (activeCallIdRef.current !== incoming.id) {
+      if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== 'ringing') {
         controller.dispose();
         return;
       }
 
       const answer = await controller.createAnswer(incoming.offer);
+      if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== 'ringing') {
+        controller.dispose();
+        return;
+      }
       await acceptCallDoc(incoming.id, answer);
+      answerPublished = true;
+      for (const buffered of bufferedCalleeCandidates.splice(0)) {
+        void addIceCandidateDoc(incoming.id, 'callee', buffered).catch(() => {});
+      }
 
       // Listen for caller ICE candidates
       iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, 'caller', (candidate) => {
-        void controller.addRemoteIceCandidate(candidate);
+        void controller.addRemoteIceCandidate(candidate).catch(() => {});
       });
     } catch (err) {
       const message = getCallErrorMessage(err, incoming.mode);
-      void updateCallStatusDoc(incoming.id, 'failed', 'permission_denied').catch(() => {});
+      if (incomingDocRef.current?.status === 'ringing') {
+        void updateCallStatusDoc(incoming.id, 'failed', 'permission_denied').catch(() => {});
+      }
       finishCallUi('Unable to join call', message);
       showNotice(message, 'error');
     }

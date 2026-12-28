@@ -329,6 +329,7 @@ export class WebRtcCallController {
   private disposed = false;
   private screenStream: MediaStream | null = null;
   private savedCameraTrack: MediaStreamTrack | null = null;
+  private isAudioMuted = false;
   public currentFacingMode: 'user' | 'environment' = 'user';
   public isScreenSharing = false;
 
@@ -394,6 +395,15 @@ export class WebRtcCallController {
         if (!nextTracks.some((t) => t.id === track.id)) {
           nextTracks.push(track);
           changed = true;
+          const emitStreamRefresh = () => {
+            if (this.disposed || !this.remoteStream) return;
+            const liveTracks = this.remoteStream.getTracks();
+            this.remoteStream = new MediaStream(liveTracks);
+            this.callbacks.onRemoteStream(this.remoteStream);
+          };
+          track.onunmute = emitStreamRefresh;
+          track.onmute = emitStreamRefresh;
+          track.onended = emitStreamRefresh;
         }
       }
       if (changed || !this.remoteStream) {
@@ -403,7 +413,7 @@ export class WebRtcCallController {
     };
 
     pc.onicecandidate = (event) => {
-      if (!event.candidate || this.disposed) return;
+      if (!event.candidate || !event.candidate.candidate || this.disposed) return;
       if (this.candidateCount >= CALL_MAX_ICE_CANDIDATES) return;
       this.candidateCount += 1;
       this.callbacks.onLocalIceCandidate(event.candidate);
@@ -468,10 +478,12 @@ export class WebRtcCallController {
 
   async replaceAudioTrack(nextTrack: MediaStreamTrack | null): Promise<void> {
     if (!this.pc || this.disposed) return;
-    const sender = this.pc.getSenders().find((s) => s.track?.kind === 'audio');
+    const sender = this.pc.getSenders().find((s) => s.track?.kind === 'audio' || (!s.track && this.localStream?.getAudioTracks().length));
     if (!sender) return;
     const target = nextTrack || this.localStream?.getAudioTracks()[0] || null;
     if (!target) return;
+    target.enabled = !this.isAudioMuted;
+    if (sender.track === target) return;
     try {
       await sender.replaceTrack(target);
     } catch {
@@ -540,8 +552,14 @@ export class WebRtcCallController {
   }
 
   setAudioMuted(muted: boolean): void {
+    this.isAudioMuted = muted;
     this.localStream?.getAudioTracks().forEach((track) => {
       track.enabled = !muted;
+    });
+    this.pc?.getSenders().forEach((sender) => {
+      if (sender.track && sender.track.kind === 'audio') {
+        sender.track.enabled = !muted;
+      }
     });
   }
 
