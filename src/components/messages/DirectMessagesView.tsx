@@ -42,7 +42,19 @@ import {
   ChevronDown,
   Info,
   Square,
+  Clock,
 } from 'lucide-react';
+import {
+  QueuedDmMessage,
+  enqueueDmOutbox,
+  isTransientNetworkError,
+  loadDmMessagesCache,
+  loadDmOutbox,
+  queuedItemToOptimisticMessage,
+  removeDmOutboxItem,
+  saveDmMessagesCache,
+  updateDmOutboxStatus,
+} from '../../services/dmOfflineQueue';
 import { CallMode, CallSessionDocument } from '../../types/calls';
 import { subscribeConversationCallHistory } from '../../services/callService';
 import { SmartZoomImage } from '../SmartZoomImage';
@@ -246,6 +258,9 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
   const msgRefsMap = useRef<Map<string, HTMLDivElement>>(new Map());
+  const flushingOutboxRef = useRef(false);
+  const [queuedTotalCount, setQueuedTotalCount] = useState(0);
+  const [isFlushingQueue, setIsFlushingQueue] = useState(false);
 
   useEffect(() => {
     if (!headerMenuOpen && !showAttachMenu) return;
@@ -358,33 +373,141 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const otherTyping = Boolean(currentUser && isOtherUserTyping(selectedConv, currentUser.uid));
   const activeTheme = useMemo(() => getDmChatTheme(chatThemeId), [chatThemeId]);
 
-  // Subscribe to active conversation messages
+  // Subscribe to active conversation messages with instant offline cache + outbox hydration
   useEffect(() => {
     if (!selectedConvId || !currentUser?.uid) {
       setMessages([]);
       setOptimisticMessages([]);
       return;
     }
-    setLoadingMessages(true);
+    const uid = currentUser.uid;
+    const cachedMsgs = loadDmMessagesCache(uid, selectedConvId);
+    const outboxForConv = loadDmOutbox(uid)
+      .filter((item) => item.conversationId === selectedConvId)
+      .map(queuedItemToOptimisticMessage);
+
+    setMessages(cachedMsgs);
+    setOptimisticMessages(outboxForConv);
+    setLoadingMessages(cachedMsgs.length === 0);
     setMessagesError(null);
+
     const unsub = subscribeMessages(
       selectedConvId,
       (items) => {
         setMessages(items);
+        saveDmMessagesCache(uid, selectedConvId, items);
         setLoadingMessages(false);
-        // Clear optimistic messages once confirmed in Firestore snapshot
+        setMessagesError(null);
+        // Clear optimistic & queued outbox items once confirmed in Firestore snapshot
         const confirmedClientIds = new Set(items.map((m) => m.clientId).filter(Boolean));
+        for (const cid of confirmedClientIds) {
+          if (cid) removeDmOutboxItem(uid, cid);
+        }
         setOptimisticMessages((prev) =>
           prev.filter((m) => !m.clientId || !confirmedClientIds.has(m.clientId))
         );
+        setQueuedTotalCount(
+          loadDmOutbox(uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+        );
       },
       (err) => {
-        setMessagesError(err.message || 'Unable to load messages. Check permissions or connection.');
         setLoadingMessages(false);
+        if (cachedMsgs.length === 0 && !isTransientNetworkError(err)) {
+          setMessagesError(err.message || 'Unable to load messages. Check permissions or connection.');
+        }
       }
     );
     return unsub;
   }, [selectedConvId, currentUser?.uid]);
+
+  // Keep queued badge count synced and auto-flush pending outbox messages when online
+  const flushOutboxQueue = useCallback(async () => {
+    if (!currentUser?.uid || flushingOutboxRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    const uid = currentUser.uid;
+    const pending = loadDmOutbox(uid).filter((item) => item.status === 'queued');
+    setQueuedTotalCount(pending.length);
+    if (pending.length === 0) return;
+
+    flushingOutboxRef.current = true;
+    setIsFlushingQueue(true);
+    try {
+      for (let i = 0; i < pending.length; i++) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) break;
+        const item = pending[i];
+        const conv = conversations.find((c) => c.id === item.conversationId);
+        if (!conv) continue;
+
+        updateDmOutboxStatus(uid, item.clientId, 'sending', { incrementAttempt: true });
+        if (selectedConvId === item.conversationId) {
+          setOptimisticMessages((prev) =>
+            prev.map((m) => (m.clientId === item.clientId ? { ...m, localStatus: 'sending', localError: undefined } : m))
+          );
+        }
+
+        try {
+          await sendDmMessage({
+            conversation: conv,
+            senderId: item.senderId,
+            type: item.type,
+            text: item.text,
+            mediaUrl: item.mediaUrl,
+            mediaStoragePath: item.mediaStoragePath,
+            mediaMimeType: item.mediaMimeType,
+            mediaName: item.mediaName,
+            mediaSize: item.mediaSize,
+            sharedContent: item.sharedContent,
+            replyTo: item.replyTo,
+            clientId: item.clientId,
+          });
+          removeDmOutboxItem(uid, item.clientId);
+          // Respect client-side DM rate limiter interval between sequential sends
+          if (i < pending.length - 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 450));
+          }
+        } catch (err) {
+          if (isTransientNetworkError(err)) {
+            updateDmOutboxStatus(uid, item.clientId, 'queued');
+            if (selectedConvId === item.conversationId) {
+              setOptimisticMessages((prev) =>
+                prev.map((m) => (m.clientId === item.clientId ? { ...m, localStatus: 'queued' } : m))
+              );
+            }
+            break;
+          }
+          const msg = err instanceof Error ? err.message : 'Failed to send';
+          updateDmOutboxStatus(uid, item.clientId, 'failed', { lastError: msg });
+          if (selectedConvId === item.conversationId) {
+            setOptimisticMessages((prev) =>
+              prev.map((m) =>
+                m.clientId === item.clientId ? { ...m, localStatus: 'failed', localError: msg } : m
+              )
+            );
+          }
+        }
+      }
+    } finally {
+      flushingOutboxRef.current = false;
+      setIsFlushingQueue(false);
+      setQueuedTotalCount(
+        loadDmOutbox(uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+      );
+    }
+  }, [currentUser?.uid, conversations, selectedConvId]);
+
+  useEffect(() => {
+    if (!currentUser?.uid) {
+      setQueuedTotalCount(0);
+      return;
+    }
+    setQueuedTotalCount(
+      loadDmOutbox(currentUser.uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+    );
+    if (isOnline && conversations.length > 0) {
+      void flushOutboxQueue();
+    }
+  }, [isOnline, currentUser?.uid, conversations.length, flushOutboxQueue]);
 
   // Subscribe to real call history for active conversation (read-only, participant-scoped)
   useEffect(() => {
@@ -772,12 +895,37 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       return;
     }
 
+    const uid = currentUser.uid;
     const clientId = params.retryClientId || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const recipientId = selectedConv.participantIds.find((id) => id !== currentUser.uid) || '';
+    const recipientId = selectedConv.participantIds.find((id) => id !== uid) || '';
+    const offlineNow = !isOnline || (typeof navigator !== 'undefined' && !navigator.onLine);
+    const createdAt = Date.now();
+    const currentReply = replyTarget;
+    setReplyTarget(null);
+
+    const queuePayload: QueuedDmMessage = {
+      clientId,
+      conversationId: selectedConv.id,
+      senderId: uid,
+      recipientId,
+      type: params.type,
+      text: params.text,
+      mediaUrl: params.mediaUrl,
+      mediaStoragePath: params.mediaStoragePath,
+      mediaMimeType: params.mediaMimeType,
+      mediaName: params.mediaName,
+      mediaSize: params.mediaSize,
+      sharedContent: params.sharedContent,
+      replyTo: currentReply || undefined,
+      createdAt,
+      attempts: 0,
+      status: offlineNow ? 'queued' : 'sending',
+    };
+
     const optimistic: DmMessage = {
       id: `msg_${clientId}`,
       conversationId: selectedConv.id,
-      senderId: currentUser.uid,
+      senderId: uid,
       recipientId,
       type: params.type,
       text: params.text,
@@ -785,24 +933,31 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       mediaMimeType: params.mediaMimeType,
       mediaName: params.mediaName,
       sharedContent: params.sharedContent,
-      replyTo: replyTarget || undefined,
+      replyTo: currentReply || undefined,
       reactions: {},
       deletedFor: [],
       unsent: false,
       clientId,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      localStatus: 'sending',
+      createdAt,
+      updatedAt: createdAt,
+      localStatus: offlineNow ? 'queued' : 'sending',
     };
 
     setOptimisticMessages((prev) => [...prev.filter((m) => m.clientId !== clientId), optimistic]);
-    const currentReply = replyTarget;
-    setReplyTarget(null);
+
+    if (offlineNow) {
+      enqueueDmOutbox(uid, queuePayload);
+      setQueuedTotalCount(
+        loadDmOutbox(uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+      );
+      showToast('Saved offline — will auto-send when internet returns.');
+      return;
+    }
 
     try {
       await sendDmMessage({
         conversation: selectedConv,
-        senderId: currentUser.uid,
+        senderId: uid,
         type: params.type,
         text: params.text,
         mediaUrl: params.mediaUrl,
@@ -814,8 +969,26 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         replyTo: currentReply || undefined,
         clientId,
       });
+      removeDmOutboxItem(uid, clientId);
+      setQueuedTotalCount(
+        loadDmOutbox(uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+      );
     } catch (err) {
+      if (isTransientNetworkError(err)) {
+        enqueueDmOutbox(uid, { ...queuePayload, status: 'queued' });
+        setOptimisticMessages((prev) =>
+          prev.map((m) =>
+            m.clientId === clientId ? { ...m, localStatus: 'queued', localError: undefined } : m
+          )
+        );
+        setQueuedTotalCount(
+          loadDmOutbox(uid).filter((i) => i.status === 'queued' || i.status === 'sending').length
+        );
+        showToast('Network weak — message queued & will auto-send online.');
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Failed to send';
+      enqueueDmOutbox(uid, { ...queuePayload, status: 'failed', attempts: 1, lastError: msg });
       setOptimisticMessages((prev) =>
         prev.map((m) =>
           m.clientId === clientId ? { ...m, localStatus: 'failed', localError: msg } : m
@@ -843,6 +1016,11 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     const validation = validateDmMediaFile(file);
     if (!validation.ok) {
       showToast(validation.error, 'error');
+      return;
+    }
+
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      showToast('Photos & videos need internet to upload. Text messages queue automatically offline.', 'error');
       return;
     }
 
@@ -973,12 +1151,27 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         viewportMetrics.keyboardOpen ? 'pb-0' : 'pb-[60px] md:pb-0'
       }`}
     >
-      {/* Offline banner */}
-      {!isOnline && (
-        <div className="flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-          <WifiOff className="h-3.5 w-3.5" />
-          <span>You are offline. Messages will reconnect automatically when internet returns.</span>
+      {/* Offline / outbox queue banner */}
+      {!isOnline ? (
+        <div className="flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 text-center">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Offline mode — showing saved messages.
+            {queuedTotalCount > 0
+              ? ` ${queuedTotalCount} queued message${queuedTotalCount === 1 ? '' : 's'} will auto-send when internet returns.`
+              : ' New messages will queue and auto-send when internet returns.'}
+          </span>
         </div>
+      ) : (
+        isFlushingQueue &&
+        queuedTotalCount > 0 && (
+          <div className="flex items-center justify-center gap-2 bg-[#155EEF]/10 border-b border-[#155EEF]/25 px-4 py-1.5 text-xs font-semibold text-[#155EEF] dark:text-[#669EFF]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span>
+              Sending {queuedTotalCount} queued message{queuedTotalCount === 1 ? '' : 's'}...
+            </span>
+          </div>
+        )
       )}
 
       {/* Toast */}
@@ -1650,17 +1843,17 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           )}
                           <div className={`flex ${isMineCall ? 'justify-end' : 'justify-start'} my-1`}>
                             <div
-                              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 max-w-[82%] sm:max-w-[300px] shadow-xs ${
+                              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 w-full max-w-[320px] shadow-xs ${
                                 callMeta.isMissed
-                                  ? 'border-rose-500/30 bg-rose-500/8'
+                                  ? 'border-rose-500/35 bg-rose-500/10'
                                   : 'border-[var(--border-subtle)] bg-[var(--surface-elevated)]'
                               }`}
                             >
                               <span
                                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                                   callMeta.isMissed
-                                    ? 'bg-rose-500/15 text-rose-500'
-                                    : 'bg-gradient-to-br from-[#155EEF]/15 to-[#713BFF]/15 text-[#155EEF] dark:text-[#00CFE8]'
+                                    ? 'bg-rose-500/20 text-rose-400'
+                                    : 'bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]'
                                 }`}
                               >
                                 {callMeta.mode === 'video' ? (
@@ -1677,10 +1870,10 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                                 <div className="text-xs font-bold text-[var(--ink)] truncate">
                                   {callMeta.title}
                                 </div>
-                                <div className="text-[11px] text-[var(--ink-medium)] flex items-center gap-1.5">
-                                  <span>{callMeta.subtitle}</span>
-                                  <span>·</span>
-                                  <span>{formatBubbleTime(item.createdAt)}</span>
+                                <div className="mt-0.5 text-[11px] text-[var(--ink-medium)] flex items-center gap-1 min-w-0">
+                                  <span className="truncate">{callMeta.subtitle}</span>
+                                  <span className="shrink-0">·</span>
+                                  <span className="shrink-0 whitespace-nowrap">{formatBubbleTime(item.createdAt)}</span>
                                 </div>
                               </div>
                               {callMeta.canCallBack && onStartCall && !isOtherBlocked && !isIncomingRequest && (
@@ -1694,7 +1887,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                                       mode: callMeta.mode,
                                     })
                                   }
-                                  className="shrink-0 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1 text-[10px] font-bold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                                  className="shrink-0 whitespace-nowrap rounded-full bg-[#155EEF] hover:bg-[#1049C6] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm disabled:opacity-40 cursor-pointer"
                                 >
                                   Call back
                                 </button>
@@ -1982,9 +2175,22 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                                 )}
                                 <button
                                   type="button"
-                                  title="Delete for me"
+                                  title={msg.localStatus ? 'Remove queued message' : 'Delete for me'}
                                   onClick={() => {
                                     setActiveActionMsgId(null);
+                                    if (msg.localStatus && msg.clientId) {
+                                      removeDmOutboxItem(currentUser.uid, msg.clientId);
+                                      setOptimisticMessages((prev) =>
+                                        prev.filter((m) => m.clientId !== msg.clientId)
+                                      );
+                                      setQueuedTotalCount(
+                                        loadDmOutbox(currentUser.uid).filter(
+                                          (i) => i.status === 'queued' || i.status === 'sending'
+                                        ).length
+                                      );
+                                      showToast('Removed from queue.');
+                                      return;
+                                    }
                                     void deleteMessageForMe(selectedConv.id, msg.id, currentUser.uid).then(() =>
                                       showToast('Deleted for you.')
                                     );
@@ -2028,8 +2234,8 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Time + receipt indicator (only on last in group, failed, sending, or latest mine) */}
-                        {(isLastInGroup || isLastMine || delivery === 'failed' || delivery === 'sending') && (
+                        {/* Time + receipt indicator (only on last in group, failed, queued, sending, or latest mine) */}
+                        {(isLastInGroup || isLastMine || delivery === 'failed' || delivery === 'queued' || delivery === 'sending') && (
                           <div
                             className={`mt-0.5 flex items-center gap-1 text-[10px] text-[var(--ink-medium)] px-1 ${
                               !isMine ? 'ml-9' : ''
@@ -2054,6 +2260,11 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                               >
                                 Failed · Retry
                               </button>
+                            )}
+                            {isMine && delivery === 'queued' && (
+                              <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold">
+                                <Clock className="h-3 w-3" /> Queued · waiting for net
+                              </span>
                             )}
                             {isMine && delivery === 'sending' && <span>Sending...</span>}
                             {isLastMine && delivery === 'seen' && (

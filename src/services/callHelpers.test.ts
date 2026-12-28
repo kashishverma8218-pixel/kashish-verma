@@ -66,9 +66,13 @@ assert.equal(formatCallDuration(75), '01:15');
 assert.equal(formatCallDuration(3661), '01:01:01');
 assert.equal(formatCallDuration(-5), '00:00');
 
-// 4. Call ID uniqueness & format
-const id1 = generateCallId('dm_userA_userB');
+// 4. Call ID uniqueness, format, and newest-first ascending sort order
+const id1 = generateCallId('dm_userA_userB', 1_798_000_000_000);
+const id2 = generateCallId('dm_userA_userB', 1_798_000_005_000);
+const legacyId = 'call_1798000000000_abcd_userB';
 assert.match(id1, /^call_\d+_[a-z0-9]+_/);
+assert.ok(id2 < id1, 'newer call ID must sort before older call ID');
+assert.ok(id1 < legacyId, 'new inverted call IDs must sort before legacy call_17... IDs');
 
 // 5. canStartCall guards
 assert.equal(

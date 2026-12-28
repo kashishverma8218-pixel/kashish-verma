@@ -1916,10 +1916,6 @@
     max-width: 80px;
   }
 
-  .max-w-\[82\%\] {
-    max-width: 82%;
-  }
-
   .max-w-\[85\%\] {
     max-width: 85%;
   }
@@ -1974,6 +1970,10 @@
 
   .max-w-\[300px\] {
     max-width: 300px;
+  }
+
+  .max-w-\[320px\] {
+    max-width: 320px;
   }
 
   .max-w-\[620px\] {
@@ -3046,6 +3046,16 @@
     }
   }
 
+  .border-rose-500\/35 {
+    border-color: #ff235759;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .border-rose-500\/35 {
+      border-color: color-mix(in oklab, var(--color-rose-500) 35%, transparent);
+    }
+  }
+
   .border-rose-500\/40 {
     border-color: #ff235766;
   }
@@ -3716,16 +3726,6 @@
     }
   }
 
-  .bg-rose-500\/8 {
-    background-color: #ff235714;
-  }
-
-  @supports (color: color-mix(in lab, red, red)) {
-    .bg-rose-500\/8 {
-      background-color: color-mix(in oklab, var(--color-rose-500) 8%, transparent);
-    }
-  }
-
   .bg-rose-500\/10 {
     background-color: #ff23571a;
   }
@@ -3753,6 +3753,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .bg-rose-500\/15 {
       background-color: color-mix(in oklab, var(--color-rose-500) 15%, transparent);
+    }
+  }
+
+  .bg-rose-500\/20 {
+    background-color: #ff235733;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-rose-500\/20 {
+      background-color: color-mix(in oklab, var(--color-rose-500) 20%, transparent);
     }
   }
 
@@ -6647,6 +6657,10 @@
       background-color: oklab(53.6741% -.03113 -.226476 / .2);
     }
 
+    .hover\:bg-\[\#1049C6\]:hover {
+      background-color: #1049c6;
+    }
+
     .hover\:bg-\[\#f8f9fa\]:hover {
       background-color: #f8f9fa;
     }
@@ -7434,10 +7448,6 @@
       max-width: 230px;
     }
 
-    .sm\:max-w-\[300px\] {
-      max-width: 300px;
-    }
-
     .sm\:max-w-md {
       max-width: var(--container-md);
     }
@@ -8114,6 +8124,10 @@
 
   .dark\:text-\[\#080D1C\]:where(.dark, .dark *) {
     color: #080d1c;
+  }
+
+  .dark\:text-\[\#669EFF\]:where(.dark, .dark *) {
+    color: #669eff;
   }
 
   .dark\:text-\[\#A78BFA\]:where(.dark, .dark *) {

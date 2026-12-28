@@ -522,6 +522,45 @@ export async function sendDmMessage(params: {
     await batch.commit();
     return message;
   } catch (error) {
+    const code = String((error as { code?: unknown } | null)?.code || '').toLowerCase();
+    const errMsg = error instanceof Error ? error.message.toLowerCase() : '';
+    const isPermDenied = code.includes('permission-denied') || errMsg.includes('insufficient permissions');
+
+    if (isPermDenied) {
+      // 1. If a retry/outbox flush re-sent a message whose write already landed, return success idempotently.
+      if (safeClientId) {
+        try {
+          const existingMsg = await getDoc(msgRef);
+          if (existingMsg.exists() && existingMsg.data()?.senderId === params.senderId) {
+            return { ...(existingMsg.data() as DmMessage), id: existingMsg.id };
+          }
+        } catch {
+          // continue to remaining diagnostics
+        }
+      }
+
+      // 2. Check whether the conversation was deleted/declined or missing on the server.
+      try {
+        const convSnap = await getDoc(convRef);
+        if (!convSnap.exists()) {
+          throw new Error('This conversation is no longer available. Please start a new chat.');
+        }
+      } catch (convErr) {
+        if (convErr instanceof Error && convErr.message.includes('no longer available')) {
+          throw convErr;
+        }
+      }
+
+      // 3. Check whether either participant has blocked the other.
+      const [blockedByMe, blockedByOther] = await Promise.all([
+        isBlockedByUser(params.senderId, recipientId),
+        isBlockedByUser(recipientId, params.senderId),
+      ]);
+      if (blockedByMe || blockedByOther) {
+        throw new Error('You cannot send messages in this conversation right now.');
+      }
+    }
+
     handleFirestoreError(error, OperationType.WRITE, `${DM_COLLECTIONS.CONVERSATIONS}/${params.conversation.id}/${DM_COLLECTIONS.MESSAGES}/${messageId}`);
   }
 }

@@ -123,7 +123,8 @@ export async function createCallOfferDoc(params: {
     updatedAt: now,
     answeredAt: null,
     endedAt: null,
-    expiresAt: now + CALL_RING_TIMEOUT_MS + 15_000,
+    // Keep within firestore.rules cap (<= createdAt + 120_000) while tolerating minor mobile clock skew
+    expiresAt: now + CALL_RING_TIMEOUT_MS + 60_000,
   };
 
   await setDoc(doc(db, CALL_COLLECTIONS.CALLS, params.callId), docData);
@@ -191,7 +192,7 @@ export function subscribeIncomingCalls(
   const q = query(
     collection(db, CALL_COLLECTIONS.CALLS),
     where('participantIds', 'array-contains', currentUserId),
-    limit(10)
+    limit(25)
   );
   return onSnapshot(
     q,
@@ -230,7 +231,7 @@ export function subscribeConversationCallHistory(
   const q = query(
     collection(db, CALL_COLLECTIONS.CALLS),
     where('participantIds', 'array-contains', currentUserId),
-    limit(25)
+    limit(50)
   );
   return onSnapshot(
     q,

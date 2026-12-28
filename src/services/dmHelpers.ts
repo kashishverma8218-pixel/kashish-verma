@@ -130,6 +130,7 @@ export function deriveMessageDeliveryState(
   currentUserId: string
 ): DmDeliveryState {
   if (message.localStatus === 'failed') return 'failed';
+  if (message.localStatus === 'queued') return 'queued';
   if (message.localStatus === 'sending') return 'sending';
   if (message.senderId !== currentUserId || !conversation) return 'sent';
 
@@ -180,12 +181,13 @@ export function formatPresenceLabel(
 }
 
 export function formatMessagePreview(type: DmMessageType | 'unsent' | 'none', text: string): string {
+  const snippet = text.trim().slice(0, 120);
   if (type === 'unsent') return 'Message unsent';
-  if (type === 'image') return text ? `📷 ${text}` : '📷 Photo';
-  if (type === 'video') return text ? `🎬 ${text}` : '🎬 Video';
-  if (type === 'video_share') return text ? `▶️ ${text}` : '▶️ Shared a video';
-  if (type === 'reel_share') return text ? `✨ ${text}` : '✨ Shared a Reel';
-  return text.trim().slice(0, 120);
+  if (type === 'image') return snippet ? `📷 ${snippet}` : '📷 Photo';
+  if (type === 'video') return snippet ? `🎬 ${snippet}` : '🎬 Video';
+  if (type === 'video_share') return snippet ? `▶️ ${snippet}` : '▶️ Shared a video';
+  if (type === 'reel_share') return snippet ? `✨ ${snippet}` : '✨ Shared a Reel';
+  return snippet;
 }
 
 export function formatRelativeMessageTime(ts?: number): string {

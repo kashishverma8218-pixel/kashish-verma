@@ -74,7 +74,8 @@ export const CALL_COLLECTIONS = {
 } as const;
 
 export const CALL_RING_TIMEOUT_MS = 45_000;
-export const CALL_STALE_RINGING_MS = 60_000;
+export const CALL_STALE_RINGING_MS = 120_000;
+export const CALL_CONNECT_TIMEOUT_MS = 25_000;
 export const CALL_DISCONNECT_GRACE_MS = 8_000;
 export const CALL_MAX_ICE_CANDIDATES = 100;
 export const CALL_TERMINAL_DISMISS_MS = 2_200;

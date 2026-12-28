@@ -2,7 +2,7 @@ export type DmMessageType = 'text' | 'image' | 'video' | 'video_share' | 'reel_s
 
 export type DmConversationStatus = 'active' | 'request';
 
-export type DmDeliveryState = 'sending' | 'sent' | 'delivered' | 'seen' | 'failed';
+export type DmDeliveryState = 'queued' | 'sending' | 'sent' | 'delivered' | 'seen' | 'failed';
 
 export type DmMessageRequestSetting = 'everyone' | 'following' | 'none';
 
@@ -54,8 +54,8 @@ export interface DmMessage {
   clientId?: string;
   createdAt: number;
   updatedAt: number;
-  // Client-only optimistic/retry state
-  localStatus?: 'sending' | 'failed';
+  // Client-only optimistic/offline/retry state
+  localStatus?: 'queued' | 'sending' | 'failed';
   localError?: string;
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CALL_CONNECT_TIMEOUT_MS,
   CALL_RING_TIMEOUT_MS,
   CALL_TERMINAL_DISMISS_MS,
   CallEndReason,
@@ -69,6 +70,7 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
   const callDocUnsubRef = useRef<(() => void) | null>(null);
   const iceUnsubRef = useRef<(() => void) | null>(null);
   const ringTimeoutRef = useRef<number | null>(null);
+  const connectTimeoutRef = useRef<number | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
   const durationTimerRef = useRef<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
@@ -91,6 +93,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
     if (ringTimeoutRef.current !== null) {
       window.clearTimeout(ringTimeoutRef.current);
       ringTimeoutRef.current = null;
+    }
+    if (connectTimeoutRef.current !== null) {
+      window.clearTimeout(connectTimeoutRef.current);
+      connectTimeoutRef.current = null;
     }
     if (dismissTimerRef.current !== null) {
       window.clearTimeout(dismissTimerRef.current);
@@ -350,6 +356,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
           onConnectionState: (state) => {
             if (activeCallIdRef.current !== callId) return;
             if (state === 'connected') {
+              if (connectTimeoutRef.current !== null) {
+                window.clearTimeout(connectTimeoutRef.current);
+                connectTimeoutRef.current = null;
+              }
               stopIncomingCallRingtone();
               playVioSound('call-connected', { forceBypassGap: true });
               startDurationTimer();
@@ -439,6 +449,16 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
                   ? { ...prev, phase: 'connecting', statusText: 'Connecting...' }
                   : prev
               );
+              if (connectTimeoutRef.current === null) {
+                connectTimeoutRef.current = window.setTimeout(() => {
+                  if (activeCallIdRef.current !== callId) return;
+                  void updateCallStatusDoc(callId, 'failed', 'network_error').catch(() => {});
+                  finishCallUi(
+                    'Connection failed',
+                    'Could not connect audio/video on this network. Try Wi-Fi or configure a TURN relay server for mobile data.'
+                  );
+                }, CALL_CONNECT_TIMEOUT_MS);
+              }
               void controller.applyRemoteAnswer(docData.answer).catch((err) => {
                 if (activeCallIdRef.current === callId) {
                   finishCallUi('Connection failed', getCallErrorMessage(err, params.mode));
@@ -505,6 +525,10 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
         onConnectionState: (state) => {
           if (activeCallIdRef.current !== incoming.id) return;
           if (state === 'connected') {
+            if (connectTimeoutRef.current !== null) {
+              window.clearTimeout(connectTimeoutRef.current);
+              connectTimeoutRef.current = null;
+            }
             stopIncomingCallRingtone();
             playVioSound('call-connected', { forceBypassGap: true });
             startDurationTimer();
@@ -541,6 +565,11 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
         return;
       }
 
+      // Start listening for caller ICE candidates right away (controller buffers until remoteDescription is set)
+      iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, 'caller', (candidate) => {
+        void controller.addRemoteIceCandidate(candidate).catch(() => {});
+      });
+
       const answer = await controller.createAnswer(incoming.offer);
       if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== 'ringing') {
         controller.dispose();
@@ -552,14 +581,26 @@ export function useCallManager({ currentUser, blockedUserIds }: UseCallManagerPa
         void addIceCandidateDoc(incoming.id, 'callee', buffered).catch(() => {});
       }
 
-      // Listen for caller ICE candidates
-      iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, 'caller', (candidate) => {
-        void controller.addRemoteIceCandidate(candidate).catch(() => {});
-      });
+      if (connectTimeoutRef.current === null) {
+        connectTimeoutRef.current = window.setTimeout(() => {
+          if (activeCallIdRef.current !== incoming.id) return;
+          void updateCallStatusDoc(incoming.id, 'failed', 'network_error').catch(() => {});
+          finishCallUi(
+            'Connection failed',
+            'Could not connect audio/video on this network. Try Wi-Fi or configure a TURN relay server for mobile data.'
+          );
+        }, CALL_CONNECT_TIMEOUT_MS);
+      }
     } catch (err) {
       const message = getCallErrorMessage(err, incoming.mode);
+      const errName = (err as { name?: string } | null)?.name || '';
+      const isPermErr = errName === 'NotAllowedError' || errName === 'PermissionDeniedError';
       if (incomingDocRef.current?.status === 'ringing') {
-        void updateCallStatusDoc(incoming.id, 'failed', 'permission_denied').catch(() => {});
+        void updateCallStatusDoc(
+          incoming.id,
+          'failed',
+          isPermErr ? 'permission_denied' : 'network_error'
+        ).catch(() => {});
       }
       finishCallUi('Unable to join call', message);
       showNotice(message, 'error');

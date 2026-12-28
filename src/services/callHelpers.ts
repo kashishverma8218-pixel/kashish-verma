@@ -46,10 +46,15 @@ export function formatCallDuration(totalSeconds: number): string {
   return `${pad(mins)}:${pad(secs)}`;
 }
 
-export function generateCallId(conversationId: string): string {
+const REVERSE_TS_CEILING = 9_999_999_999_999;
+
+export function generateCallId(conversationId: string, now = Date.now()): string {
   const safeConv = conversationId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
   const rand = Math.random().toString(36).slice(2, 10);
-  return `call_${Date.now()}_${rand}_${safeConv.slice(-8)}`;
+  // Zero-prefixed inverted timestamp ensures newest calls always sort FIRST under
+  // Firestore's default ascending document ID order (even before legacy call_17... IDs).
+  const rev = String(Math.max(0, REVERSE_TS_CEILING - now)).padStart(13, '0');
+  return `call_0${rev}_${rand}_${safeConv.slice(-8)}`;
 }
 
 export function canStartCall(params: {

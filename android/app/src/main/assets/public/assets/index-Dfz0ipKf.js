@@ -25391,7 +25391,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DFwwPVrd.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DUonQ81O.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -113416,7 +113416,8 @@ var CALL_COLLECTIONS = {
 	CALLEE_CANDIDATES: "calleeCandidates"
 };
 var CALL_RING_TIMEOUT_MS = 45e3;
-var CALL_STALE_RINGING_MS = 6e4;
+var CALL_STALE_RINGING_MS = 12e4;
+var CALL_CONNECT_TIMEOUT_MS = 25e3;
 var CALL_DISCONNECT_GRACE_MS = 8e3;
 var CALL_TERMINAL_DISMISS_MS = 2200;
 // src/services/callHelpers.ts
@@ -113437,10 +113438,11 @@ function formatCallDuration(totalSeconds) {
 	if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
 	return `${pad(mins)}:${pad(secs)}`;
 }
-function generateCallId(conversationId) {
+var REVERSE_TS_CEILING = 9999999999999;
+function generateCallId(conversationId, now = Date.now()) {
 	const safeConv = conversationId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
 	const rand = Math.random().toString(36).slice(2, 10);
-	return `call_${Date.now()}_${rand}_${safeConv.slice(-8)}`;
+	return `call_0${String(Math.max(0, REVERSE_TS_CEILING - now)).padStart(13, "0")}_${rand}_${safeConv.slice(-8)}`;
 }
 function canStartCall(params) {
 	if (!params.callerId) return {
@@ -121873,7 +121875,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-Dl6GoRGe.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-CI1ysHxQ.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -126250,6 +126252,187 @@ var WorkspaceHubView = ({ initialTab = "gmail", onTabChange }) => {
 		]
 	});
 };
+// src/services/dmOfflineQueue.ts
+var DEFAULT_CACHE_TTL_MS = 6048e5;
+var MAX_CACHED_CONVERSATIONS = 50;
+var MAX_CACHE_BYTES = 45e4;
+var CACHE_PREFIX = "vio_dm_cache_v1_";
+var OUTBOX_PREFIX = "vio_dm_outbox_v1_";
+function resolveStorage(custom) {
+	if (custom !== void 0) return custom;
+	try {
+		if (typeof window !== "undefined" && window.localStorage) return window.localStorage;
+	} catch {}
+	return null;
+}
+function getDmConversationsCacheKey(uid) {
+	return `${CACHE_PREFIX}${uid}_convs`;
+}
+function getDmMessagesCacheKey(uid, conversationId) {
+	return `${CACHE_PREFIX}${uid}_msgs_${conversationId}`;
+}
+function getDmOutboxKey(uid) {
+	return `${OUTBOX_PREFIX}${uid}`;
+}
+function readEnvelope(key, options) {
+	const storage = resolveStorage(options?.storage);
+	if (!storage || !key) return null;
+	const now = options?.now ?? Date.now();
+	try {
+		const raw = storage.getItem(key);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		if (!parsed || parsed.v !== 1 || typeof parsed.savedAt !== "number" || typeof parsed.ttlMs !== "number" || !("data" in parsed)) {
+			storage.removeItem(key);
+			return null;
+		}
+		if (now - parsed.savedAt > parsed.ttlMs) {
+			storage.removeItem(key);
+			return null;
+		}
+		return parsed.data;
+	} catch {
+		try {
+			storage.removeItem(key);
+		} catch {}
+		return null;
+	}
+}
+function writeEnvelope(key, data, options) {
+	const storage = resolveStorage(options?.storage);
+	if (!storage || !key) return false;
+	const envelope = {
+		v: 1,
+		savedAt: options?.now ?? Date.now(),
+		ttlMs: Math.max(1e3, options?.ttlMs ?? DEFAULT_CACHE_TTL_MS),
+		data
+	};
+	try {
+		const serialized = JSON.stringify(envelope);
+		if (serialized.length > MAX_CACHE_BYTES) return false;
+		storage.setItem(key, serialized);
+		return true;
+	} catch {
+		return false;
+	}
+}
+function saveDmConversationsCache(uid, conversations, options) {
+	if (!uid) return false;
+	const trimmed = conversations.slice().sort((a, b) => (b.lastMessageAt || b.updatedAt || 0) - (a.lastMessageAt || a.updatedAt || 0)).slice(0, MAX_CACHED_CONVERSATIONS);
+	return writeEnvelope(getDmConversationsCacheKey(uid), trimmed, options);
+}
+function loadDmConversationsCache(uid, options) {
+	if (!uid) return [];
+	const data = readEnvelope(getDmConversationsCacheKey(uid), options);
+	return Array.isArray(data) ? data : [];
+}
+function saveDmMessagesCache(uid, conversationId, messages, options) {
+	if (!uid || !conversationId) return false;
+	const clean = messages.filter((m) => !m.localStatus).slice(-100);
+	return writeEnvelope(getDmMessagesCacheKey(uid, conversationId), clean, options);
+}
+function loadDmMessagesCache(uid, conversationId, options) {
+	if (!uid || !conversationId) return [];
+	const data = readEnvelope(getDmMessagesCacheKey(uid, conversationId), options);
+	return Array.isArray(data) ? data : [];
+}
+function writeOutboxList(uid, items, options) {
+	const storage = resolveStorage(options?.storage);
+	if (!storage || !uid) return false;
+	try {
+		const capped = items.slice(-100);
+		storage.setItem(getDmOutboxKey(uid), JSON.stringify({
+			v: 1,
+			items: capped
+		}));
+		return true;
+	} catch {
+		return false;
+	}
+}
+function loadDmOutbox(uid, options) {
+	const storage = resolveStorage(options?.storage);
+	if (!storage || !uid) return [];
+	try {
+		const raw = storage.getItem(getDmOutboxKey(uid));
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.items)) {
+			storage.removeItem(getDmOutboxKey(uid));
+			return [];
+		}
+		return parsed.items.filter((item) => Boolean(item) && typeof item.clientId === "string" && typeof item.conversationId === "string" && typeof item.senderId === "string");
+	} catch {
+		try {
+			storage.removeItem(getDmOutboxKey(uid));
+		} catch {}
+		return [];
+	}
+}
+function enqueueDmOutbox(uid, item, options) {
+	if (!uid || !item.clientId) return [];
+	const next = [...loadDmOutbox(uid, options).filter((i) => i.clientId !== item.clientId), item].sort((a, b) => a.createdAt - b.createdAt).slice(-100);
+	writeOutboxList(uid, next, options);
+	return next;
+}
+function updateDmOutboxStatus(uid, clientId, status, opts) {
+	if (!uid || !clientId) return [];
+	const next = loadDmOutbox(uid, { storage: opts?.storage }).map((item) => {
+		if (item.clientId !== clientId) return item;
+		return {
+			...item,
+			status,
+			attempts: opts?.incrementAttempt ? (item.attempts || 0) + 1 : item.attempts,
+			lastError: opts?.lastError
+		};
+	});
+	writeOutboxList(uid, next, { storage: opts?.storage });
+	return next;
+}
+function removeDmOutboxItem(uid, clientId, options) {
+	if (!uid || !clientId) return [];
+	const next = loadDmOutbox(uid, options).filter((item) => item.clientId !== clientId);
+	writeOutboxList(uid, next, options);
+	return next;
+}
+function queuedItemToOptimisticMessage(item) {
+	return {
+		id: `msg_${item.clientId}`,
+		conversationId: item.conversationId,
+		senderId: item.senderId,
+		recipientId: item.recipientId,
+		type: item.type,
+		text: item.text,
+		mediaUrl: item.mediaUrl,
+		mediaStoragePath: item.mediaStoragePath,
+		mediaMimeType: item.mediaMimeType,
+		mediaName: item.mediaName,
+		mediaSize: item.mediaSize,
+		sharedContent: item.sharedContent,
+		replyTo: item.replyTo,
+		reactions: {},
+		deletedFor: [],
+		unsent: false,
+		clientId: item.clientId,
+		createdAt: item.createdAt,
+		updatedAt: item.createdAt,
+		localStatus: item.status === "failed" ? "failed" : item.status === "sending" ? "sending" : "queued",
+		localError: item.lastError
+	};
+}
+/**
+* Classifies connectivity/transient errors so messages stay safely queued for auto-retry
+* rather than failing permanently.
+*/
+function isTransientNetworkError(error, isNavigatorOnline) {
+	if (isNavigatorOnline === false) return true;
+	if (isNavigatorOnline === void 0 && typeof navigator !== "undefined" && navigator.onLine === false) return true;
+	if (!error) return false;
+	const code = typeof error.code === "string" ? error.code.toLowerCase() : "";
+	if (code.includes("unavailable") || code.includes("deadline-exceeded") || code.includes("network-request-failed") || code.includes("resource-exhausted")) return true;
+	const message = error instanceof Error ? error.message.toLowerCase() : typeof error === "string" ? error.toLowerCase() : "";
+	return message.includes("offline") || message.includes("client is offline") || message.includes("network") || message.includes("failed to fetch") || message.includes("timed out") || message.includes("timeout") || message.includes("unavailable");
+}
 // src/services/callService.ts
 /**
 * Fetches ICE (STUN + optional server-provisioned ephemeral TURN) servers.
@@ -126313,7 +126496,7 @@ async function createCallOfferDoc(params) {
 		updatedAt: now,
 		answeredAt: null,
 		endedAt: null,
-		expiresAt: now + CALL_RING_TIMEOUT_MS + 15e3
+		expiresAt: now + CALL_RING_TIMEOUT_MS + 6e4
 	};
 	await setDoc(doc(db, CALL_COLLECTIONS.CALLS, params.callId), docData);
 	return docData;
@@ -126357,7 +126540,7 @@ async function addIceCandidateDoc(callId, role, candidate) {
 * Fails quietly when call signaling rules have not yet been approved/deployed.
 */
 function subscribeIncomingCalls(currentUserId, onIncoming, onPermissionUnavailable) {
-	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS), where("participantIds", "array-contains", currentUserId), limit(10)), (snap) => {
+	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS), where("participantIds", "array-contains", currentUserId), limit(25)), (snap) => {
 		const incoming = [];
 		snap.forEach((docSnap) => {
 			const data = docSnap.data();
@@ -126378,7 +126561,7 @@ function subscribeIncomingCalls(currentUserId, onIncoming, onPermissionUnavailab
 * firestore.rules and filters conversationId client-side (no composite index needed).
 */
 function subscribeConversationCallHistory(currentUserId, conversationId, onData, onError) {
-	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS), where("participantIds", "array-contains", currentUserId), limit(25)), (snap) => {
+	return onSnapshot(query(collection(db, CALL_COLLECTIONS.CALLS), where("participantIds", "array-contains", currentUserId), limit(50)), (snap) => {
 		const history = [];
 		snap.forEach((docSnap) => {
 			const data = docSnap.data();
@@ -127815,6 +127998,7 @@ var DmRateLimiter = class {
 var defaultDmRateLimiter = new DmRateLimiter();
 function deriveMessageDeliveryState(message, conversation, currentUserId) {
 	if (message.localStatus === "failed") return "failed";
+	if (message.localStatus === "queued") return "queued";
 	if (message.localStatus === "sending") return "sending";
 	if (message.senderId !== currentUserId || !conversation) return "sent";
 	const otherId = conversation.participantIds.find((id) => id !== currentUserId);
@@ -127869,12 +128053,13 @@ function formatPresenceLabel(presence, now = Date.now()) {
 	};
 }
 function formatMessagePreview(type, text) {
+	const snippet = text.trim().slice(0, 120);
 	if (type === "unsent") return "Message unsent";
-	if (type === "image") return text ? `📷 ${text}` : "📷 Photo";
-	if (type === "video") return text ? `🎬 ${text}` : "🎬 Video";
-	if (type === "video_share") return text ? `▶️ ${text}` : "▶️ Shared a video";
-	if (type === "reel_share") return text ? `✨ ${text}` : "✨ Shared a Reel";
-	return text.trim().slice(0, 120);
+	if (type === "image") return snippet ? `📷 ${snippet}` : "📷 Photo";
+	if (type === "video") return snippet ? `🎬 ${snippet}` : "🎬 Video";
+	if (type === "video_share") return snippet ? `▶️ ${snippet}` : "▶️ Shared a video";
+	if (type === "reel_share") return snippet ? `✨ ${snippet}` : "✨ Shared a Reel";
+	return snippet;
 }
 function formatRelativeMessageTime(ts) {
 	if (!ts) return "";
@@ -128052,6 +128237,13 @@ function subscribeBlockedUsers(currentUserId, onData) {
 	}, () => {
 		onData(/* @__PURE__ */ new Set(), []);
 	});
+}
+async function isBlockedByUser(blockerId, blockedId) {
+	try {
+		return (await getDoc(doc(db, DM_COLLECTIONS.BLOCKS, getDmBlockDocId(blockerId, blockedId)))).exists();
+	} catch {
+		return false;
+	}
 }
 async function blockUserDm(blockerId, blockedId) {
 	if (!auth.currentUser?.uid || auth.currentUser.uid !== blockerId) throw new Error("Please sign in to block a user.");
@@ -128234,6 +128426,24 @@ async function sendDmMessage(params) {
 		await batch.commit();
 		return message;
 	} catch (error) {
+		const code = String(error?.code || "").toLowerCase();
+		const errMsg = error instanceof Error ? error.message.toLowerCase() : "";
+		if (code.includes("permission-denied") || errMsg.includes("insufficient permissions")) {
+			if (safeClientId) try {
+				const existingMsg = await getDoc(msgRef);
+				if (existingMsg.exists() && existingMsg.data()?.senderId === params.senderId) return {
+					...existingMsg.data(),
+					id: existingMsg.id
+				};
+			} catch {}
+			try {
+				if (!(await getDoc(convRef)).exists()) throw new Error("This conversation is no longer available. Please start a new chat.");
+			} catch (convErr) {
+				if (convErr instanceof Error && convErr.message.includes("no longer available")) throw convErr;
+			}
+			const [blockedByMe, blockedByOther] = await Promise.all([isBlockedByUser(params.senderId, recipientId), isBlockedByUser(recipientId, params.senderId)]);
+			if (blockedByMe || blockedByOther) throw new Error("You cannot send messages in this conversation right now.");
+		}
 		handleFirestoreError(error, OperationType.WRITE, `${DM_COLLECTIONS.CONVERSATIONS}/${params.conversation.id}/${DM_COLLECTIONS.MESSAGES}/${messageId}`);
 	}
 }
@@ -128425,6 +128635,9 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 	const longPressTimerRef = (0, import_react.useRef)(null);
 	const longPressTriggeredRef = (0, import_react.useRef)(false);
 	const msgRefsMap = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const flushingOutboxRef = (0, import_react.useRef)(false);
+	const [queuedTotalCount, setQueuedTotalCount] = (0, import_react.useState)(0);
+	const [isFlushingQueue, setIsFlushingQueue] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
 		if (!headerMenuOpen && !showAttachMenu) return;
 		const handleOutside = (e) => {
@@ -128518,18 +128731,106 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			setOptimisticMessages([]);
 			return;
 		}
-		setLoadingMessages(true);
+		const uid = currentUser.uid;
+		const cachedMsgs = loadDmMessagesCache(uid, selectedConvId);
+		const outboxForConv = loadDmOutbox(uid).filter((item) => item.conversationId === selectedConvId).map(queuedItemToOptimisticMessage);
+		setMessages(cachedMsgs);
+		setOptimisticMessages(outboxForConv);
+		setLoadingMessages(cachedMsgs.length === 0);
 		setMessagesError(null);
 		return subscribeMessages(selectedConvId, (items) => {
 			setMessages(items);
+			saveDmMessagesCache(uid, selectedConvId, items);
 			setLoadingMessages(false);
+			setMessagesError(null);
 			const confirmedClientIds = new Set(items.map((m) => m.clientId).filter(Boolean));
+			for (const cid of confirmedClientIds) if (cid) removeDmOutboxItem(uid, cid);
 			setOptimisticMessages((prev) => prev.filter((m) => !m.clientId || !confirmedClientIds.has(m.clientId)));
+			setQueuedTotalCount(loadDmOutbox(uid).filter((i) => i.status === "queued" || i.status === "sending").length);
 		}, (err) => {
-			setMessagesError(err.message || "Unable to load messages. Check permissions or connection.");
 			setLoadingMessages(false);
+			if (cachedMsgs.length === 0 && !isTransientNetworkError(err)) setMessagesError(err.message || "Unable to load messages. Check permissions or connection.");
 		});
 	}, [selectedConvId, currentUser?.uid]);
+	const flushOutboxQueue = (0, import_react.useCallback)(async () => {
+		if (!currentUser?.uid || flushingOutboxRef.current) return;
+		if (typeof navigator !== "undefined" && !navigator.onLine) return;
+		const uid = currentUser.uid;
+		const pending = loadDmOutbox(uid).filter((item) => item.status === "queued");
+		setQueuedTotalCount(pending.length);
+		if (pending.length === 0) return;
+		flushingOutboxRef.current = true;
+		setIsFlushingQueue(true);
+		try {
+			for (let i = 0; i < pending.length; i++) {
+				if (typeof navigator !== "undefined" && !navigator.onLine) break;
+				const item = pending[i];
+				const conv = conversations.find((c) => c.id === item.conversationId);
+				if (!conv) continue;
+				updateDmOutboxStatus(uid, item.clientId, "sending", { incrementAttempt: true });
+				if (selectedConvId === item.conversationId) setOptimisticMessages((prev) => prev.map((m) => m.clientId === item.clientId ? {
+					...m,
+					localStatus: "sending",
+					localError: void 0
+				} : m));
+				try {
+					await sendDmMessage({
+						conversation: conv,
+						senderId: item.senderId,
+						type: item.type,
+						text: item.text,
+						mediaUrl: item.mediaUrl,
+						mediaStoragePath: item.mediaStoragePath,
+						mediaMimeType: item.mediaMimeType,
+						mediaName: item.mediaName,
+						mediaSize: item.mediaSize,
+						sharedContent: item.sharedContent,
+						replyTo: item.replyTo,
+						clientId: item.clientId
+					});
+					removeDmOutboxItem(uid, item.clientId);
+					if (i < pending.length - 1) await new Promise((resolve) => window.setTimeout(resolve, 450));
+				} catch (err) {
+					if (isTransientNetworkError(err)) {
+						updateDmOutboxStatus(uid, item.clientId, "queued");
+						if (selectedConvId === item.conversationId) setOptimisticMessages((prev) => prev.map((m) => m.clientId === item.clientId ? {
+							...m,
+							localStatus: "queued"
+						} : m));
+						break;
+					}
+					const msg = err instanceof Error ? err.message : "Failed to send";
+					updateDmOutboxStatus(uid, item.clientId, "failed", { lastError: msg });
+					if (selectedConvId === item.conversationId) setOptimisticMessages((prev) => prev.map((m) => m.clientId === item.clientId ? {
+						...m,
+						localStatus: "failed",
+						localError: msg
+					} : m));
+				}
+			}
+		} finally {
+			flushingOutboxRef.current = false;
+			setIsFlushingQueue(false);
+			setQueuedTotalCount(loadDmOutbox(uid).filter((i) => i.status === "queued" || i.status === "sending").length);
+		}
+	}, [
+		currentUser?.uid,
+		conversations,
+		selectedConvId
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!currentUser?.uid) {
+			setQueuedTotalCount(0);
+			return;
+		}
+		setQueuedTotalCount(loadDmOutbox(currentUser.uid).filter((i) => i.status === "queued" || i.status === "sending").length);
+		if (isOnline && conversations.length > 0) flushOutboxQueue();
+	}, [
+		isOnline,
+		currentUser?.uid,
+		conversations.length,
+		flushOutboxQueue
+	]);
 	(0, import_react.useEffect)(() => {
 		if (!selectedConvId || !currentUser?.uid) {
 			setCallHistory([]);
@@ -128861,12 +129162,35 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			showToast("Unblock this user to send messages.", "error");
 			return;
 		}
+		const uid = currentUser.uid;
 		const clientId = params.retryClientId || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-		const recipientId = selectedConv.participantIds.find((id) => id !== currentUser.uid) || "";
+		const recipientId = selectedConv.participantIds.find((id) => id !== uid) || "";
+		const offlineNow = !isOnline || typeof navigator !== "undefined" && !navigator.onLine;
+		const createdAt = Date.now();
+		const currentReply = replyTarget;
+		setReplyTarget(null);
+		const queuePayload = {
+			clientId,
+			conversationId: selectedConv.id,
+			senderId: uid,
+			recipientId,
+			type: params.type,
+			text: params.text,
+			mediaUrl: params.mediaUrl,
+			mediaStoragePath: params.mediaStoragePath,
+			mediaMimeType: params.mediaMimeType,
+			mediaName: params.mediaName,
+			mediaSize: params.mediaSize,
+			sharedContent: params.sharedContent,
+			replyTo: currentReply || void 0,
+			createdAt,
+			attempts: 0,
+			status: offlineNow ? "queued" : "sending"
+		};
 		const optimistic = {
 			id: `msg_${clientId}`,
 			conversationId: selectedConv.id,
-			senderId: currentUser.uid,
+			senderId: uid,
 			recipientId,
 			type: params.type,
 			text: params.text,
@@ -128874,22 +129198,26 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 			mediaMimeType: params.mediaMimeType,
 			mediaName: params.mediaName,
 			sharedContent: params.sharedContent,
-			replyTo: replyTarget || void 0,
+			replyTo: currentReply || void 0,
 			reactions: {},
 			deletedFor: [],
 			unsent: false,
 			clientId,
-			createdAt: Date.now(),
-			updatedAt: Date.now(),
-			localStatus: "sending"
+			createdAt,
+			updatedAt: createdAt,
+			localStatus: offlineNow ? "queued" : "sending"
 		};
 		setOptimisticMessages((prev) => [...prev.filter((m) => m.clientId !== clientId), optimistic]);
-		const currentReply = replyTarget;
-		setReplyTarget(null);
+		if (offlineNow) {
+			enqueueDmOutbox(uid, queuePayload);
+			setQueuedTotalCount(loadDmOutbox(uid).filter((i) => i.status === "queued" || i.status === "sending").length);
+			showToast("Saved offline — will auto-send when internet returns.");
+			return;
+		}
 		try {
 			await sendDmMessage({
 				conversation: selectedConv,
-				senderId: currentUser.uid,
+				senderId: uid,
 				type: params.type,
 				text: params.text,
 				mediaUrl: params.mediaUrl,
@@ -128901,8 +129229,30 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 				replyTo: currentReply || void 0,
 				clientId
 			});
+			removeDmOutboxItem(uid, clientId);
+			setQueuedTotalCount(loadDmOutbox(uid).filter((i) => i.status === "queued" || i.status === "sending").length);
 		} catch (err) {
+			if (isTransientNetworkError(err)) {
+				enqueueDmOutbox(uid, {
+					...queuePayload,
+					status: "queued"
+				});
+				setOptimisticMessages((prev) => prev.map((m) => m.clientId === clientId ? {
+					...m,
+					localStatus: "queued",
+					localError: void 0
+				} : m));
+				setQueuedTotalCount(loadDmOutbox(uid).filter((i) => i.status === "queued" || i.status === "sending").length);
+				showToast("Network weak — message queued & will auto-send online.");
+				return;
+			}
 			const msg = err instanceof Error ? err.message : "Failed to send";
+			enqueueDmOutbox(uid, {
+				...queuePayload,
+				status: "failed",
+				attempts: 1,
+				lastError: msg
+			});
 			setOptimisticMessages((prev) => prev.map((m) => m.clientId === clientId ? {
 				...m,
 				localStatus: "failed",
@@ -128930,6 +129280,10 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 		const validation = validateDmMediaFile(file);
 		if (!validation.ok) {
 			showToast(validation.error, "error");
+			return;
+		}
+		if (!isOnline || typeof navigator !== "undefined" && !navigator.onLine) {
+			showToast("Photos & videos need internet to upload. Text messages queue automatically offline.", "error");
 			return;
 		}
 		setUploadProgress(0);
@@ -129044,9 +129398,18 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 		style: containerStyle,
 		className: `mx-auto max-w-[1600px] ${containerStyle ? "" : "h-[calc(100dvh-56px)]"} flex flex-col bg-[var(--bg)] ${viewportMetrics.keyboardOpen ? "pb-0" : "pb-[60px] md:pb-0"}`,
 		children: [
-			!isOnline && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "You are offline. Messages will reconnect automatically when internet returns." })]
+			!isOnline ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-center gap-2 bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 text-center",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "h-3.5 w-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Offline mode — showing saved messages.", queuedTotalCount > 0 ? ` ${queuedTotalCount} queued message${queuedTotalCount === 1 ? "" : "s"} will auto-send when internet returns.` : " New messages will queue and auto-send when internet returns."] })]
+			}) : isFlushingQueue && queuedTotalCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-center justify-center gap-2 bg-[#155EEF]/10 border-b border-[#155EEF]/25 px-4 py-1.5 text-xs font-semibold text-[#155EEF] dark:text-[#669EFF]",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+					"Sending ",
+					queuedTotalCount,
+					" queued message",
+					queuedTotalCount === 1 ? "" : "s",
+					"..."
+				] })]
 			}),
 			toast && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: `fixed top-16 left-1/2 -translate-x-1/2 z-[90] rounded-full px-4 py-2 text-xs font-semibold shadow-xl border ${toast.tone === "error" ? "bg-rose-600 text-white border-rose-400/40" : "bg-[#080D1C] text-white border-white/10"}`,
@@ -129576,10 +129939,10 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: `flex ${isMineCall ? "justify-end" : "justify-start"} my-1`,
 											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: `flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 max-w-[82%] sm:max-w-[300px] shadow-xs ${callMeta.isMissed ? "border-rose-500/30 bg-rose-500/8" : "border-[var(--border-subtle)] bg-[var(--surface-elevated)]"}`,
+												className: `flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 w-full max-w-[320px] shadow-xs ${callMeta.isMissed ? "border-rose-500/35 bg-rose-500/10" : "border-[var(--border-subtle)] bg-[var(--surface-elevated)]"}`,
 												children: [
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: `flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${callMeta.isMissed ? "bg-rose-500/15 text-rose-500" : "bg-gradient-to-br from-[#155EEF]/15 to-[#713BFF]/15 text-[#155EEF] dark:text-[#00CFE8]"}`,
+														className: `flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${callMeta.isMissed ? "bg-rose-500/20 text-rose-400" : "bg-[#155EEF]/15 text-[#155EEF] dark:text-[#00CFE8]"}`,
 														children: callMeta.mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-4 w-4" }) : callMeta.isMissed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneMissed, { className: "h-4 w-4" }) : isMineCall ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOutgoing, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneIncoming, { className: "h-4 w-4" })
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -129588,11 +129951,20 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 															className: "text-xs font-bold text-[var(--ink)] truncate",
 															children: callMeta.title
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "text-[11px] text-[var(--ink-medium)] flex items-center gap-1.5",
+															className: "mt-0.5 text-[11px] text-[var(--ink-medium)] flex items-center gap-1 min-w-0",
 															children: [
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: callMeta.subtitle }),
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "·" }),
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: formatBubbleTime(item.createdAt) })
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "truncate",
+																	children: callMeta.subtitle
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "shrink-0",
+																	children: "·"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "shrink-0 whitespace-nowrap",
+																	children: formatBubbleTime(item.createdAt)
+																})
 															]
 														})]
 													}),
@@ -129604,7 +129976,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 															callee: otherParticipant,
 															mode: callMeta.mode
 														}),
-														className: "shrink-0 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-2.5 py-1 text-[10px] font-bold text-white hover:brightness-110 disabled:opacity-40 cursor-pointer",
+														className: "shrink-0 whitespace-nowrap rounded-full bg-[#155EEF] hover:bg-[#1049C6] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm disabled:opacity-40 cursor-pointer",
 														children: "Call back"
 													})
 												]
@@ -129779,9 +130151,16 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 															}),
 															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 																type: "button",
-																title: "Delete for me",
+																title: msg.localStatus ? "Remove queued message" : "Delete for me",
 																onClick: () => {
 																	setActiveActionMsgId(null);
+																	if (msg.localStatus && msg.clientId) {
+																		removeDmOutboxItem(currentUser.uid, msg.clientId);
+																		setOptimisticMessages((prev) => prev.filter((m) => m.clientId !== msg.clientId));
+																		setQueuedTotalCount(loadDmOutbox(currentUser.uid).filter((i) => i.status === "queued" || i.status === "sending").length);
+																		showToast("Removed from queue.");
+																		return;
+																	}
 																	deleteMessageForMe(selectedConv.id, msg.id, currentUser.uid).then(() => showToast("Deleted for you."));
 																},
 																className: "rounded-lg p-1.5 hover:bg-[var(--card-hover)] cursor-pointer",
@@ -129815,7 +130194,7 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 													})
 												]
 											})]
-										}), (isLastInGroup || isLastMine || delivery === "failed" || delivery === "sending") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										}), (isLastInGroup || isLastMine || delivery === "failed" || delivery === "queued" || delivery === "sending") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: `mt-0.5 flex items-center gap-1 text-[10px] text-[var(--ink-medium)] px-1 ${!isMine ? "ml-9" : ""}`,
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: formatBubbleTime(msg.createdAt) }),
@@ -129832,6 +130211,10 @@ var DirectMessagesView = ({ currentUser, conversations, loadingConversations, co
 													}),
 													className: "font-bold text-rose-500 underline cursor-pointer",
 													children: "Failed · Retry"
+												}),
+												isMine && delivery === "queued" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-semibold",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "h-3 w-3" }), " Queued · waiting for net"]
 												}),
 												isMine && delivery === "sending" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Sending..." }),
 												isLastMine && delivery === "seen" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -131888,6 +132271,7 @@ function useCallManager({ currentUser, blockedUserIds }) {
 	const callDocUnsubRef = (0, import_react.useRef)(null);
 	const iceUnsubRef = (0, import_react.useRef)(null);
 	const ringTimeoutRef = (0, import_react.useRef)(null);
+	const connectTimeoutRef = (0, import_react.useRef)(null);
 	const dismissTimerRef = (0, import_react.useRef)(null);
 	const durationTimerRef = (0, import_react.useRef)(null);
 	const startedAtRef = (0, import_react.useRef)(null);
@@ -131910,6 +132294,10 @@ function useCallManager({ currentUser, blockedUserIds }) {
 		if (ringTimeoutRef.current !== null) {
 			window.clearTimeout(ringTimeoutRef.current);
 			ringTimeoutRef.current = null;
+		}
+		if (connectTimeoutRef.current !== null) {
+			window.clearTimeout(connectTimeoutRef.current);
+			connectTimeoutRef.current = null;
 		}
 		if (dismissTimerRef.current !== null) {
 			window.clearTimeout(dismissTimerRef.current);
@@ -132135,6 +132523,10 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				onConnectionState: (state) => {
 					if (activeCallIdRef.current !== callId) return;
 					if (state === "connected") {
+						if (connectTimeoutRef.current !== null) {
+							window.clearTimeout(connectTimeoutRef.current);
+							connectTimeoutRef.current = null;
+						}
 						stopIncomingCallRingtone();
 						playVioSound("call-connected", { forceBypassGap: true });
 						startDurationTimer();
@@ -132210,6 +132602,11 @@ function useCallManager({ currentUser, blockedUserIds }) {
 						phase: "connecting",
 						statusText: "Connecting..."
 					} : prev);
+					if (connectTimeoutRef.current === null) connectTimeoutRef.current = window.setTimeout(() => {
+						if (activeCallIdRef.current !== callId) return;
+						updateCallStatusDoc(callId, "failed", "network_error").catch(() => {});
+						finishCallUi("Connection failed", "Could not connect audio/video on this network. Try Wi-Fi or configure a TURN relay server for mobile data.");
+					}, CALL_CONNECT_TIMEOUT_MS);
 					controller.applyRemoteAnswer(docData.answer).catch((err) => {
 						if (activeCallIdRef.current === callId) finishCallUi("Connection failed", getCallErrorMessage(err, params.mode));
 					});
@@ -132271,6 +132668,10 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				onConnectionState: (state) => {
 					if (activeCallIdRef.current !== incoming.id) return;
 					if (state === "connected") {
+						if (connectTimeoutRef.current !== null) {
+							window.clearTimeout(connectTimeoutRef.current);
+							connectTimeoutRef.current = null;
+						}
 						stopIncomingCallRingtone();
 						playVioSound("call-connected", { forceBypassGap: true });
 						startDurationTimer();
@@ -132306,6 +132707,9 @@ function useCallManager({ currentUser, blockedUserIds }) {
 				controller.dispose();
 				return;
 			}
+			iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, "caller", (candidate) => {
+				controller.addRemoteIceCandidate(candidate).catch(() => {});
+			});
 			const answer = await controller.createAnswer(incoming.offer);
 			if (activeCallIdRef.current !== incoming.id || incomingDocRef.current?.status !== "ringing") {
 				controller.dispose();
@@ -132314,12 +132718,16 @@ function useCallManager({ currentUser, blockedUserIds }) {
 			await acceptCallDoc(incoming.id, answer);
 			answerPublished = true;
 			for (const buffered of bufferedCalleeCandidates.splice(0)) addIceCandidateDoc(incoming.id, "callee", buffered).catch(() => {});
-			iceUnsubRef.current = subscribeRemoteIceCandidates(incoming.id, "caller", (candidate) => {
-				controller.addRemoteIceCandidate(candidate).catch(() => {});
-			});
+			if (connectTimeoutRef.current === null) connectTimeoutRef.current = window.setTimeout(() => {
+				if (activeCallIdRef.current !== incoming.id) return;
+				updateCallStatusDoc(incoming.id, "failed", "network_error").catch(() => {});
+				finishCallUi("Connection failed", "Could not connect audio/video on this network. Try Wi-Fi or configure a TURN relay server for mobile data.");
+			}, CALL_CONNECT_TIMEOUT_MS);
 		} catch (err) {
 			const message = getCallErrorMessage(err, incoming.mode);
-			if (incomingDocRef.current?.status === "ringing") updateCallStatusDoc(incoming.id, "failed", "permission_denied").catch(() => {});
+			const errName = err?.name || "";
+			const isPermErr = errName === "NotAllowedError" || errName === "PermissionDeniedError";
+			if (incomingDocRef.current?.status === "ringing") updateCallStatusDoc(incoming.id, "failed", isPermErr ? "permission_denied" : "network_error").catch(() => {});
 			finishCallUi("Unable to join call", message);
 			showNotice(message, "error");
 		}
@@ -132516,10 +132924,15 @@ function MainApp() {
 			dmInitializedRef.current = false;
 			return;
 		}
-		setDmLoadingConvs(true);
+		const cachedConvs = loadDmConversationsCache(uid);
+		if (cachedConvs.length > 0) {
+			setDmConversations(cachedConvs);
+			setDmLoadingConvs(false);
+		} else setDmLoadingConvs(true);
 		setDmConvsError(null);
 		const unsubConvs = subscribeConversations(uid, (items) => {
 			setDmConversations(items);
+			saveDmConversationsCache(uid, items);
 			setDmLoadingConvs(false);
 			setDmConvsError(null);
 			if (!dmInitializedRef.current) {
@@ -132555,7 +132968,7 @@ function MainApp() {
 			}
 		}, (err) => {
 			setDmLoadingConvs(false);
-			setDmConvsError(err.message || "Unable to load Direct Messages.");
+			if (cachedConvs.length === 0) setDmConvsError(err.message || "Unable to load Direct Messages.");
 		});
 		const unsubBlocks = subscribeBlockedUsers(uid, (ids) => {
 			dmBlockedUserIdsRef.current = ids;

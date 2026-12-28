@@ -45,6 +45,10 @@ import {
   subscribeConversations,
   subscribeUserPresence,
 } from './services/dmService';
+import {
+  loadDmConversationsCache,
+  saveDmConversationsCache,
+} from './services/dmOfflineQueue';
 import { deleteUser } from 'firebase/auth';
 import { auth, testFirestoreConnection } from './firebase';
 import { playVioAppOpeningOnce, playVioSound } from './services/vioSoundService';
@@ -235,12 +239,19 @@ function MainApp() {
       return;
     }
 
-    setDmLoadingConvs(true);
+    const cachedConvs = loadDmConversationsCache(uid);
+    if (cachedConvs.length > 0) {
+      setDmConversations(cachedConvs);
+      setDmLoadingConvs(false);
+    } else {
+      setDmLoadingConvs(true);
+    }
     setDmConvsError(null);
     const unsubConvs = subscribeConversations(
       uid,
       (items) => {
         setDmConversations(items);
+        saveDmConversationsCache(uid, items);
         setDmLoadingConvs(false);
         setDmConvsError(null);
         // Seed seen message IDs on first snapshot to avoid spammy toast on load
@@ -281,7 +292,9 @@ function MainApp() {
       },
       (err) => {
         setDmLoadingConvs(false);
-        setDmConvsError(err.message || 'Unable to load Direct Messages.');
+        if (cachedConvs.length === 0) {
+          setDmConvsError(err.message || 'Unable to load Direct Messages.');
+        }
       }
     );
 
