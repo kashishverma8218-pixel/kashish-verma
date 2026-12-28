@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -37,26 +38,34 @@ import {
   clampAudioDuration,
   clampAudioTrimRange,
   defaultMusicRateLimiter,
+  evaluateMusicUsageRights,
   isOwnedMusicStoragePath,
   isSafeAudioUrl,
   isValidMusicId,
+  mapLicensedTrackToSelection,
+  mapUserUploadToSelection,
   sanitizeMusicArtist,
   sanitizeMusicText,
   sanitizeMusicTitle,
   sanitizePlaylistTitle,
   sanitizeReportDetails,
-  validateAudioFile,
+  validateAudioFileIntegrity,
 } from './musicHelpers';
 
 const RECENTLY_PLAYED_PREFIX = 'vio_music_recent_v1_';
 const MAX_RECENTLY_PLAYED = 30;
 
 function generateId(prefix: string): string {
-  const rand =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
-      : Math.random().toString(36).slice(2, 14);
-  return `${prefix}_${Date.now()}_${rand}`;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${Date.now()}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint8Array(8);
+    crypto.getRandomValues(arr);
+    const hex = Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}_${Date.now()}_${hex}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.floor(performance.now() * 1000).toString(36)}`;
 }
 
 export async function fetchMusicProviderStatus(): Promise<MusicProviderStatus> {
@@ -110,9 +119,11 @@ export async function fetchLicensedMusicTracks(options?: {
     }
     const q = query(collection(db, 'musicTracks'), ...constraints);
     const snap = await getDocs(q);
+    const now = Date.now();
     for (const d of snap.docs) {
       const data = d.data() as MusicTrack;
-      if (data.status === 'active' && data.verifiedLicense === true && isSafeAudioUrl(data.audioUrl)) {
+      const notExpired = !data.licenseExpiresAt || (Number.isFinite(data.licenseExpiresAt) && data.licenseExpiresAt > now);
+      if (data.status === 'active' && data.verifiedLicense === true && notExpired && isSafeAudioUrl(data.audioUrl)) {
         firestoreTracks.push({ ...data, id: d.id });
       }
     }
@@ -135,8 +146,14 @@ export async function fetchLicensedMusicTracks(options?: {
       providerConfigured = Boolean(body?.configured);
       providerName = typeof body?.providerName === 'string' ? body.providerName : null;
       if (Array.isArray(body?.tracks)) {
+        const now = Date.now();
         externalTracks = body.tracks.filter(
-          (t: MusicTrack) => t && t.verifiedLicense === true && t.status === 'active' && isSafeAudioUrl(t.audioUrl)
+          (t: MusicTrack) =>
+            t &&
+            t.verifiedLicense === true &&
+            t.status === 'active' &&
+            (!t.licenseExpiresAt || (Number.isFinite(t.licenseExpiresAt) && t.licenseExpiresAt > now)) &&
+            isSafeAudioUrl(t.audioUrl)
         );
       }
     }
@@ -214,7 +231,7 @@ export async function uploadUserMusicFile(params: {
     throw new Error(rl.reason);
   }
 
-  const validation = validateAudioFile(params.file);
+  const validation = await validateAudioFileIntegrity(params.file);
   if (!validation.ok) {
     throw new Error(validation.error);
   }
@@ -231,7 +248,8 @@ export async function uploadUserMusicFile(params: {
   const trim = clampAudioTrimRange(params.trimStartSec, params.trimEndSec, durationSeconds);
 
   const uploadId = generateId('aud');
-  const storagePath = `musicUploads/${user.uid}/${uploadId}/audio.${validation.ext}`;
+  const safeFileName = `${generateId('audio')}.${validation.ext}`;
+  const storagePath = `musicUploads/${user.uid}/${uploadId}/${safeFileName}`;
   const storageRef = ref(storage, storagePath);
 
   let downloadUrl: string;
@@ -522,6 +540,59 @@ export async function deleteMusicPlaylist(playlist: MusicPlaylist): Promise<void
   const user = auth.currentUser;
   if (!user || user.uid !== playlist.ownerId) throw new Error('Not authorized to delete this playlist.');
   await deleteDoc(doc(db, 'musicPlaylists', playlist.id));
+}
+
+export async function verifyMusicTrackForPublish(params: {
+  mix: VideoMusicMixConfig;
+  target: 'reel' | 'video';
+  userId?: string | null;
+}): Promise<{ allowed: true } | { allowed: false; reason: string }> {
+  const { mix, target, userId } = params;
+  if (!isValidMusicId(mix.trackId)) {
+    return { allowed: false, reason: 'Selected music track ID is invalid.' };
+  }
+  if (!isSafeAudioUrl(mix.audioUrl)) {
+    return { allowed: false, reason: 'Selected music audio URL failed security verification.' };
+  }
+  if (mix.sourceKind === 'licensed' && mix.licenseExpiresAt !== undefined) {
+    if (!Number.isFinite(mix.licenseExpiresAt) || mix.licenseExpiresAt <= Date.now()) {
+      return { allowed: false, reason: 'The selected music track license has expired.' };
+    }
+  }
+
+  try {
+    if (mix.sourceKind === 'user_upload') {
+      const snap = await getDoc(doc(db, 'userMusicUploads', mix.trackId));
+      if (!snap.exists()) {
+        return { allowed: false, reason: 'The selected uploaded audio no longer exists or is private.' };
+      }
+      const upload = { id: snap.id, ...(snap.data() as Omit<UserMusicUpload, 'id'>) };
+      const check = evaluateMusicUsageRights({
+        item: mapUserUploadToSelection(upload),
+        target,
+        userId,
+      });
+      return check.allowed ? { allowed: true } : { allowed: false, reason: check.reason || 'Audio cannot be used here.' };
+    }
+
+    const snap = await getDoc(doc(db, 'musicTracks', mix.trackId));
+    if (snap.exists()) {
+      const track = { id: snap.id, ...(snap.data() as Omit<MusicTrack, 'id'>) };
+      const check = evaluateMusicUsageRights({
+        item: mapLicensedTrackToSelection(track),
+        target,
+        userId,
+      });
+      return check.allowed ? { allowed: true } : { allowed: false, reason: check.reason || 'Track license does not allow this use.' };
+    }
+    // External licensed provider track (not stored in Firestore): require non-empty licenseId.
+    if (!mix.licenseId || !mix.licenseId.trim()) {
+      return { allowed: false, reason: 'Licensed track is missing verified license metadata.' };
+    }
+    return { allowed: true };
+  } catch {
+    return { allowed: false, reason: 'Could not verify music license status right now. Please try again.' };
+  }
 }
 
 export async function recordMusicUsage(params: {

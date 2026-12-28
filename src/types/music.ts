@@ -77,6 +77,7 @@ export interface MusicTrack {
   waveformPeaks?: number[];
   licenseId: string;
   licenseType: MusicLicenseType;
+  licenseExpiresAt?: number;
   providerName: string;
   allowedInReels: boolean;
   allowedInLongVideos: boolean;
@@ -193,6 +194,7 @@ export interface VideoMusicMixConfig {
   artist: string;
   audioUrl: string;
   licenseId?: string;
+  licenseExpiresAt?: number;
   attributionText?: string;
   trimStartSec: number;
   trimEndSec: number;
@@ -214,6 +216,7 @@ export interface MusicSelectionItem {
   waveformPeaks?: number[];
   licenseId?: string;
   licenseType: MusicLicenseType | 'user_owned';
+  licenseExpiresAt?: number;
   providerName: string;
   allowedInReels: boolean;
   allowedInLongVideos: boolean;
@@ -222,6 +225,7 @@ export interface MusicSelectionItem {
   verifiedLicense: boolean;
   status: MusicTrackStatus;
   ownerId?: string;
+  visibility?: 'private' | 'public_reuse';
 }
 
 export interface MusicProviderStatus {

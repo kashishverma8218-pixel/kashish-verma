@@ -2215,9 +2215,19 @@ service cloud.firestore {
         && val.size() > 0
         && val.size() <= 1024
         && !val.matches('.*\\.\\..*')
-        && val.split('/').size() >= 4
+        && val.split('/').size() == 4
         && val.split('/')[0] == 'musicUploads'
-        && val.split('/')[1] == request.auth.uid;
+        && val.split('/')[1] == request.auth.uid
+        && val.split('/')[2].matches('^[a-zA-Z0-9_-]{1,128}$')
+        && val.split('/')[3].matches('^[a-zA-Z0-9._-]{1,120}$');
+    }
+
+    function isSafeMusicHttpsUrl(val) {
+      return val is string
+        && val.size() > 8
+        && val.size() <= 4096
+        && val.matches('^https://.+')
+        && !val.matches('^https://[^/]*@.*');
     }
 
     function isValidMusicUploadRateLimit() {
@@ -2230,6 +2240,62 @@ service cloud.firestore {
           || !('lastUploadAt' in get(rp).data)
           || request.time >= get(rp).data.lastUploadAt + duration.value(3, 's')
         );
+    }
+
+    function isValidMusicReportRateLimit() {
+      let rp = /databases/$(database)/documents/musicRateLimits/$(request.auth.uid);
+      return existsAfter(rp)
+        && getAfter(rp).data.uid == request.auth.uid
+        && getAfter(rp).data.lastReportAt == request.time
+        && (
+          !exists(rp)
+          || !('lastReportAt' in get(rp).data)
+          || request.time >= get(rp).data.lastReportAt + duration.value(5, 's')
+        );
+    }
+
+    function isTrackNotExpired(data) {
+      return !('licenseExpiresAt' in data)
+        || data.licenseExpiresAt == null
+        || (data.licenseExpiresAt is int && data.licenseExpiresAt > request.time.toMillis());
+    }
+
+    function isValidMusicUsageAuthorization(data) {
+      return (
+        data.sourceKind == 'user_upload'
+        && exists(/databases/$(database)/documents/userMusicUploads/$(data.trackId))
+        && get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.status == 'active'
+        && get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.rightsConfirmed == true
+        && (
+          get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.ownerId == request.auth.uid
+          || get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.visibility == 'public_reuse'
+        )
+        && (
+          (data.targetType == 'reel' && get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.allowedInReels == true)
+          || (data.targetType == 'video' && get(/databases/$(database)/documents/userMusicUploads/$(data.trackId)).data.allowedInLongVideos == true)
+        )
+      ) || (
+        data.sourceKind == 'licensed'
+        && (
+          (
+            exists(/databases/$(database)/documents/musicTracks/$(data.trackId))
+            && get(/databases/$(database)/documents/musicTracks/$(data.trackId)).data.status == 'active'
+            && get(/databases/$(database)/documents/musicTracks/$(data.trackId)).data.verifiedLicense == true
+            && isTrackNotExpired(get(/databases/$(database)/documents/musicTracks/$(data.trackId)).data)
+            && (
+              (data.targetType == 'reel' && get(/databases/$(database)/documents/musicTracks/$(data.trackId)).data.allowedInReels == true)
+              || (data.targetType == 'video' && get(/databases/$(database)/documents/musicTracks/$(data.trackId)).data.allowedInLongVideos == true)
+            )
+          )
+          || (
+            !exists(/databases/$(database)/documents/musicTracks/$(data.trackId))
+            && 'licenseId' in data
+            && data.licenseId is string
+            && data.licenseId.size() > 0
+            && data.licenseId.size() <= 128
+          )
+        )
+      );
     }
 
     match /musicRateLimits/{uid} {
@@ -2263,18 +2329,22 @@ service cloud.firestore {
     }
 
     match /musicLicenses/{licenseId} {
-      allow get: if isValidId(licenseId) && (resource.data.verifiedByAdmin == true || isAdmin());
-      allow list: if resource.data.verifiedByAdmin == true || isAdmin();
+      allow get: if isValidId(licenseId) && (
+        (resource.data.verifiedByAdmin == true && (!('expiresAt' in resource.data) || resource.data.expiresAt == null || (resource.data.expiresAt is int && resource.data.expiresAt > request.time.toMillis())))
+        || isAdmin()
+      );
+      allow list: if (resource.data.verifiedByAdmin == true && (!('expiresAt' in resource.data) || resource.data.expiresAt == null || (resource.data.expiresAt is int && resource.data.expiresAt > request.time.toMillis())))
+        || isAdmin();
       allow create, update, delete: if isAdmin() && isValidId(licenseId);
     }
 
     match /musicTracks/{trackId} {
-      // Only active, admin-verified licensed tracks are readable publicly
+      // Only active, admin-verified, non-expired licensed tracks are readable publicly
       allow get: if isValidId(trackId) && (
-        (resource.data.status == 'active' && resource.data.verifiedLicense == true)
+        (resource.data.status == 'active' && resource.data.verifiedLicense == true && isTrackNotExpired(resource.data))
         || isAdmin()
       );
-      allow list: if (resource.data.status == 'active' && resource.data.verifiedLicense == true)
+      allow list: if (resource.data.status == 'active' && resource.data.verifiedLicense == true && isTrackNotExpired(resource.data))
         || isAdmin();
       allow create, update, delete: if isAdmin() && isValidId(trackId);
     }
@@ -2308,12 +2378,17 @@ service cloud.firestore {
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.artist is string && request.resource.data.artist.size() > 0 && request.resource.data.artist.size() <= 100
         && request.resource.data.category in ['hindi', 'english', 'international', 'instrumental', 'custom']
-        && request.resource.data.audioUrl is string && request.resource.data.audioUrl.matches('^https://.+') && request.resource.data.audioUrl.size() <= 4096
+        && isSafeMusicHttpsUrl(request.resource.data.audioUrl)
         && isValidMusicStoragePath(request.resource.data.storagePath)
         && request.resource.data.mimeType is string && request.resource.data.mimeType.matches('^audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)$')
         && request.resource.data.fileSizeBytes is int && request.resource.data.fileSizeBytes > 0 && request.resource.data.fileSizeBytes <= 26214400
         && (request.resource.data.durationSeconds is int || request.resource.data.durationSeconds is float)
         && request.resource.data.durationSeconds > 0 && request.resource.data.durationSeconds <= 600
+        && (request.resource.data.trimStartSec is int || request.resource.data.trimStartSec is float)
+        && (request.resource.data.trimEndSec is int || request.resource.data.trimEndSec is float)
+        && request.resource.data.trimStartSec >= 0
+        && request.resource.data.trimEndSec > request.resource.data.trimStartSec
+        && request.resource.data.trimEndSec <= request.resource.data.durationSeconds + 0.1
         && (!('waveformPeaks' in request.resource.data) || (request.resource.data.waveformPeaks is list && request.resource.data.waveformPeaks.size() <= 256))
         && request.resource.data.rightsConfirmed == true
         && request.resource.data.rightsDeclarationText is string && request.resource.data.rightsDeclarationText.size() >= 20 && request.resource.data.rightsDeclarationText.size() <= 500
@@ -2344,6 +2419,11 @@ service cloud.firestore {
           && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
           && request.resource.data.artist is string && request.resource.data.artist.size() > 0 && request.resource.data.artist.size() <= 100
           && request.resource.data.category in ['hindi', 'english', 'international', 'instrumental', 'custom']
+          && (request.resource.data.trimStartSec is int || request.resource.data.trimStartSec is float)
+          && (request.resource.data.trimEndSec is int || request.resource.data.trimEndSec is float)
+          && request.resource.data.trimStartSec >= 0
+          && request.resource.data.trimEndSec > request.resource.data.trimStartSec
+          && request.resource.data.trimEndSec <= resource.data.durationSeconds + 0.1
           && request.resource.data.visibility in ['private', 'public_reuse']
           && request.resource.data.updatedAt is int
         )
@@ -2367,10 +2447,11 @@ service cloud.firestore {
         && isValidId(request.resource.data.trackId)
         && favoriteId == request.auth.uid + '_' + request.resource.data.trackId
         && request.resource.data.sourceKind in ['licensed', 'user_upload']
-        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.artist is string && request.resource.data.artist.size() <= 100
         && (request.resource.data.durationSeconds is int || request.resource.data.durationSeconds is float)
-        && (!('coverUrl' in request.resource.data) || (request.resource.data.coverUrl is string && request.resource.data.coverUrl.size() <= 2048))
+        && request.resource.data.durationSeconds > 0 && request.resource.data.durationSeconds <= 600
+        && (!('coverUrl' in request.resource.data) || isSafeMusicHttpsUrl(request.resource.data.coverUrl))
         && request.resource.data.createdAt is int;
       allow update: if false;
       allow delete: if isValidId(favoriteId) && ((signedIn() && resource.data.userId == request.auth.uid) || isAdmin());
@@ -2396,7 +2477,10 @@ service cloud.firestore {
         ])
         && request.resource.data.id == playlistId
         && request.resource.data.ownerId == request.auth.uid
-        && (resource == null || resource.data.ownerId == request.auth.uid)
+        && (resource == null || (
+          resource.data.ownerId == request.auth.uid
+          && request.resource.data.createdAt == resource.data.createdAt
+        ))
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
         && request.resource.data.description is string && request.resource.data.description.size() <= 300
         && request.resource.data.trackRefs is list && request.resource.data.trackRefs.size() <= 200
@@ -2427,10 +2511,21 @@ service cloud.firestore {
         && isValidId(request.resource.data.targetId)
         && isValidId(request.resource.data.trackId)
         && request.resource.data.sourceKind in ['licensed', 'user_upload']
+        && request.resource.data.trackTitle is string && request.resource.data.trackTitle.size() > 0 && request.resource.data.trackTitle.size() <= 120
+        && request.resource.data.trackArtist is string && request.resource.data.trackArtist.size() <= 100
+        && (!('licenseId' in request.resource.data) || (request.resource.data.licenseId is string && request.resource.data.licenseId.size() <= 128))
+        && (request.resource.data.trimStartSec is int || request.resource.data.trimStartSec is float)
+        && (request.resource.data.trimEndSec is int || request.resource.data.trimEndSec is float)
+        && request.resource.data.trimStartSec >= 0
+        && request.resource.data.trimEndSec > request.resource.data.trimStartSec
+        && request.resource.data.trimEndSec <= 600.1
+        && (request.resource.data.offsetSec is int || request.resource.data.offsetSec is float)
+        && request.resource.data.offsetSec >= 0 && request.resource.data.offsetSec <= 36000
         && (request.resource.data.musicVolume is int || request.resource.data.musicVolume is float)
         && request.resource.data.musicVolume >= 0 && request.resource.data.musicVolume <= 1
         && (request.resource.data.originalVolume is int || request.resource.data.originalVolume is float)
         && request.resource.data.originalVolume >= 0 && request.resource.data.originalVolume <= 1
+        && isValidMusicUsageAuthorization(request.resource.data)
         && request.resource.data.createdAt is int;
       allow update: if false;
       allow delete: if isValidId(usageId) && ((signedIn() && resource.data.userId == request.auth.uid) || isAdmin());
@@ -2462,7 +2557,8 @@ service cloud.firestore {
         && request.resource.data.ownershipStatementConfirmed == true
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt is int
-        && request.resource.data.updatedAt is int;
+        && request.resource.data.updatedAt is int
+        && isValidMusicReportRateLimit();
       allow update, delete: if isAdmin() && isValidId(reportId);
     }
 

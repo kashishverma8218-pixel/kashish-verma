@@ -66,7 +66,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage, CONTENT_LANGUAGES } from '../context/LanguageContext';
 import { auth } from '../firebase';
 import { MusicSelectionItem, VideoMusicMixConfig } from '../types/music';
-import { recordMusicUsage } from '../services/musicService';
+import { recordMusicUsage, verifyMusicTrackForPublish } from '../services/musicService';
 import { VideoMusicEditor } from './music/VideoMusicEditor';
 
 interface VideoUploadModalProps {
@@ -1081,6 +1081,19 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       );
       setActiveStep('elements');
       return;
+    }
+
+    if (musicMixConfig) {
+      const musicCheck = await verifyMusicTrackForPublish({
+        mix: musicMixConfig,
+        target: publishTarget,
+        userId: auth.currentUser.uid,
+      });
+      if (!musicCheck.allowed) {
+        setError(`Cannot publish with selected music: ${musicCheck.reason}`);
+        setActiveStep('elements');
+        return;
+      }
     }
 
     const fallbackTitle = file

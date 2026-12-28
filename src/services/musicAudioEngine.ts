@@ -1,9 +1,11 @@
+import { MUSIC_MAX_AUDIO_BYTES } from '../types/music';
 import {
   clampAudioDuration,
   clampAudioTrimRange,
   clampVolume,
   computeWaveformPeaks,
   encodePcmSamplesToWavArrayBuffer,
+  isSafeAudioUrl,
 } from './musicHelpers';
 
 export interface DecodedAudioSummary {
@@ -34,12 +36,25 @@ export async function decodeAudioFromSource(
 
   let arrayBuffer: ArrayBuffer;
   if (typeof source === 'string') {
-    const res = await fetch(source, { mode: 'cors' });
+    if (!isSafeAudioUrl(source)) {
+      throw new Error('Blocked unsafe audio URL for decoding.');
+    }
+    const res = await fetch(source, { mode: 'cors', redirect: 'error' });
     if (!res.ok) {
       throw new Error(`Could not fetch audio for waveform analysis (HTTP ${res.status}).`);
     }
+    const contentLen = Number(res.headers.get('content-length') || 0);
+    if (contentLen > MUSIC_MAX_AUDIO_BYTES) {
+      throw new Error('Remote audio exceeds the 25 MB safety limit.');
+    }
     arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength > MUSIC_MAX_AUDIO_BYTES) {
+      throw new Error('Remote audio exceeds the 25 MB safety limit.');
+    }
   } else {
+    if (source.size > MUSIC_MAX_AUDIO_BYTES) {
+      throw new Error('Audio file exceeds the 25 MB safety limit.');
+    }
     arrayBuffer = await source.arrayBuffer();
   }
 
@@ -162,6 +177,9 @@ export async function mixVideoWithMusicToFile(params: {
   const Ctor = getAudioContextCtor();
   if (!Ctor || typeof MediaRecorder === 'undefined') {
     throw new Error('This browser/WebView does not support in-browser video audio mixing.');
+  }
+  if (!isSafeAudioUrl(params.musicUrl)) {
+    throw new Error('Blocked unsafe music source URL for video mixing.');
   }
 
   const videoObjUrl = URL.createObjectURL(params.videoFile);

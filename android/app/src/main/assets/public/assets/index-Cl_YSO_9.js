@@ -25480,7 +25480,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DhunGcKT.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-CVLGhmR7.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -108955,22 +108955,33 @@ var SAFE_MUSIC_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 function isValidMusicId(id) {
 	return typeof id === "string" && SAFE_MUSIC_ID_RE.test(id);
 }
+function isPrivateOrLocalHostname(hostname) {
+	const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+	if (!host) return true;
+	if (host === "localhost" || host === "0.0.0.0" || host === "::1" || host === "::" || host.endsWith(".local") || host.endsWith(".internal") || host === "metadata.google.internal" || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("169.254.") || host.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:") || host.startsWith("::ffff:")) return true;
+	return false;
+}
 function isSafeAudioUrl(url) {
 	if (typeof url !== "string") return false;
 	const trimmed = url.trim();
-	if (!trimmed || trimmed.length > 4096) return false;
+	if (!trimmed || trimmed.length > 4096 || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
 	try {
-		return new URL(trimmed).protocol === "https:";
+		const parsed = new URL(trimmed);
+		if (parsed.protocol !== "https:") return false;
+		if (parsed.username || parsed.password) return false;
+		if (isPrivateOrLocalHostname(parsed.hostname)) return false;
+		return true;
 	} catch {
 		return false;
 	}
 }
+var SAFE_MUSIC_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
 function isOwnedMusicStoragePath(path, ownerId) {
-	if (typeof path !== "string" || !ownerId) return false;
+	if (typeof path !== "string" || !ownerId || !SAFE_MUSIC_ID_RE.test(ownerId)) return false;
 	const trimmed = path.trim();
-	if (!trimmed || trimmed.length > 1024 || trimmed.includes("..")) return false;
+	if (!trimmed || trimmed.length > 1024 || trimmed.includes("..") || /[\u0000-\u001F\u007F\\]/.test(trimmed)) return false;
 	const parts = trimmed.split("/");
-	return parts.length >= 4 && parts[0] === "musicUploads" && parts[1] === ownerId;
+	return parts.length === 4 && parts[0] === "musicUploads" && parts[1] === ownerId && SAFE_MUSIC_ID_RE.test(parts[2]) && SAFE_MUSIC_FILENAME_RE.test(parts[3]);
 }
 function sanitizeMusicText(value, maxLen) {
 	if (typeof value !== "string") return "";
@@ -109015,6 +109026,146 @@ function validateAudioFile(file) {
 		contentType: resolvedMime === "audio/mp3" ? "audio/mpeg" : resolvedMime,
 		ext: safeExt
 	};
+}
+function bytesStartWithAscii(bytes, offset, ascii) {
+	if (bytes.length < offset + ascii.length) return false;
+	for (let i = 0; i < ascii.length; i++) if (bytes[offset + i] !== ascii.charCodeAt(i)) return false;
+	return true;
+}
+function isDisguisedNonAudioHeader(bytes) {
+	if (bytes.length >= 2) {
+		if (bytes[0] === 77 && bytes[1] === 90) return true;
+		if (bytes[0] === 35 && bytes[1] === 33) return true;
+	}
+	if (bytes.length >= 4) {
+		if (bytes[0] === 127 && bytes[1] === 69 && bytes[2] === 76 && bytes[3] === 70) return true;
+		if (bytes[0] === 80 && bytes[1] === 75 && (bytes[2] === 3 || bytes[2] === 5) && (bytes[3] === 4 || bytes[3] === 6)) return true;
+		if (bytesStartWithAscii(bytes, 0, "%PDF")) return true;
+		if (bytes[0] === 254 && bytes[1] === 237 && bytes[2] === 250 && (bytes[3] === 206 || bytes[3] === 207)) return true;
+		if (bytes[0] === 202 && bytes[1] === 254 && bytes[2] === 186 && bytes[3] === 190) return true;
+		if (bytesStartWithAscii(bytes, 0, "GIF8")) return true;
+		if (bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return true;
+		if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return true;
+	}
+	const sampleLen = Math.min(bytes.length, 64);
+	let head = "";
+	for (let i = 0; i < sampleLen; i++) {
+		const c = bytes[i];
+		if (c === 0) break;
+		head += String.fromCharCode(c);
+	}
+	const trimmedHead = head.trimStart().toLowerCase();
+	if (trimmedHead.startsWith("<!doctype") || trimmedHead.startsWith("<html") || trimmedHead.startsWith("<script") || trimmedHead.startsWith("<svg") || trimmedHead.startsWith("<?xml") || trimmedHead.startsWith("<?php")) return true;
+	return false;
+}
+/**
+* Verifies real binary file signature (magic bytes) for supported audio containers.
+* Rejects empty, truncated, corrupted, and disguised executable/script/HTML/image files.
+*/
+function validateAudioSignature(bytes, expectedMime) {
+	if (!bytes || bytes.length < 4) return {
+		ok: false,
+		error: "Audio file header is empty or corrupted."
+	};
+	if (isDisguisedNonAudioHeader(bytes)) return {
+		ok: false,
+		error: "File content does not match a valid audio file and was rejected for security."
+	};
+	const mime = (expectedMime || "").toLowerCase().split(";")[0].trim();
+	const isWav = bytes.length >= 12 && bytesStartWithAscii(bytes, 0, "RIFF") && bytesStartWithAscii(bytes, 8, "WAVE");
+	const isOgg = bytesStartWithAscii(bytes, 0, "OggS");
+	const isWebm = bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163;
+	const isId3 = bytes.length >= 3 && bytesStartWithAscii(bytes, 0, "ID3");
+	const isMp3FrameSync = bytes.length >= 2 && bytes[0] === 255 && (bytes[1] & 224) === 224 && (bytes[1] & 24) !== 8 && (bytes[1] & 6) !== 0;
+	const isAdtsAac = bytes.length >= 2 && bytes[0] === 255 && (bytes[1] & 246) === 240;
+	const isAdifAac = bytesStartWithAscii(bytes, 0, "ADIF");
+	const isMp4Ftyp = bytes.length >= 8 && bytesStartWithAscii(bytes, 4, "ftyp");
+	if (mime === "audio/wav" || mime === "audio/x-wav") {
+		if (isWav) return {
+			ok: true,
+			detectedFormat: "wav"
+		};
+		return {
+			ok: false,
+			error: "Invalid WAV file signature."
+		};
+	}
+	if (mime === "audio/ogg") {
+		if (isOgg) return {
+			ok: true,
+			detectedFormat: "ogg"
+		};
+		return {
+			ok: false,
+			error: "Invalid OGG file signature."
+		};
+	}
+	if (mime === "audio/webm") {
+		if (isWebm) return {
+			ok: true,
+			detectedFormat: "webm"
+		};
+		return {
+			ok: false,
+			error: "Invalid WebM audio signature."
+		};
+	}
+	if (mime === "audio/mpeg" || mime === "audio/mp3") {
+		if (isId3 || isMp3FrameSync) return {
+			ok: true,
+			detectedFormat: "mp3"
+		};
+		return {
+			ok: false,
+			error: "Invalid MP3 file signature."
+		};
+	}
+	if (mime === "audio/mp4" || mime === "audio/x-m4a" || mime === "audio/m4a") {
+		if (isMp4Ftyp) return {
+			ok: true,
+			detectedFormat: "m4a"
+		};
+		return {
+			ok: false,
+			error: "Invalid M4A/MP4 audio signature."
+		};
+	}
+	if (mime === "audio/aac") {
+		if (isAdtsAac || isAdifAac || isId3 || isMp4Ftyp) return {
+			ok: true,
+			detectedFormat: "aac"
+		};
+		return {
+			ok: false,
+			error: "Invalid AAC file signature."
+		};
+	}
+	return {
+		ok: false,
+		error: "Unsupported audio MIME type."
+	};
+}
+/**
+* Full client-side upload integrity check combining extension/MIME/size checks
+* and real binary header (magic-byte) inspection.
+*/
+async function validateAudioFileIntegrity(file) {
+	const basic = validateAudioFile(file);
+	if (!basic.ok) return basic;
+	try {
+		const headerBuf = await file.slice(0, 64).arrayBuffer();
+		const sig = validateAudioSignature(new Uint8Array(headerBuf), basic.contentType);
+		if (!sig.ok) return sig;
+		return {
+			...basic,
+			detectedFormat: sig.detectedFormat
+		};
+	} catch {
+		return {
+			ok: false,
+			error: "Could not read audio file header for security verification."
+		};
+	}
 }
 function clampAudioDuration(seconds) {
 	if (!Number.isFinite(seconds) || seconds <= 0) return 0;
@@ -109068,19 +109219,33 @@ function computeWaveformPeaks(channelData, barCount = 64) {
 	return raw.map((v) => Number(Math.max(.08, Math.min(1, v / maxPeak)).toFixed(3)));
 }
 function evaluateMusicUsageRights(params) {
-	const { item, target, userId } = params;
+	const { item, target, userId, now = Date.now() } = params;
 	if (item.status !== "active") return {
 		allowed: false,
 		reason: "This audio track is unavailable or has been taken down."
 	};
-	if (item.sourceKind === "licensed" && !item.verifiedLicense) return {
-		allowed: false,
-		reason: "This track does not have a verified license for creator use."
-	};
-	if (item.sourceKind === "user_upload" && item.ownerId && userId && item.ownerId !== userId) return {
-		allowed: false,
-		reason: "Only the owner or permitted users can attach this uploaded audio."
-	};
+	if (item.sourceKind === "licensed") {
+		if (!item.verifiedLicense) return {
+			allowed: false,
+			reason: "This track does not have a verified license for creator use."
+		};
+		if (item.licenseExpiresAt !== void 0 && (!Number.isFinite(item.licenseExpiresAt) || item.licenseExpiresAt <= now)) return {
+			allowed: false,
+			reason: "This track’s license has expired and cannot be used."
+		};
+	}
+	if (item.sourceKind === "user_upload") {
+		if (!item.verifiedLicense) return {
+			allowed: false,
+			reason: "Ownership or usage rights were not confirmed for this upload."
+		};
+		const isOwner = Boolean(item.ownerId && userId && item.ownerId === userId);
+		const isPublicReuse = item.visibility === "public_reuse";
+		if (item.ownerId && !isOwner && !isPublicReuse) return {
+			allowed: false,
+			reason: "Only the owner or permitted users can attach this uploaded audio."
+		};
+	}
 	if (target === "reel" && !item.allowedInReels) return {
 		allowed: false,
 		reason: "This track’s license does not permit use in Reels."
@@ -109104,6 +109269,7 @@ function mapLicensedTrackToSelection(track) {
 		waveformPeaks: track.waveformPeaks,
 		licenseId: track.licenseId,
 		licenseType: track.licenseType,
+		licenseExpiresAt: track.licenseExpiresAt,
 		providerName: track.providerName,
 		allowedInReels: track.allowedInReels,
 		allowedInLongVideos: track.allowedInLongVideos,
@@ -109130,7 +109296,8 @@ function mapUserUploadToSelection(upload) {
 		attributionRequired: false,
 		verifiedLicense: upload.rightsConfirmed,
 		status: upload.status,
-		ownerId: upload.ownerId
+		ownerId: upload.ownerId,
+		visibility: upload.visibility
 	};
 }
 /**
@@ -109222,8 +109389,14 @@ var MusicRateLimiter = class {
 var defaultMusicRateLimiter = new MusicRateLimiter();
 // src/services/musicService.ts
 function generateId(prefix) {
-	const rand = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().replace(/-/g, "").slice(0, 14) : Math.random().toString(36).slice(2, 14);
-	return `${prefix}_${Date.now()}_${rand}`;
+	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return `${prefix}_${Date.now()}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+	if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+		const arr = /* @__PURE__ */ new Uint8Array(8);
+		crypto.getRandomValues(arr);
+		const hex = Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+		return `${prefix}_${Date.now()}_${hex}`;
+	}
+	return `${prefix}_${Date.now()}_${Math.floor(performance.now() * 1e3).toString(36)}`;
 }
 async function fetchMusicProviderStatus() {
 	try {
@@ -109264,9 +109437,11 @@ async function fetchLicensedMusicTracks(options) {
 		];
 		if (options?.language && options.language !== "all") constraints.unshift(where("language", "==", options.language));
 		const snap = await getDocs(query(collection(db, "musicTracks"), ...constraints));
+		const now = Date.now();
 		for (const d of snap.docs) {
 			const data = d.data();
-			if (data.status === "active" && data.verifiedLicense === true && isSafeAudioUrl(data.audioUrl)) firestoreTracks.push({
+			const notExpired = !data.licenseExpiresAt || Number.isFinite(data.licenseExpiresAt) && data.licenseExpiresAt > now;
+			if (data.status === "active" && data.verifiedLicense === true && notExpired && isSafeAudioUrl(data.audioUrl)) firestoreTracks.push({
 				...data,
 				id: d.id
 			});
@@ -109286,7 +109461,10 @@ async function fetchLicensedMusicTracks(options) {
 			const body = await res.json();
 			providerConfigured = Boolean(body?.configured);
 			providerName = typeof body?.providerName === "string" ? body.providerName : null;
-			if (Array.isArray(body?.tracks)) externalTracks = body.tracks.filter((t) => t && t.verifiedLicense === true && t.status === "active" && isSafeAudioUrl(t.audioUrl));
+			if (Array.isArray(body?.tracks)) {
+				const now = Date.now();
+				externalTracks = body.tracks.filter((t) => t && t.verifiedLicense === true && t.status === "active" && (!t.licenseExpiresAt || Number.isFinite(t.licenseExpiresAt) && t.licenseExpiresAt > now) && isSafeAudioUrl(t.audioUrl));
+			}
 		}
 	} catch {}
 	const byId = /* @__PURE__ */ new Map();
@@ -109321,7 +109499,7 @@ async function uploadUserMusicFile(params) {
 	if (!params.rightsConfirmed) throw new Error("You must confirm ownership or permission before uploading audio.");
 	const rl = defaultMusicRateLimiter.check("upload");
 	if (!rl.allowed) throw new Error(rl.reason);
-	const validation = validateAudioFile(params.file);
+	const validation = await validateAudioFileIntegrity(params.file);
 	if (!validation.ok) throw new Error(validation.error);
 	const title = sanitizeMusicTitle(params.title || params.file.name.replace(/\.[^.]+$/, ""));
 	if (!title) throw new Error("Please enter a track title.");
@@ -109330,7 +109508,8 @@ async function uploadUserMusicFile(params) {
 	if (durationSeconds <= 0) throw new Error("Could not determine audio duration. Please select a valid audio file.");
 	const trim = clampAudioTrimRange(params.trimStartSec, params.trimEndSec, durationSeconds);
 	const uploadId = generateId("aud");
-	const storagePath = `musicUploads/${user.uid}/${uploadId}/audio.${validation.ext}`;
+	const safeFileName = `${generateId("audio")}.${validation.ext}`;
+	const storagePath = `musicUploads/${user.uid}/${uploadId}/${safeFileName}`;
 	const storageRef = ref(storage, storagePath);
 	let downloadUrl;
 	try {
@@ -109453,6 +109632,69 @@ async function fetchMusicPlaylists() {
 		...d.data()
 	}));
 }
+async function verifyMusicTrackForPublish(params) {
+	const { mix, target, userId } = params;
+	if (!isValidMusicId(mix.trackId)) return {
+		allowed: false,
+		reason: "Selected music track ID is invalid."
+	};
+	if (!isSafeAudioUrl(mix.audioUrl)) return {
+		allowed: false,
+		reason: "Selected music audio URL failed security verification."
+	};
+	if (mix.sourceKind === "licensed" && mix.licenseExpiresAt !== void 0) {
+		if (!Number.isFinite(mix.licenseExpiresAt) || mix.licenseExpiresAt <= Date.now()) return {
+			allowed: false,
+			reason: "The selected music track license has expired."
+		};
+	}
+	try {
+		if (mix.sourceKind === "user_upload") {
+			const snap = await getDoc(doc(db, "userMusicUploads", mix.trackId));
+			if (!snap.exists()) return {
+				allowed: false,
+				reason: "The selected uploaded audio no longer exists or is private."
+			};
+			const check = evaluateMusicUsageRights({
+				item: mapUserUploadToSelection({
+					id: snap.id,
+					...snap.data()
+				}),
+				target,
+				userId
+			});
+			return check.allowed ? { allowed: true } : {
+				allowed: false,
+				reason: check.reason || "Audio cannot be used here."
+			};
+		}
+		const snap = await getDoc(doc(db, "musicTracks", mix.trackId));
+		if (snap.exists()) {
+			const check = evaluateMusicUsageRights({
+				item: mapLicensedTrackToSelection({
+					id: snap.id,
+					...snap.data()
+				}),
+				target,
+				userId
+			});
+			return check.allowed ? { allowed: true } : {
+				allowed: false,
+				reason: check.reason || "Track license does not allow this use."
+			};
+		}
+		if (!mix.licenseId || !mix.licenseId.trim()) return {
+			allowed: false,
+			reason: "Licensed track is missing verified license metadata."
+		};
+		return { allowed: true };
+	} catch {
+		return {
+			allowed: false,
+			reason: "Could not verify music license status right now. Please try again."
+		};
+	}
+}
 async function recordMusicUsage(params) {
 	const user = auth.currentUser;
 	if (!user || !isValidMusicId(params.targetId) || !isValidMusicId(params.mix.trackId)) return;
@@ -109527,10 +109769,19 @@ async function decodeAudioFromSource(source, barCount = 72) {
 	if (!Ctor) throw new Error("Web Audio API is not supported on this browser or WebView.");
 	let arrayBuffer;
 	if (typeof source === "string") {
-		const res = await fetch(source, { mode: "cors" });
+		if (!isSafeAudioUrl(source)) throw new Error("Blocked unsafe audio URL for decoding.");
+		const res = await fetch(source, {
+			mode: "cors",
+			redirect: "error"
+		});
 		if (!res.ok) throw new Error(`Could not fetch audio for waveform analysis (HTTP ${res.status}).`);
+		if (Number(res.headers.get("content-length") || 0) > 26214400) throw new Error("Remote audio exceeds the 25 MB safety limit.");
 		arrayBuffer = await res.arrayBuffer();
-	} else arrayBuffer = await source.arrayBuffer();
+		if (arrayBuffer.byteLength > 26214400) throw new Error("Remote audio exceeds the 25 MB safety limit.");
+	} else {
+		if (source.size > 26214400) throw new Error("Audio file exceeds the 25 MB safety limit.");
+		arrayBuffer = await source.arrayBuffer();
+	}
 	const ctx = new Ctor();
 	try {
 		const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
@@ -109595,6 +109846,7 @@ function isVideoMixingSupported() {
 async function mixVideoWithMusicToFile(params) {
 	const Ctor = getAudioContextCtor();
 	if (!Ctor || typeof MediaRecorder === "undefined") throw new Error("This browser/WebView does not support in-browser video audio mixing.");
+	if (!isSafeAudioUrl(params.musicUrl)) throw new Error("Blocked unsafe music source URL for video mixing.");
 	const videoObjUrl = URL.createObjectURL(params.videoFile);
 	const videoEl = document.createElement("video");
 	videoEl.src = videoObjUrl;
@@ -109999,7 +110251,7 @@ var MusicUploadModal = ({ open, onClose, defaultArtist = "", storageReady, stora
 	};
 	const loadAudioFile = async (file) => {
 		setError(null);
-		const check = validateAudioFile(file);
+		const check = await validateAudioFileIntegrity(file);
 		if (!check.ok) {
 			setError(check.error);
 			return;
@@ -110726,6 +110978,10 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 			setError(rights.reason || "This track cannot be used here.");
 			return;
 		}
+		if (!isSafeAudioUrl(initialSelection.audioUrl)) {
+			setError("Selected track audio URL is not permitted.");
+			return;
+		}
 		const dur = Math.max(1, initialSelection.durationSeconds || 30);
 		onChange({
 			trackId: initialSelection.id,
@@ -110734,6 +110990,7 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 			artist: initialSelection.artist,
 			audioUrl: initialSelection.audioUrl,
 			licenseId: initialSelection.licenseId,
+			licenseExpiresAt: initialSelection.licenseExpiresAt,
 			attributionText: initialSelection.attributionText,
 			trimStartSec: 0,
 			trimEndSec: dur,
@@ -110769,6 +111026,10 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 	const togglePickerPreview = (item) => {
 		const el = pickerAudioRef.current;
 		if (!el || !item.audioUrl) return;
+		if (!isSafeAudioUrl(item.audioUrl)) {
+			setError("Preview blocked: audio URL is not a safe HTTPS source.");
+			return;
+		}
 		if (previewingId === item.id) {
 			stopPickerPreview();
 			return;
@@ -110789,6 +111050,10 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 		return null;
 	}, [licensedTracks, uploads]);
 	const selectItem = (item) => {
+		if (!isSafeAudioUrl(item.audioUrl)) {
+			setError("Selection blocked: audio URL is not a safe HTTPS source.");
+			return;
+		}
 		const rights = evaluateMusicUsageRights({
 			item,
 			target,
@@ -110809,6 +111074,7 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 			artist: item.artist,
 			audioUrl: item.audioUrl,
 			licenseId: item.licenseId,
+			licenseExpiresAt: item.licenseExpiresAt,
 			attributionText: item.attributionText,
 			trimStartSec: 0,
 			trimEndSec: dur,
@@ -110890,6 +111156,10 @@ var VideoMusicEditor = ({ target, videoFile, videoPreviewUrl, videoDurationSec, 
 	const handleExportMixed = async () => {
 		if (!value || !videoFile) {
 			setError("Select a local video file to export a mixed video.");
+			return;
+		}
+		if (!isSafeAudioUrl(value.audioUrl)) {
+			setError("Cannot export mix: audio source URL failed security validation.");
 			return;
 		}
 		setError(null);
@@ -112359,6 +112629,18 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			setError(`Reels must be 3 minutes (180s) or shorter. Trim your clip in "Edit & Filters" or switch to Long Video.`);
 			setActiveStep("elements");
 			return;
+		}
+		if (musicMixConfig) {
+			const musicCheck = await verifyMusicTrackForPublish({
+				mix: musicMixConfig,
+				target: publishTarget,
+				userId: auth.currentUser.uid
+			});
+			if (!musicCheck.allowed) {
+				setError(`Cannot publish with selected music: ${musicCheck.reason}`);
+				setActiveStep("elements");
+				return;
+			}
 		}
 		const fallbackTitle = file ? cleanTitleFromFileName(file.name) : url.trim() ? cleanTitleFromFileName(url.split("/").pop()?.split("?")[0] || "") : "Vio Stream Video";
 		const finalTitle = title.trim() || fallbackTitle;
@@ -124674,7 +124956,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-CfkkwpND.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-Ah1WVJTc.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";

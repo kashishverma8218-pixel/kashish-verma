@@ -1,4 +1,4 @@
-import { n as WebPlugin } from "./index-l26-mgPf.js";
+import { n as WebPlugin } from "./index-Cl_YSO_9.js";
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/web.js
 var AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 var SESSION_STORAGE_KEY_NONCE = "__capawesome_google_sign_in_nonce";

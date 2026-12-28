@@ -131,17 +131,25 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
-    // USER MUSIC UPLOADS (Audio <= 25 MB, owner-only write/delete)
+    // USER MUSIC UPLOADS (Audio <= 25 MB, owner/admin-only read & delete, immutable create-only upload)
+    // Because this app uses a named Firestore database (not (default)), cross-service
+    // firestore.get() calls cannot verify `visibility == 'public_reuse'` in Storage rules.
+    // Fail closed so private user audio cannot be read by other authenticated users.
     match /musicUploads/{uid}/{uploadId}/{fileName} {
-      allow read: if isOwner(uid) || isAdmin() || signedIn();
+      allow read: if isOwner(uid) || isAdmin();
 
-      allow create, update: if isOwner(uid)
+      allow create: if isOwner(uid)
         && uploadId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && fileName.matches('^[a-zA-Z0-9._-]{1,120}$')
+        && !fileName.matches('.*\\.\\..*')
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size <= 25 * 1024 * 1024
         && request.resource.contentType != null
         && request.resource.contentType.matches('audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)');
+
+      // Prevent unauthorized replacement/overwrite of previously uploaded audio objects
+      allow update: if false;
 
       allow delete: if isOwner(uid) || isAdmin();
     }
@@ -149,12 +157,16 @@ service firebase.storage {
     // LICENSED MUSIC CATALOG (Admin-managed uploads, signed-in preview/playback)
     match /musicTracks/{trackId}/{fileName} {
       allow read: if signedIn();
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
+        && trackId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && fileName.matches('^[a-zA-Z0-9._-]{1,120}$')
+        && !fileName.matches('.*\\.\\..*')
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size <= 50 * 1024 * 1024
         && request.resource.contentType != null
         && request.resource.contentType.matches('audio/(mpeg|mp3|mp4|x-m4a|m4a|aac|wav|x-wav|ogg|webm)');
+      allow update: if false;
       allow delete: if isAdmin();
     }
 

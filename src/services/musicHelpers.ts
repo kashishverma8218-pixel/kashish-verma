@@ -18,24 +18,64 @@ export function isValidMusicId(id: string): boolean {
   return typeof id === 'string' && SAFE_MUSIC_ID_RE.test(id);
 }
 
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '::' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === 'metadata.google.internal' ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('169.254.') ||
+    host.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('fe80:') ||
+    host.startsWith('::ffff:')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function isSafeAudioUrl(url: string): boolean {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
-  if (!trimmed || trimmed.length > 4096) return false;
+  if (!trimmed || trimmed.length > 4096 || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (isPrivateOrLocalHostname(parsed.hostname)) return false;
+    return true;
   } catch {
     return false;
   }
 }
 
+const SAFE_MUSIC_FILENAME_RE = /^[a-zA-Z0-9._-]{1,120}$/;
+
 export function isOwnedMusicStoragePath(path: string, ownerId: string): boolean {
-  if (typeof path !== 'string' || !ownerId) return false;
+  if (typeof path !== 'string' || !ownerId || !SAFE_MUSIC_ID_RE.test(ownerId)) return false;
   const trimmed = path.trim();
-  if (!trimmed || trimmed.length > 1024 || trimmed.includes('..')) return false;
+  if (!trimmed || trimmed.length > 1024 || trimmed.includes('..') || /[\u0000-\u001F\u007F\\]/.test(trimmed)) {
+    return false;
+  }
   const parts = trimmed.split('/');
-  return parts.length >= 4 && parts[0] === 'musicUploads' && parts[1] === ownerId;
+  return (
+    parts.length === 4 &&
+    parts[0] === 'musicUploads' &&
+    parts[1] === ownerId &&
+    SAFE_MUSIC_ID_RE.test(parts[2]) &&
+    SAFE_MUSIC_FILENAME_RE.test(parts[3])
+  );
 }
 
 export function sanitizeMusicText(value: string, maxLen: number): string {
@@ -109,6 +149,146 @@ export function validateAudioFile(
   };
 }
 
+function bytesStartWithAscii(bytes: Uint8Array, offset: number, ascii: string): boolean {
+  if (bytes.length < offset + ascii.length) return false;
+  for (let i = 0; i < ascii.length; i++) {
+    if (bytes[offset + i] !== ascii.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+function isDisguisedNonAudioHeader(bytes: Uint8Array): boolean {
+  if (bytes.length >= 2) {
+    // Windows PE/EXE/DLL ("MZ")
+    if (bytes[0] === 0x4d && bytes[1] === 0x5a) return true;
+    // Shebang script ("#!")
+    if (bytes[0] === 0x23 && bytes[1] === 0x21) return true;
+  }
+  if (bytes.length >= 4) {
+    // Linux ELF
+    if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return true;
+    // ZIP / JAR / APK
+    if (bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 0x03 || bytes[2] === 0x05) && (bytes[3] === 0x04 || bytes[3] === 0x06)) return true;
+    // PDF
+    if (bytesStartWithAscii(bytes, 0, '%PDF')) return true;
+    // Mach-O / Java class
+    if (bytes[0] === 0xfe && bytes[1] === 0xed && bytes[2] === 0xfa && (bytes[3] === 0xce || bytes[3] === 0xcf)) return true;
+    if (bytes[0] === 0xca && bytes[1] === 0xfe && bytes[2] === 0xba && bytes[3] === 0xbe) return true;
+    // GIF / PNG
+    if (bytesStartWithAscii(bytes, 0, 'GIF8')) return true;
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true;
+    // JPEG
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  }
+  // HTML / XML / SVG / JS leading markup
+  const sampleLen = Math.min(bytes.length, 64);
+  let head = '';
+  for (let i = 0; i < sampleLen; i++) {
+    const c = bytes[i];
+    if (c === 0x00) break;
+    head += String.fromCharCode(c);
+  }
+  const trimmedHead = head.trimStart().toLowerCase();
+  if (
+    trimmedHead.startsWith('<!doctype') ||
+    trimmedHead.startsWith('<html') ||
+    trimmedHead.startsWith('<script') ||
+    trimmedHead.startsWith('<svg') ||
+    trimmedHead.startsWith('<?xml') ||
+    trimmedHead.startsWith('<?php')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Verifies real binary file signature (magic bytes) for supported audio containers.
+ * Rejects empty, truncated, corrupted, and disguised executable/script/HTML/image files.
+ */
+export function validateAudioSignature(
+  bytes: Uint8Array,
+  expectedMime: string
+): { ok: true; detectedFormat: string } | { ok: false; error: string } {
+  if (!bytes || bytes.length < 4) {
+    return { ok: false, error: 'Audio file header is empty or corrupted.' };
+  }
+  if (isDisguisedNonAudioHeader(bytes)) {
+    return { ok: false, error: 'File content does not match a valid audio file and was rejected for security.' };
+  }
+
+  const mime = (expectedMime || '').toLowerCase().split(';')[0].trim();
+
+  // Check container magic bytes
+  const isWav = bytes.length >= 12 && bytesStartWithAscii(bytes, 0, 'RIFF') && bytesStartWithAscii(bytes, 8, 'WAVE');
+  const isOgg = bytesStartWithAscii(bytes, 0, 'OggS');
+  const isWebm =
+    bytes.length >= 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3;
+  const isId3 = bytes.length >= 3 && bytesStartWithAscii(bytes, 0, 'ID3');
+  const isMp3FrameSync =
+    bytes.length >= 2 &&
+    bytes[0] === 0xff &&
+    (bytes[1] & 0xe0) === 0xe0 &&
+    (bytes[1] & 0x18) !== 0x08 && // MPEG version != reserved
+    (bytes[1] & 0x06) !== 0x00; // Layer != reserved
+  const isAdtsAac =
+    bytes.length >= 2 &&
+    bytes[0] === 0xff &&
+    (bytes[1] & 0xf6) === 0xf0; // ADTS syncword 0xFFF with layer 00
+  const isAdifAac = bytesStartWithAscii(bytes, 0, 'ADIF');
+  const isMp4Ftyp = bytes.length >= 8 && bytesStartWithAscii(bytes, 4, 'ftyp');
+
+  if (mime === 'audio/wav' || mime === 'audio/x-wav') {
+    if (isWav) return { ok: true, detectedFormat: 'wav' };
+    return { ok: false, error: 'Invalid WAV file signature.' };
+  }
+  if (mime === 'audio/ogg') {
+    if (isOgg) return { ok: true, detectedFormat: 'ogg' };
+    return { ok: false, error: 'Invalid OGG file signature.' };
+  }
+  if (mime === 'audio/webm') {
+    if (isWebm) return { ok: true, detectedFormat: 'webm' };
+    return { ok: false, error: 'Invalid WebM audio signature.' };
+  }
+  if (mime === 'audio/mpeg' || mime === 'audio/mp3') {
+    if (isId3 || isMp3FrameSync) return { ok: true, detectedFormat: 'mp3' };
+    return { ok: false, error: 'Invalid MP3 file signature.' };
+  }
+  if (mime === 'audio/mp4' || mime === 'audio/x-m4a' || mime === 'audio/m4a') {
+    if (isMp4Ftyp) return { ok: true, detectedFormat: 'm4a' };
+    return { ok: false, error: 'Invalid M4A/MP4 audio signature.' };
+  }
+  if (mime === 'audio/aac') {
+    if (isAdtsAac || isAdifAac || isId3 || isMp4Ftyp) return { ok: true, detectedFormat: 'aac' };
+    return { ok: false, error: 'Invalid AAC file signature.' };
+  }
+
+  return { ok: false, error: 'Unsupported audio MIME type.' };
+}
+
+/**
+ * Full client-side upload integrity check combining extension/MIME/size checks
+ * and real binary header (magic-byte) inspection.
+ */
+export async function validateAudioFileIntegrity(
+  file: File
+): Promise<{ ok: true; contentType: string; ext: string; detectedFormat: string } | { ok: false; error: string }> {
+  const basic = validateAudioFile(file);
+  if (!basic.ok) return basic;
+  try {
+    const headerBuf = await file.slice(0, 64).arrayBuffer();
+    const sig = validateAudioSignature(new Uint8Array(headerBuf), basic.contentType);
+    if (!sig.ok) return sig;
+    return { ...basic, detectedFormat: sig.detectedFormat };
+  } catch {
+    return { ok: false, error: 'Could not read audio file header for security verification.' };
+  }
+}
+
 export function clampAudioDuration(seconds: number): number {
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
   return Math.min(MUSIC_MAX_DURATION_SEC, Math.max(0.5, Number(seconds.toFixed(2))));
@@ -176,20 +356,40 @@ export function computeWaveformPeaks(channelData: ArrayLike<number>, barCount = 
 export function evaluateMusicUsageRights(params: {
   item: Pick<
     MusicSelectionItem,
-    'status' | 'sourceKind' | 'verifiedLicense' | 'allowedInReels' | 'allowedInLongVideos' | 'ownerId'
+    | 'status'
+    | 'sourceKind'
+    | 'verifiedLicense'
+    | 'allowedInReels'
+    | 'allowedInLongVideos'
+    | 'ownerId'
+    | 'visibility'
+    | 'licenseExpiresAt'
   >;
   target: 'reel' | 'video';
   userId?: string | null;
+  now?: number;
 }): { allowed: boolean; reason?: string } {
-  const { item, target, userId } = params;
+  const { item, target, userId, now = Date.now() } = params;
   if (item.status !== 'active') {
     return { allowed: false, reason: 'This audio track is unavailable or has been taken down.' };
   }
-  if (item.sourceKind === 'licensed' && !item.verifiedLicense) {
-    return { allowed: false, reason: 'This track does not have a verified license for creator use.' };
+  if (item.sourceKind === 'licensed') {
+    if (!item.verifiedLicense) {
+      return { allowed: false, reason: 'This track does not have a verified license for creator use.' };
+    }
+    if (item.licenseExpiresAt !== undefined && (!Number.isFinite(item.licenseExpiresAt) || item.licenseExpiresAt <= now)) {
+      return { allowed: false, reason: 'This track’s license has expired and cannot be used.' };
+    }
   }
-  if (item.sourceKind === 'user_upload' && item.ownerId && userId && item.ownerId !== userId) {
-    return { allowed: false, reason: 'Only the owner or permitted users can attach this uploaded audio.' };
+  if (item.sourceKind === 'user_upload') {
+    if (!item.verifiedLicense) {
+      return { allowed: false, reason: 'Ownership or usage rights were not confirmed for this upload.' };
+    }
+    const isOwner = Boolean(item.ownerId && userId && item.ownerId === userId);
+    const isPublicReuse = item.visibility === 'public_reuse';
+    if (item.ownerId && !isOwner && !isPublicReuse) {
+      return { allowed: false, reason: 'Only the owner or permitted users can attach this uploaded audio.' };
+    }
   }
   if (target === 'reel' && !item.allowedInReels) {
     return { allowed: false, reason: 'This track’s license does not permit use in Reels.' };
@@ -213,6 +413,7 @@ export function mapLicensedTrackToSelection(track: MusicTrack): MusicSelectionIt
     waveformPeaks: track.waveformPeaks,
     licenseId: track.licenseId,
     licenseType: track.licenseType,
+    licenseExpiresAt: track.licenseExpiresAt,
     providerName: track.providerName,
     allowedInReels: track.allowedInReels,
     allowedInLongVideos: track.allowedInLongVideos,
@@ -241,6 +442,7 @@ export function mapUserUploadToSelection(upload: UserMusicUpload): MusicSelectio
     verifiedLicense: upload.rightsConfirmed,
     status: upload.status,
     ownerId: upload.ownerId,
+    visibility: upload.visibility,
   };
 }
 

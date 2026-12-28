@@ -20,7 +20,7 @@ import {
   clampAudioDuration,
   clampAudioTrimRange,
   formatAudioTime,
-  validateAudioFile,
+  validateAudioFileIntegrity,
 } from '../../services/musicHelpers';
 import {
   decodeAudioFromSource,
@@ -115,7 +115,7 @@ export const MusicUploadModal: React.FC<MusicUploadModalProps> = ({
 
   const loadAudioFile = async (file: File) => {
     setError(null);
-    const check = validateAudioFile(file);
+    const check = await validateAudioFileIntegrity(file);
     if (!check.ok) {
       setError(check.error);
       return;

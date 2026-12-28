@@ -37,6 +37,7 @@ import {
   clampVolume,
   evaluateMusicUsageRights,
   formatAudioTime,
+  isSafeAudioUrl,
   mapLicensedTrackToSelection,
   mapUserUploadToSelection,
 } from '../../services/musicHelpers';
@@ -186,6 +187,10 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
       setError(rights.reason || 'This track cannot be used here.');
       return;
     }
+    if (!isSafeAudioUrl(initialSelection.audioUrl)) {
+      setError('Selected track audio URL is not permitted.');
+      return;
+    }
     const dur = Math.max(1, initialSelection.durationSeconds || 30);
     onChange({
       trackId: initialSelection.id,
@@ -194,6 +199,7 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
       artist: initialSelection.artist,
       audioUrl: initialSelection.audioUrl,
       licenseId: initialSelection.licenseId,
+      licenseExpiresAt: initialSelection.licenseExpiresAt,
       attributionText: initialSelection.attributionText,
       trimStartSec: 0,
       trimEndSec: dur,
@@ -234,6 +240,10 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
   const togglePickerPreview = (item: MusicSelectionItem) => {
     const el = pickerAudioRef.current;
     if (!el || !item.audioUrl) return;
+    if (!isSafeAudioUrl(item.audioUrl)) {
+      setError('Preview blocked: audio URL is not a safe HTTPS source.');
+      return;
+    }
     if (previewingId === item.id) {
       stopPickerPreview();
       return;
@@ -261,6 +271,10 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
   );
 
   const selectItem = (item: MusicSelectionItem) => {
+    if (!isSafeAudioUrl(item.audioUrl)) {
+      setError('Selection blocked: audio URL is not a safe HTTPS source.');
+      return;
+    }
     const rights = evaluateMusicUsageRights({ item, target, userId: uid });
     if (!rights.allowed) {
       setError(rights.reason || 'License restrictions prevent using this track here.');
@@ -277,6 +291,7 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
       artist: item.artist,
       audioUrl: item.audioUrl,
       licenseId: item.licenseId,
+      licenseExpiresAt: item.licenseExpiresAt,
       attributionText: item.attributionText,
       trimStartSec: 0,
       trimEndSec: dur,
@@ -376,6 +391,10 @@ export const VideoMusicEditor: React.FC<VideoMusicEditorProps> = ({
   const handleExportMixed = async () => {
     if (!value || !videoFile) {
       setError('Select a local video file to export a mixed video.');
+      return;
+    }
+    if (!isSafeAudioUrl(value.audioUrl)) {
+      setError('Cannot export mix: audio source URL failed security validation.');
       return;
     }
     setError(null);
