@@ -109,6 +109,28 @@ service firebase.storage {
       allow delete: if isOwner(uid) || isAdmin();
     }
 
+    // STORY MEDIA UPLOADS (Images <= 10 MB, Videos <= 50 MB, owner-only write/delete)
+    // Note: Story visibility (Public/Followers/Close Friends/Hide From/Blocked/24h expiry)
+    // is enforced in Firestore Security Rules before issuing media references.
+    // Because this app uses a named Firestore database (not (default)), cross-service
+    // firestore.get() calls cannot be used in Storage rules until a custom signed-URL
+    // gateway is enabled alongside the Storage bucket setup.
+    match /stories/{uid}/{storyId}/{fileName} {
+      allow read: if signedIn();
+
+      allow create, update: if isOwner(uid)
+        && storyId.matches('^[a-zA-Z0-9_-]{1,128}$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.contentType != null
+        && (
+          (request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)') && request.resource.size <= 10 * 1024 * 1024)
+          || (request.resource.contentType.matches('video/(mp4|quicktime|webm|x-m4v)') && request.resource.size <= 50 * 1024 * 1024)
+        );
+
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
     // DEFAULT SECURITY
     match /{allPaths=**} {
       allow read, write: if false;

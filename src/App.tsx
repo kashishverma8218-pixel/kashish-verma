@@ -41,10 +41,33 @@ import {
   getOrCreateConversation,
   getParticipantOtherThan,
   saveDmPresenceAndPrivacy,
+  sendDmMessage,
   subscribeBlockedUsers,
   subscribeConversations,
   subscribeUserPresence,
 } from './services/dmService';
+import { StoriesBar } from './components/stories/StoriesBar';
+import { StoryViewerModal } from './components/stories/StoryViewerModal';
+import { StoryCreatorModal } from './components/stories/StoryCreatorModal';
+import { StoryPrivacyModal } from './components/stories/StoryPrivacyModal';
+import {
+  StoryAuthorSummary,
+  StoryItem,
+  StoryPrivacySettings,
+  StoryTrayGroup,
+} from './types/stories';
+import {
+  createDefaultStoryPrivacy,
+  isStoryExpired,
+} from './services/storyHelpers';
+import {
+  cleanupExpiredOwnStories,
+  fetchAuthorizedStoriesForAuthor,
+  fetchMySeenStoryIds,
+  fetchStoryPrivacy,
+  saveStoryPrivacy,
+  subscribeActiveStoryAuthors,
+} from './services/storyService';
 import {
   loadDmConversationsCache,
   saveDmConversationsCache,
@@ -189,6 +212,17 @@ function MainApp() {
   const dmMyPresenceRef = useRef<DmPresenceSettings | null>(null);
   const currentPageRef = useRef(currentPage);
 
+  // 24-Hour Stories State (Firestore real-time + rules-enforced privacy, zero mock data)
+  const [storyAuthors, setStoryAuthors] = useState<StoryAuthorSummary[]>([]);
+  const [storyItemsByAuthor, setStoryItemsByAuthor] = useState<Record<string, StoryItem[]>>({});
+  const [storySeenIds, setStorySeenIds] = useState<Set<string>>(new Set());
+  const [storyPrivacy, setStoryPrivacy] = useState<StoryPrivacySettings>(() =>
+    createDefaultStoryPrivacy('')
+  );
+  const [isStoryCreatorOpen, setIsStoryCreatorOpen] = useState(false);
+  const [isStoryPrivacyOpen, setIsStoryPrivacyOpen] = useState(false);
+  const [storyViewerGroupIdx, setStoryViewerGroupIdx] = useState<number | null>(null);
+
   useEffect(() => {
     playVioAppOpeningOnce();
   }, []);
@@ -215,6 +249,173 @@ function MainApp() {
         verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified),
       }
     : null;
+
+  // Real-time Stories ring directory + privacy + seen markers + expired-story cleanup
+  useEffect(() => {
+    const uid = currentUser?.uid || null;
+    if (uid && auth.currentUser?.uid === uid) {
+      fetchStoryPrivacy(uid)
+        .then((prefs) => setStoryPrivacy(prefs))
+        .catch(() => setStoryPrivacy(createDefaultStoryPrivacy(uid)));
+      fetchMySeenStoryIds(uid)
+        .then((ids) => setStorySeenIds(ids))
+        .catch(() => {});
+      cleanupExpiredOwnStories(uid).catch(() => {});
+      // Also fetch current user's own active stories (including private/close-friends)
+      fetchAuthorizedStoriesForAuthor(uid, uid)
+        .then((ownStories) => {
+          setStoryItemsByAuthor((prev) => ({ ...prev, [uid]: ownStories }));
+        })
+        .catch(() => {});
+    } else {
+      setStoryPrivacy(createDefaultStoryPrivacy(''));
+      setStorySeenIds(new Set());
+    }
+
+    const unsubAuthors = subscribeActiveStoryAuthors(
+      (authors) => {
+        setStoryAuthors(authors);
+      },
+      () => {
+        setStoryAuthors([]);
+      }
+    );
+
+    return () => {
+      unsubAuthors();
+    };
+  }, [currentUser?.uid]);
+
+  // Fetch authorized stories per active author whenever authors, user, or block list updates
+  useEffect(() => {
+    let active = true;
+    const uid = currentUser?.uid || null;
+    const visibleAuthors = storyAuthors.filter(
+      (a) => a.ownerId === uid || !dmBlockedUserIds.has(a.ownerId)
+    );
+    if (visibleAuthors.length === 0) return;
+
+    Promise.all(
+      visibleAuthors.slice(0, 20).map(async (author) => {
+        const items = await fetchAuthorizedStoriesForAuthor(author.ownerId, uid);
+        return [author.ownerId, items] as const;
+      })
+    ).then((entries) => {
+      if (!active) return;
+      setStoryItemsByAuthor((prev) => {
+        const next = { ...prev };
+        for (const [ownerId, items] of entries) {
+          next[ownerId] = items;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [storyAuthors, currentUser?.uid, dmBlockedUserIds]);
+
+  const { ownStoryGroup, otherStoryGroups, allStoryGroups } = React.useMemo(() => {
+    const now = Date.now();
+    const uid = currentUser?.uid || null;
+    const ownItems = uid
+      ? (storyItemsByAuthor[uid] || []).filter((s) => !isStoryExpired(s, now))
+      : [];
+    const ownSummaryFromDir = uid ? storyAuthors.find((a) => a.ownerId === uid) : undefined;
+    const ownGroup: StoryTrayGroup | null =
+      uid && ownItems.length > 0
+        ? {
+            author: ownSummaryFromDir || {
+              ownerId: uid,
+              channelId: `channel-${uid}`,
+              authorName: userProfile?.displayName || currentUser?.displayName || 'Your Story',
+              authorHandle: userProfile?.handle || '',
+              authorAvatar: userProfile?.photoURL || currentUser?.photoURL || '',
+              authorVerified: Boolean(channels[`channel-${uid}`]?.verified),
+              latestStoryAt: ownItems[ownItems.length - 1]?.createdAt || now,
+              latestExpiresAt: ownItems[ownItems.length - 1]?.expiresAt || now,
+              storyCount: ownItems.length,
+              hasPublicStory: ownItems.some((s) => s.visibility === 'public'),
+              hasFollowersStory: ownItems.some((s) => s.visibility === 'followers'),
+              hasCloseFriendsStory: ownItems.some((s) => s.visibility === 'close_friends'),
+              updatedAt: now,
+            },
+            stories: ownItems,
+            hasUnseen: ownItems.some((s) => !storySeenIds.has(s.id)),
+            isOwn: true,
+          }
+        : null;
+
+    const others: StoryTrayGroup[] = [];
+    for (const author of storyAuthors) {
+      if (uid && author.ownerId === uid) continue;
+      if (dmBlockedUserIds.has(author.ownerId)) continue;
+      const items = (storyItemsByAuthor[author.ownerId] || []).filter(
+        (s) => !isStoryExpired(s, now)
+      );
+      if (items.length === 0) continue;
+      others.push({
+        author,
+        stories: items,
+        hasUnseen: items.some((s) => !storySeenIds.has(s.id)),
+        isOwn: false,
+      });
+    }
+    others.sort((a, b) => {
+      if (a.hasUnseen !== b.hasUnseen) return a.hasUnseen ? -1 : 1;
+      return b.author.latestStoryAt - a.author.latestStoryAt;
+    });
+
+    const all = ownGroup ? [ownGroup, ...others] : others;
+    return { ownStoryGroup: ownGroup, otherStoryGroups: others, allStoryGroups: all };
+  }, [
+    currentUser?.uid,
+    currentUser?.displayName,
+    currentUser?.photoURL,
+    userProfile?.displayName,
+    userProfile?.handle,
+    userProfile?.photoURL,
+    channels,
+    storyAuthors,
+    storyItemsByAuthor,
+    storySeenIds,
+    dmBlockedUserIds,
+  ]);
+
+  const handleOpenStoryGroup = (group: StoryTrayGroup) => {
+    const idx = allStoryGroups.findIndex((g) => g.author.ownerId === group.author.ownerId);
+    if (idx >= 0) {
+      setStoryViewerGroupIdx(idx);
+    }
+  };
+
+  const handleSendStoryReplyAsDm = async (story: StoryItem, text: string) => {
+    if (!currentUser?.uid || !dmCurrentParticipant) return;
+    if (story.ownerId === currentUser.uid || dmBlockedUserIds.has(story.ownerId)) return;
+    try {
+      const conv = await getOrCreateConversation({
+        sender: dmCurrentParticipant,
+        recipient: {
+          uid: story.ownerId,
+          channelId: story.channelId,
+          name: story.authorName,
+          handle: story.authorHandle,
+          avatar: story.authorAvatar,
+          verified: story.authorVerified,
+        },
+        isRecipientFollowingSender: false,
+      });
+      await sendDmMessage({
+        conversation: conv,
+        senderId: currentUser.uid,
+        type: 'text',
+        text: `Replied to your story: ${text}`,
+      });
+    } catch {
+      // Story reply is already saved privately in stories/{id}/replies
+    }
+  };
 
   const unreadDmCount = currentUser?.uid
     ? computeTotalUnreadDmCount(dmConversations, currentUser.uid, dmBlockedUserIds)
@@ -2642,7 +2843,39 @@ function MainApp() {
                   }}
                 />
 
-                <div className="px-0 sm:px-6 pt-2.5 sm:pt-5 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto">
+                <div className="px-0 sm:px-6 pt-2 sm:pt-4 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto">
+                  {/* 24-Hour Instagram & Snapchat Style Stories Bar */}
+                  {!activeSearchTerm && (
+                    <StoriesBar
+                      currentUser={
+                        currentUser?.uid
+                          ? {
+                              uid: currentUser.uid,
+                              displayName: userProfile?.displayName || currentUser.displayName || 'Your Story',
+                              photoURL: userProfile?.photoURL || currentUser.photoURL || undefined,
+                            }
+                          : null
+                      }
+                      ownGroup={ownStoryGroup}
+                      groups={otherStoryGroups}
+                      onAddStory={() => {
+                        if (!currentUser?.uid) {
+                          setIsAuthOpen(true);
+                          return;
+                        }
+                        setIsStoryCreatorOpen(true);
+                      }}
+                      onOpenGroup={handleOpenStoryGroup}
+                      onOpenPrivacy={() => {
+                        if (!currentUser?.uid) {
+                          setIsAuthOpen(true);
+                          return;
+                        }
+                        setIsStoryPrivacyOpen(true);
+                      }}
+                    />
+                  )}
+
                   {activeSearchTerm && (
                     <div className="flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]">
                       <p className="text-sm font-semibold text-[var(--ink)]">
@@ -3294,6 +3527,95 @@ function MainApp() {
         >
           {callManager.callNotice.text}
         </div>
+      )}
+
+      {/* 24-Hour Stories Viewer, Creator & Privacy Modals */}
+      <StoryViewerModal
+        isOpen={storyViewerGroupIdx !== null}
+        groups={allStoryGroups}
+        initialGroupIndex={storyViewerGroupIdx ?? 0}
+        currentUser={
+          currentUser?.uid
+            ? {
+                uid: currentUser.uid,
+                displayName: userProfile?.displayName || currentUser.displayName || 'Creator',
+                handle: userProfile?.handle || '',
+                photoURL: userProfile?.photoURL || currentUser.photoURL || '',
+              }
+            : null
+        }
+        onClose={() => setStoryViewerGroupIdx(null)}
+        onStorySeen={(storyId) => {
+          setStorySeenIds((prev) => {
+            if (prev.has(storyId)) return prev;
+            const next = new Set(prev);
+            next.add(storyId);
+            return next;
+          });
+        }}
+        onStoryDeleted={(storyId) => {
+          if (!currentUser?.uid) return;
+          setStoryItemsByAuthor((prev) => ({
+            ...prev,
+            [currentUser.uid]: (prev[currentUser.uid] || []).filter((s) => s.id !== storyId),
+          }));
+        }}
+        onOpenAddStory={() => {
+          if (!currentUser?.uid) {
+            setIsAuthOpen(true);
+            return;
+          }
+          setIsStoryCreatorOpen(true);
+        }}
+        onOpenPrivacy={() => {
+          if (!currentUser?.uid) {
+            setIsAuthOpen(true);
+            return;
+          }
+          setIsStoryPrivacyOpen(true);
+        }}
+        onOpenAuth={() => {
+          setStoryViewerGroupIdx(null);
+          setIsAuthOpen(true);
+        }}
+        onSendReplyAsDm={handleSendStoryReplyAsDm}
+      />
+
+      {currentUser?.uid && (
+        <>
+          <StoryCreatorModal
+            isOpen={isStoryCreatorOpen}
+            onClose={() => setIsStoryCreatorOpen(false)}
+            currentUser={{
+              uid: currentUser.uid,
+              displayName: userProfile?.displayName || currentUser.displayName || 'Creator',
+              handle: userProfile?.handle || '',
+              photoURL: userProfile?.photoURL || currentUser.photoURL || '',
+              verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified),
+              channelId: `channel-${currentUser.uid}`,
+            }}
+            privacySettings={storyPrivacy}
+            onOpenPrivacy={() => setIsStoryPrivacyOpen(true)}
+            onPublished={(created) => {
+              setStoryItemsByAuthor((prev) => ({
+                ...prev,
+                [currentUser.uid]: [...(prev[currentUser.uid] || []), ...created],
+              }));
+            }}
+          />
+
+          <StoryPrivacyModal
+            isOpen={isStoryPrivacyOpen}
+            onClose={() => setIsStoryPrivacyOpen(false)}
+            currentUserId={currentUser.uid}
+            settings={storyPrivacy}
+            channels={channels}
+            onSave={async (next) => {
+              const saved = await saveStoryPrivacy(currentUser.uid, next);
+              setStoryPrivacy(saved);
+            }}
+          />
+        </>
       )}
     </div>
   );

@@ -14701,6 +14701,26 @@ var Tv = createLucideIcon("tv", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Type = createLucideIcon("type", [
+	["path", {
+		d: "M12 4v16",
+		key: "1654pz"
+	}],
+	["path", {
+		d: "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2",
+		key: "e0r10z"
+	}],
+	["path", {
+		d: "M9 20h6",
+		key: "s66wpe"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Upload = createLucideIcon("upload", [
 	["path", {
 		d: "M12 3v12",
@@ -25391,7 +25411,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-m-5Spd4C.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-FAbn-2kz.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -43177,6 +43197,14 @@ var __PRIVATE_DeleteFieldValueImpl = class __PRIVATE_DeleteFieldValueImpl extend
 		arrayElement: n
 	}, t.databaseId, t.serializer, t.ignoreUndefinedProperties);
 }
+var __PRIVATE_ServerTimestampFieldValueImpl = class __PRIVATE_ServerTimestampFieldValueImpl extends FieldValue {
+	_toFieldTransform(e) {
+		return new FieldTransform(e.path, new __PRIVATE_ServerTimestampTransform());
+	}
+	isEqual(e) {
+		return e instanceof __PRIVATE_ServerTimestampFieldValueImpl;
+	}
+};
 var __PRIVATE_ArrayUnionFieldValueImpl = class __PRIVATE_ArrayUnionFieldValueImpl extends FieldValue {
 	constructor(e, t) {
 		super(e), this.Ai = t;
@@ -43511,6 +43539,12 @@ function __PRIVATE_isFirestoreValue(e) {
 * {@link @firebase/firestore/lite#(setDoc:1)} with `{merge: true}` to mark a field for deletion.
 */ function deleteField() {
 	return new __PRIVATE_DeleteFieldValueImpl("deleteField");
+}
+/**
+* Returns a sentinel used with {@link @firebase/firestore/lite#(setDoc:1)} or {@link @firebase/firestore/lite#(updateDoc:1)} to
+* include a server-generated timestamp in the written data.
+*/ function serverTimestamp() {
+	return new __PRIVATE_ServerTimestampFieldValueImpl("serverTimestamp");
 }
 /**
 * Returns a special value that can be used with {@link @firebase/firestore/lite#(setDoc:1)} or {@link
@@ -58129,6 +58163,16 @@ function getDownloadUrl(service, location, mappings) {
 	requestInfo.errorHandler = objectErrorHandler(location);
 	return requestInfo;
 }
+function deleteObject$2(service, location) {
+	const url = makeUrl(location.fullServerUrl(), service.host, service._protocol);
+	const method = "DELETE";
+	const timeout = service.maxOperationRetryTime;
+	function handler(_xhr, _text) {}
+	const requestInfo = new RequestInfo(url, method, handler, timeout);
+	requestInfo.successCodes = [200, 204];
+	requestInfo.errorHandler = objectErrorHandler(location);
+	return requestInfo;
+}
 function determineContentType_(metadata, blob) {
 	return metadata && metadata["contentType"] || blob && blob.type() || "application/octet-stream";
 }
@@ -59028,6 +59072,17 @@ function getDownloadURL$1(ref) {
 	});
 }
 /**
+* Deletes the object at this location.
+* @public
+* @param ref - StorageReference for object to delete.
+* @returns A `Promise` that resolves if the deletion succeeds.
+*/
+function deleteObject$1(ref) {
+	ref._throwIfRoot("deleteObject");
+	const requestInfo = deleteObject$2(ref.storage, ref._location);
+	return ref.storage.makeRequestWithTokens(requestInfo, newTextConnection);
+}
+/**
 * Returns reference for object obtained by appending `childPath` to `ref`.
 *
 * @param ref - StorageReference to get child of.
@@ -59275,6 +59330,16 @@ function uploadBytesResumable(ref, data, metadata) {
 function getDownloadURL(ref) {
 	ref = getModularInstance(ref);
 	return getDownloadURL$1(ref);
+}
+/**
+* Deletes the object at this location.
+* @public
+* @param ref - {@link StorageReference} for object to delete.
+* @returns A `Promise` that resolves if the deletion succeeds.
+*/
+function deleteObject(ref) {
+	ref = getModularInstance(ref);
+	return deleteObject$1(ref);
 }
 function ref(serviceOrRef, pathOrUrl) {
 	serviceOrRef = getModularInstance(serviceOrRef);
@@ -121875,7 +121940,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-BOqL-j_8.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-DwrgRXyr.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -133129,6 +133194,2715 @@ function useCallManager({ currentUser, blockedUserIds }) {
 		dismissCallOverlay
 	};
 }
+// src/components/stories/StoriesBar.tsx
+var StoriesBar = ({ currentUser, ownGroup, groups, onAddStory, onOpenGroup, onOpenPrivacy }) => {
+	const hasOwnStories = Boolean(ownGroup && ownGroup.stories.length > 0);
+	const ownHasUnseen = Boolean(ownGroup?.hasUnseen);
+	const ownOnlyCloseFriends = hasOwnStories && ownGroup.stories.every((s) => s.visibility === "close_friends");
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+		"aria-label": "Stories",
+		className: "px-3 sm:px-0 pt-1 pb-2",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-start gap-3.5 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative flex flex-col items-center shrink-0 w-[72px] snap-start",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => {
+								if (hasOwnStories && ownGroup) onOpenGroup(ownGroup);
+								else onAddStory();
+							},
+							"aria-label": hasOwnStories ? "View your story" : "Add to your story",
+							className: `relative h-[64px] w-[64px] rounded-full p-[2.5px] transition-transform active:scale-95 cursor-pointer ${hasOwnStories ? ownOnlyCloseFriends ? "bg-gradient-to-tr from-emerald-400 via-green-500 to-teal-400" : ownHasUnseen ? "bg-gradient-to-tr from-[#155EEF] via-[#713BFF] to-[#00CFE8]" : "bg-[var(--border-strong)]" : "bg-[var(--border-subtle)]"}`,
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "h-full w-full rounded-full overflow-hidden bg-[var(--bg)] p-[2px]",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+									src: currentUser?.photoURL || "/assets/defaults/default-avatar.svg",
+									alt: currentUser?.displayName || "Your Story",
+									referrerPolicy: "no-referrer",
+									className: "h-full w-full rounded-full object-cover bg-[var(--surface)]"
+								})
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: (e) => {
+								e.stopPropagation();
+								onAddStory();
+							},
+							"aria-label": "Create new story",
+							title: "Add story",
+							className: "absolute -bottom-0.5 -right-0.5 h-6 w-6 rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white flex items-center justify-center ring-2 ring-[var(--bg)] shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "h-3.5 w-3.5 stroke-[2.75]" })
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "mt-1.5 w-full truncate text-center text-[11px] font-medium text-[var(--ink)]",
+						children: "Your Story"
+					})]
+				}),
+				groups.map((group) => {
+					const isCloseFriendsOnly = group.stories.length > 0 && group.stories.every((s) => s.visibility === "close_friends");
+					const ringClass = group.hasUnseen ? isCloseFriendsOnly ? "bg-gradient-to-tr from-emerald-400 via-green-500 to-teal-400" : "bg-gradient-to-tr from-[#155EEF] via-[#713BFF] to-[#00CFE8]" : "bg-[var(--border-strong)] opacity-80";
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => onOpenGroup(group),
+						"aria-label": `View ${group.author.authorName}'s story${group.hasUnseen ? ", unseen" : ", seen"}`,
+						className: "flex flex-col items-center shrink-0 w-[72px] snap-start group cursor-pointer",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: `h-[64px] w-[64px] rounded-full p-[2.5px] transition-transform duration-150 group-active:scale-95 ${ringClass}`,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "h-full w-full rounded-full overflow-hidden bg-[var(--bg)] p-[2px]",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+										src: group.author.authorAvatar || "/assets/defaults/default-avatar.svg",
+										alt: group.author.authorName,
+										referrerPolicy: "no-referrer",
+										className: "h-full w-full rounded-full object-cover bg-[var(--surface)]"
+									})
+								})
+							}), isCloseFriendsOnly && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								"aria-label": "Close Friends",
+								className: "absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-[var(--bg)] shadow-sm",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "h-2.5 w-2.5 fill-current" })
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: `mt-1.5 w-full truncate text-center text-[11px] ${group.hasUnseen ? "font-semibold text-[var(--ink)]" : "font-normal text-[var(--ink-medium)]"}`,
+							children: group.author.authorName
+						})]
+					}, group.author.ownerId);
+				}),
+				currentUser && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					onClick: onOpenPrivacy,
+					"aria-label": "Story privacy settings",
+					title: "Story privacy",
+					className: "flex flex-col items-center shrink-0 w-[64px] snap-start group cursor-pointer ml-auto",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "h-[64px] w-[64px] rounded-full border border-dashed border-[var(--border-strong)] bg-[var(--surface)] flex items-center justify-center text-[var(--ink-medium)] group-hover:text-[var(--ink)] group-hover:border-[#155EEF]/50 transition-colors",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-5 w-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "mt-1.5 w-full truncate text-center text-[11px] font-medium text-[var(--ink-medium)]",
+						children: "Privacy"
+					})]
+				})
+			]
+		})
+	});
+};
+// src/types/stories.ts
+var STORY_TTL_MS = 864e5;
+var STORY_ALLOWED_IMAGE_TYPES = [
+	"image/jpeg",
+	"image/jpg",
+	"image/png",
+	"image/webp",
+	"image/gif"
+];
+var STORY_ALLOWED_VIDEO_TYPES = [
+	"video/mp4",
+	"video/quicktime",
+	"video/webm",
+	"video/x-m4v"
+];
+var STORY_QUICK_REACTIONS = [
+	"❤️",
+	"🔥",
+	"😂",
+	"😮",
+	"😢",
+	"👏"
+];
+var STORY_STICKER_BADGES = [
+	"✨ New",
+	"🔥 Vibe",
+	"📍 Live Now",
+	"🎵 Sound On",
+	"💯 Mood",
+	"🎬 BTS",
+	"⭐ Featured",
+	"💜 VIO"
+];
+// src/services/storyHelpers.ts
+var SAFE_STORY_ID_RE = /^[a-zA-Z0-9_-]{1,256}$/;
+function isValidStoryId(id) {
+	return typeof id === "string" && SAFE_STORY_ID_RE.test(id);
+}
+function isSafeStoryMediaUrl(url) {
+	if (typeof url !== "string") return false;
+	const trimmed = url.trim();
+	if (!trimmed || trimmed.length > 4096) return false;
+	try {
+		return new URL(trimmed).protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+function isOwnedStoryStoragePath(storagePath, ownerId) {
+	if (typeof storagePath !== "string" || !ownerId) return false;
+	const trimmed = storagePath.trim();
+	if (!trimmed || trimmed.length > 1024 || trimmed.includes("..")) return false;
+	const parts = trimmed.split("/");
+	return parts.length >= 3 && parts[0] === "stories" && parts[1] === ownerId;
+}
+function validateStoryMediaFile(file) {
+	const mime = (file.type || "").toLowerCase().trim();
+	const ext = (file.name || "").split(".").pop()?.toLowerCase() || "";
+	let resolvedMime = mime;
+	if (!resolvedMime) {
+		if (ext === "jpg" || ext === "jpeg") resolvedMime = "image/jpeg";
+		else if (ext === "png") resolvedMime = "image/png";
+		else if (ext === "webp") resolvedMime = "image/webp";
+		else if (ext === "gif") resolvedMime = "image/gif";
+		else if (ext === "mp4") resolvedMime = "video/mp4";
+		else if (ext === "mov") resolvedMime = "video/quicktime";
+		else if (ext === "webm") resolvedMime = "video/webm";
+		else if (ext === "m4v") resolvedMime = "video/x-m4v";
+	}
+	const isImage = STORY_ALLOWED_IMAGE_TYPES.includes(resolvedMime);
+	const isVideo = STORY_ALLOWED_VIDEO_TYPES.includes(resolvedMime);
+	if (!isImage && !isVideo) return {
+		ok: false,
+		error: "Unsupported format. Please choose a JPG, PNG, WebP, GIF image or MP4, MOV, WebM video."
+	};
+	if (!Number.isFinite(file.size) || file.size <= 0) return {
+		ok: false,
+		error: "Selected media file is empty."
+	};
+	if (isImage && file.size > 10485760) return {
+		ok: false,
+		error: "Story image exceeds the 10 MB limit."
+	};
+	if (isVideo && file.size > 52428800) return {
+		ok: false,
+		error: "Story video exceeds the 50 MB limit."
+	};
+	return {
+		ok: true,
+		mediaType: isImage ? "image" : "video",
+		contentType: resolvedMime === "image/jpg" ? "image/jpeg" : resolvedMime
+	};
+}
+function sanitizeStoryText(text, maxLen = 500) {
+	if (typeof text !== "string") return "";
+	return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
+}
+function sanitizeStoryReply(text) {
+	return sanitizeStoryText(text, 500);
+}
+function clampStoryDuration(seconds, mediaType) {
+	const fallback = mediaType === "video" ? 15 : 5;
+	if (!Number.isFinite(seconds)) return fallback;
+	return Math.min(60, Math.max(3, Math.round(seconds)));
+}
+function clampOverlays(overlays) {
+	return overlays.slice(0, 15).map((o) => ({
+		id: String(o.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || `txt_${Date.now()}`,
+		text: sanitizeStoryText(o.text, 180),
+		color: /^#[0-9a-fA-F]{3,8}$/.test(o.color) ? o.color : "#FFFFFF",
+		bgStyle: [
+			"none",
+			"solid",
+			"translucent",
+			"gradient"
+		].includes(o.bgStyle) ? o.bgStyle : "none",
+		x: Math.min(95, Math.max(5, Number.isFinite(o.x) ? o.x : 50)),
+		y: Math.min(92, Math.max(8, Number.isFinite(o.y) ? o.y : 50)),
+		scale: Math.min(2.5, Math.max(.5, Number.isFinite(o.scale) ? o.scale : 1)),
+		rotation: Math.min(45, Math.max(-45, Number.isFinite(o.rotation) ? o.rotation : 0)),
+		fontSize: Math.min(44, Math.max(14, Number.isFinite(o.fontSize) ? Math.round(o.fontSize) : 24))
+	})).filter((o) => o.text.length > 0);
+}
+function clampStickers(stickers) {
+	return stickers.slice(0, 20).map((s) => ({
+		id: String(s.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || `stk_${Date.now()}`,
+		content: sanitizeStoryText(s.content, 32),
+		kind: s.kind === "badge" ? "badge" : "emoji",
+		x: Math.min(95, Math.max(5, Number.isFinite(s.x) ? s.x : 50)),
+		y: Math.min(92, Math.max(8, Number.isFinite(s.y) ? s.y : 50)),
+		scale: Math.min(2.5, Math.max(.5, Number.isFinite(s.scale) ? s.scale : 1)),
+		rotation: Math.min(45, Math.max(-45, Number.isFinite(s.rotation) ? s.rotation : 0))
+	})).filter((s) => s.content.length > 0);
+}
+function isStoryExpired(story, now = Date.now()) {
+	return !Number.isFinite(story.expiresAt) || story.expiresAt <= now;
+}
+function computeStoryExpiresAt(createdAt) {
+	return createdAt + STORY_TTL_MS;
+}
+function formatStoryRelativeTime(timestamp, now = Date.now()) {
+	const diffMs = Math.max(0, now - timestamp);
+	const diffSec = Math.floor(diffMs / 1e3);
+	if (diffSec < 60) return "Just now";
+	const diffMin = Math.floor(diffSec / 60);
+	if (diffMin < 60) return `${diffMin}m`;
+	const diffHr = Math.floor(diffMin / 60);
+	if (diffHr < 24) return `${diffHr}h`;
+	return "1d";
+}
+function formatStoryTimeRemaining(expiresAt, now = Date.now()) {
+	const remMs = expiresAt - now;
+	if (remMs <= 0) return "Expired";
+	const remMin = Math.ceil(remMs / 6e4);
+	if (remMin < 60) return `${remMin}m left`;
+	return `${Math.floor(remMin / 60)}h left`;
+}
+function createDefaultStoryPrivacy(uid) {
+	return {
+		uid,
+		defaultVisibility: "public",
+		closeFriendsIds: [],
+		hiddenFromIds: [],
+		allowReplies: "everyone",
+		updatedAt: 0
+	};
+}
+function sanitizePrivacyUidList(list, selfUid) {
+	const out = /* @__PURE__ */ new Set();
+	for (const raw of list) {
+		if (typeof raw !== "string") continue;
+		const clean = raw.trim();
+		if (!clean || clean === selfUid || !isValidStoryId(clean)) continue;
+		out.add(clean);
+		if (out.size >= 500) break;
+	}
+	return Array.from(out);
+}
+/**
+* Sliding-window client-side rate limiter to curb spam uploads, reactions, and replies.
+* Firestore Rules also enforce cooldown timestamps via /storyRateLimits/{uid}.
+*/
+var StoryRateLimiter = class {
+	constructor() {
+		this.buckets = /* @__PURE__ */ new Map();
+	}
+	check(scope, now = Date.now()) {
+		const cfg = {
+			upload: {
+				max: 12,
+				windowMs: 36e5,
+				minIntervalMs: 2500,
+				msg: "Please wait a moment before uploading another story."
+			},
+			reaction: {
+				max: 25,
+				windowMs: 6e4,
+				minIntervalMs: 300,
+				msg: "Slow down with reactions for a second."
+			},
+			reply: {
+				max: 12,
+				windowMs: 6e4,
+				minIntervalMs: 800,
+				msg: "Please wait a moment before sending another reply."
+			},
+			view: {
+				max: 120,
+				windowMs: 6e4,
+				minIntervalMs: 100,
+				msg: "Too many view requests."
+			}
+		}[scope];
+		const prev = (this.buckets.get(scope) || []).filter((ts) => now - ts < cfg.windowMs);
+		const last = prev[prev.length - 1];
+		if (last !== void 0 && now - last < cfg.minIntervalMs) return {
+			allowed: false,
+			retryAfterMs: cfg.minIntervalMs - (now - last),
+			reason: cfg.msg
+		};
+		if (prev.length >= cfg.max) return {
+			allowed: false,
+			retryAfterMs: Math.max(500, cfg.windowMs - (now - prev[0])),
+			reason: cfg.msg
+		};
+		prev.push(now);
+		this.buckets.set(scope, prev);
+		return { allowed: true };
+	}
+	reset() {
+		this.buckets.clear();
+	}
+};
+var defaultStoryRateLimiter = new StoryRateLimiter();
+// src/services/storyService.ts
+var STORY_COLLECTIONS = {
+	STORIES: "stories",
+	AUTHORS: "storyAuthors",
+	PRIVACY: "storyPrivacy",
+	SEEN: "storySeen",
+	GRANTS: "storyGrants",
+	RATE_LIMITS: "storyRateLimits"
+};
+var SEEN_CACHE_KEY_PREFIX = "vio_story_seen_v1_";
+function loadLocalSeenIds(uid) {
+	if (typeof window === "undefined" || !uid) return /* @__PURE__ */ new Set();
+	try {
+		const raw = localStorage.getItem(`${SEEN_CACHE_KEY_PREFIX}${uid}`);
+		if (!raw) return /* @__PURE__ */ new Set();
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return /* @__PURE__ */ new Set();
+		return new Set(parsed.filter((id) => typeof id === "string"));
+	} catch {
+		return /* @__PURE__ */ new Set();
+	}
+}
+function saveLocalSeenIds(uid, ids) {
+	if (typeof window === "undefined" || !uid) return;
+	try {
+		localStorage.setItem(`${SEEN_CACHE_KEY_PREFIX}${uid}`, JSON.stringify(Array.from(ids).slice(-500)));
+	} catch {}
+}
+function mapStorageError(err) {
+	const code = String(err?.code || "").toLowerCase();
+	if (code.includes("bucket-not-found") || code.includes("no-default-bucket")) return /* @__PURE__ */ new Error("Firebase Storage bucket is not set up yet. Enable Storage in Firebase Console to upload story media.");
+	if (code.includes("unauthorized") || code.includes("permission")) return /* @__PURE__ */ new Error("You do not have permission to upload story media. Please sign in and verify Storage rules.");
+	if (code.includes("canceled")) return /* @__PURE__ */ new Error("Story upload was cancelled.");
+	if (code.includes("retry-limit-exceeded") || code.includes("network")) return /* @__PURE__ */ new Error("Network error while uploading story media. Please try again.");
+	return err instanceof Error ? err : /* @__PURE__ */ new Error("Story media upload failed. Verify Firebase Storage setup and try again.");
+}
+async function uploadStoryMedia(params) {
+	const user = auth.currentUser;
+	if (!user?.uid) throw new Error("Please sign in to upload a story.");
+	if (!isValidStoryId(params.storyId)) throw new Error("Invalid story identifier.");
+	const validation = validateStoryMediaFile(params.file);
+	if (!validation.ok) throw new Error(validation.error);
+	const ext = validation.mediaType === "video" ? "mp4" : "jpg";
+	const rawName = (params.file.name || `story.${ext}`).replace(/[^a-zA-Z0-9._-]/g, "_");
+	const safeName = `${Date.now()}_${rawName}`.slice(0, 120);
+	const storagePath = `stories/${user.uid}/${params.storyId}/${safeName}`;
+	const storageRef = ref(storage, storagePath);
+	return new Promise((resolve, reject) => {
+		let task;
+		try {
+			task = uploadBytesResumable(storageRef, params.file, {
+				contentType: validation.contentType,
+				customMetadata: {
+					ownerId: user.uid,
+					storyId: params.storyId,
+					mediaType: validation.mediaType
+				}
+			});
+		} catch (err) {
+			reject(mapStorageError(err));
+			return;
+		}
+		params.onTaskCreated?.(task);
+		task.on("state_changed", (snap) => {
+			const pct = snap.totalBytes > 0 ? Math.round(snap.bytesTransferred / snap.totalBytes * 100) : 0;
+			params.onProgress?.(pct);
+		}, (err) => reject(mapStorageError(err)), async () => {
+			try {
+				resolve({
+					downloadUrl: await getDownloadURL(task.snapshot.ref),
+					storagePath,
+					mediaType: validation.mediaType,
+					contentType: validation.contentType
+				});
+			} catch (err) {
+				reject(mapStorageError(err));
+			}
+		});
+	});
+}
+async function fetchStoryPrivacy(uid) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return createDefaultStoryPrivacy(uid);
+	try {
+		const snap = await getDoc(doc(db, STORY_COLLECTIONS.PRIVACY, uid));
+		if (!snap.exists()) return createDefaultStoryPrivacy(uid);
+		const d = snap.data();
+		return {
+			uid,
+			defaultVisibility: d.defaultVisibility && [
+				"public",
+				"followers",
+				"close_friends",
+				"private"
+			].includes(d.defaultVisibility) ? d.defaultVisibility : "public",
+			closeFriendsIds: Array.isArray(d.closeFriendsIds) ? sanitizePrivacyUidList(d.closeFriendsIds, uid) : [],
+			hiddenFromIds: Array.isArray(d.hiddenFromIds) ? sanitizePrivacyUidList(d.hiddenFromIds, uid) : [],
+			allowReplies: d.allowReplies && [
+				"everyone",
+				"followers",
+				"off"
+			].includes(d.allowReplies) ? d.allowReplies : "everyone",
+			updatedAt: typeof d.updatedAt === "number" ? d.updatedAt : 0
+		};
+	} catch {
+		return createDefaultStoryPrivacy(uid);
+	}
+}
+async function saveStoryPrivacy(uid, settings) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) throw new Error("Please sign in to save story privacy settings.");
+	const payload = {
+		uid,
+		defaultVisibility: [
+			"public",
+			"followers",
+			"close_friends",
+			"private"
+		].includes(settings.defaultVisibility) ? settings.defaultVisibility : "public",
+		closeFriendsIds: sanitizePrivacyUidList(settings.closeFriendsIds, uid),
+		hiddenFromIds: sanitizePrivacyUidList(settings.hiddenFromIds, uid),
+		allowReplies: [
+			"everyone",
+			"followers",
+			"off"
+		].includes(settings.allowReplies) ? settings.allowReplies : "everyone",
+		updatedAt: Date.now()
+	};
+	try {
+		await setDoc(doc(db, STORY_COLLECTIONS.PRIVACY, uid), payload);
+		return payload;
+	} catch (error) {
+		handleFirestoreError(error, OperationType.WRITE, `${STORY_COLLECTIONS.PRIVACY}/${uid}`);
+	}
+}
+async function rebuildStoryAuthorSummary(ownerId, fallbackProfile) {
+	const now = Date.now();
+	const authorRef = doc(db, STORY_COLLECTIONS.AUTHORS, ownerId);
+	try {
+		const snap = await getDocs(query(collection(db, STORY_COLLECTIONS.STORIES), where("ownerId", "==", ownerId), where("expiresAt", ">", now), limit(50)));
+		let latestStoryAt = 0;
+		let latestExpiresAt = 0;
+		let storyCount = 0;
+		let hasPublicStory = false;
+		let hasFollowersStory = false;
+		let hasCloseFriendsStory = false;
+		let profile = fallbackProfile;
+		snap.forEach((docSnap) => {
+			const s = docSnap.data();
+			if (isStoryExpired(s, now)) return;
+			storyCount += 1;
+			if (s.createdAt > latestStoryAt) latestStoryAt = s.createdAt;
+			if (s.expiresAt > latestExpiresAt) latestExpiresAt = s.expiresAt;
+			if (s.visibility === "public") hasPublicStory = true;
+			if (s.visibility === "followers") hasFollowersStory = true;
+			if (s.visibility === "close_friends") hasCloseFriendsStory = true;
+			if (!profile) profile = {
+				channelId: s.channelId,
+				authorName: s.authorName,
+				authorHandle: s.authorHandle,
+				authorAvatar: s.authorAvatar,
+				authorVerified: s.authorVerified
+			};
+		});
+		if (storyCount === 0 || !hasPublicStory && !hasFollowersStory && !hasCloseFriendsStory) {
+			await deleteDoc(authorRef).catch(() => {});
+			return;
+		}
+		if (!profile) return;
+		await setDoc(authorRef, {
+			ownerId,
+			channelId: profile.channelId,
+			authorName: profile.authorName.slice(0, 100),
+			authorHandle: profile.authorHandle.slice(0, 60),
+			authorAvatar: profile.authorAvatar.slice(0, 2048),
+			authorVerified: Boolean(profile.authorVerified),
+			latestStoryAt,
+			latestExpiresAt,
+			storyCount,
+			hasPublicStory,
+			hasFollowersStory,
+			hasCloseFriendsStory,
+			updatedAt: now
+		});
+	} catch {}
+}
+async function createStory(params) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== params.ownerId) throw new Error("Please sign in to post a story.");
+	const rateCheck = defaultStoryRateLimiter.check("upload");
+	if (!rateCheck.allowed) throw new Error(rateCheck.reason);
+	if (!isValidStoryId(params.storyId) || !isValidStoryId(params.channelId)) throw new Error("Invalid story or channel ID.");
+	if (!isSafeStoryMediaUrl(params.mediaUrl)) throw new Error("Story media URL must be a valid HTTPS URL.");
+	if (!isOwnedStoryStoragePath(params.storagePath, params.ownerId)) throw new Error("Story storage path must belong to your account.");
+	const now = Date.now();
+	const expiresAt = computeStoryExpiresAt(now);
+	const cleanOverlays = clampOverlays(params.textOverlays).slice(0, 15);
+	const cleanStickers = clampStickers(params.stickers).slice(0, 20);
+	const cleanCloseFriends = sanitizePrivacyUidList(params.closeFriendsIds, params.ownerId);
+	const cleanHidden = sanitizePrivacyUidList(params.hiddenFromIds, params.ownerId);
+	const story = {
+		id: params.storyId,
+		ownerId: params.ownerId,
+		channelId: params.channelId,
+		authorName: sanitizeStoryText(params.authorName, 100) || "Creator",
+		authorHandle: sanitizeStoryText(params.authorHandle, 60),
+		authorAvatar: (params.authorAvatar || "").slice(0, 2048),
+		authorVerified: Boolean(params.authorVerified),
+		mediaType: params.mediaType,
+		mediaUrl: params.mediaUrl,
+		storagePath: params.storagePath,
+		...params.thumbnailUrl && isSafeStoryMediaUrl(params.thumbnailUrl) ? { thumbnailUrl: params.thumbnailUrl } : {},
+		caption: sanitizeStoryText(params.caption),
+		textOverlays: cleanOverlays,
+		stickers: cleanStickers,
+		durationSeconds: clampStoryDuration(params.durationSeconds, params.mediaType),
+		hasAudio: Boolean(params.hasAudio),
+		visibility: params.visibility,
+		allowReplies: params.allowReplies,
+		createdAt: now,
+		expiresAt,
+		expiresAtTimestamp: Timestamp.fromMillis(expiresAt),
+		updatedAt: now
+	};
+	const storyRef = doc(db, STORY_COLLECTIONS.STORIES, params.storyId);
+	const rateRef = doc(db, STORY_COLLECTIONS.RATE_LIMITS, params.ownerId);
+	const firstBatch = writeBatch(db);
+	firstBatch.set(storyRef, story);
+	firstBatch.set(rateRef, {
+		uid: params.ownerId,
+		lastUploadAt: serverTimestamp(),
+		updatedAt: serverTimestamp()
+	}, { merge: true });
+	let opsUsed = 2;
+	const overflowOps = [];
+	if (params.visibility === "close_friends") for (const friendUid of cleanCloseFriends) {
+		const allowedRef = doc(db, STORY_COLLECTIONS.STORIES, params.storyId, "allowedViewers", friendUid);
+		const grantRef = doc(db, STORY_COLLECTIONS.GRANTS, friendUid, "items", params.storyId);
+		const allowedData = {
+			uid: friendUid,
+			storyId: params.storyId,
+			ownerId: params.ownerId,
+			grantedAt: now
+		};
+		const grantData = {
+			storyId: params.storyId,
+			ownerId: params.ownerId,
+			viewerUid: friendUid,
+			expiresAt
+		};
+		if (opsUsed + 2 <= 450) {
+			firstBatch.set(allowedRef, allowedData);
+			firstBatch.set(grantRef, grantData);
+			opsUsed += 2;
+		} else overflowOps.push(async () => {
+			const b = writeBatch(db);
+			b.set(allowedRef, allowedData);
+			b.set(grantRef, grantData);
+			await b.commit();
+		});
+	}
+	for (const hiddenUid of cleanHidden) {
+		const hiddenRef = doc(db, STORY_COLLECTIONS.STORIES, params.storyId, "hiddenViewers", hiddenUid);
+		const hiddenData = {
+			uid: hiddenUid,
+			storyId: params.storyId,
+			ownerId: params.ownerId,
+			hiddenAt: now
+		};
+		if (opsUsed + 1 <= 480) {
+			firstBatch.set(hiddenRef, hiddenData);
+			opsUsed += 1;
+		} else overflowOps.push(async () => {
+			await setDoc(hiddenRef, hiddenData);
+		});
+	}
+	try {
+		await firstBatch.commit();
+		for (const fn of overflowOps) await fn();
+		await rebuildStoryAuthorSummary(params.ownerId, {
+			channelId: story.channelId,
+			authorName: story.authorName,
+			authorHandle: story.authorHandle,
+			authorAvatar: story.authorAvatar,
+			authorVerified: story.authorVerified
+		});
+		return story;
+	} catch (error) {
+		handleFirestoreError(error, OperationType.CREATE, `${STORY_COLLECTIONS.STORIES}/${params.storyId}`);
+	}
+}
+async function deleteStory(story) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== story.ownerId) throw new Error("Only the story owner can delete this story.");
+	for (const sub of [
+		"allowedViewers",
+		"hiddenViewers",
+		"views",
+		"reactions",
+		"replies"
+	]) try {
+		const snap = await getDocs(collection(db, STORY_COLLECTIONS.STORIES, story.id, sub));
+		if (snap.empty) continue;
+		const batch = writeBatch(db);
+		let count = 0;
+		snap.forEach((d) => {
+			if (count < 450) {
+				batch.delete(d.ref);
+				count += 1;
+				if (sub === "allowedViewers") {
+					batch.delete(doc(db, STORY_COLLECTIONS.GRANTS, d.id, "items", story.id));
+					count += 1;
+				}
+			}
+		});
+		await batch.commit();
+	} catch {}
+	try {
+		await deleteDoc(doc(db, STORY_COLLECTIONS.STORIES, story.id));
+	} catch (error) {
+		handleFirestoreError(error, OperationType.DELETE, `${STORY_COLLECTIONS.STORIES}/${story.id}`);
+	}
+	if (story.storagePath && isOwnedStoryStoragePath(story.storagePath, story.ownerId)) deleteObject(ref(storage, story.storagePath)).catch(() => {});
+	await rebuildStoryAuthorSummary(story.ownerId);
+}
+/**
+* Deletes the signed-in owner's expired stories and refreshes their storyAuthors ring entry.
+*/
+async function cleanupExpiredOwnStories(ownerId) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== ownerId) return 0;
+	try {
+		const now = Date.now();
+		const snap = await getDocs(query(collection(db, STORY_COLLECTIONS.STORIES), where("ownerId", "==", ownerId), where("expiresAt", "<=", now), limit(20)));
+		if (snap.empty) return 0;
+		let deleted = 0;
+		for (const d of snap.docs) {
+			const item = d.data();
+			await deleteStory({
+				id: d.id,
+				ownerId: item.ownerId,
+				storagePath: item.storagePath
+			}).catch(() => {});
+			deleted += 1;
+		}
+		return deleted;
+	} catch {
+		return 0;
+	}
+}
+function subscribeActiveStoryAuthors(onData, onError) {
+	const now = Date.now();
+	return onSnapshot(query(collection(db, STORY_COLLECTIONS.AUTHORS), where("latestExpiresAt", ">", now), orderBy("latestExpiresAt", "desc"), limit(30)), (snap) => {
+		const currentNow = Date.now();
+		const authors = [];
+		snap.forEach((docSnap) => {
+			const d = docSnap.data();
+			if (d.latestExpiresAt > currentNow) authors.push({
+				...d,
+				ownerId: docSnap.id
+			});
+		});
+		authors.sort((a, b) => b.latestStoryAt - a.latestStoryAt);
+		onData(authors);
+	}, (err) => {
+		onError?.(err);
+	});
+}
+async function fetchAuthorizedStoriesForAuthor(authorOwnerId, currentUserId) {
+	const now = Date.now();
+	const byId = /* @__PURE__ */ new Map();
+	if (currentUserId && currentUserId === authorOwnerId) {
+		try {
+			(await getDocs(query(collection(db, STORY_COLLECTIONS.STORIES), where("ownerId", "==", authorOwnerId), where("expiresAt", ">", now), orderBy("expiresAt", "asc"), limit(25)))).forEach((d) => {
+				const s = {
+					...d.data(),
+					id: d.id
+				};
+				if (!isStoryExpired(s, now)) byId.set(s.id, s);
+			});
+		} catch {
+			return [];
+		}
+		return Array.from(byId.values()).sort((a, b) => a.createdAt - b.createdAt);
+	}
+	const publicPromise = getDocs(query(collection(db, STORY_COLLECTIONS.STORIES), where("ownerId", "==", authorOwnerId), where("visibility", "==", "public"), where("expiresAt", ">", now), orderBy("expiresAt", "asc"), limit(10))).then((snap) => {
+		snap.forEach((d) => {
+			const s = {
+				...d.data(),
+				id: d.id
+			};
+			if (!isStoryExpired(s, now)) byId.set(s.id, s);
+		});
+	}).catch(() => {});
+	const followersPromise = currentUserId ? getDocs(query(collection(db, STORY_COLLECTIONS.STORIES), where("ownerId", "==", authorOwnerId), where("visibility", "==", "followers"), where("expiresAt", ">", now), orderBy("expiresAt", "asc"), limit(10))).then((snap) => {
+		snap.forEach((d) => {
+			const s = {
+				...d.data(),
+				id: d.id
+			};
+			if (!isStoryExpired(s, now)) byId.set(s.id, s);
+		});
+	}).catch(() => {}) : Promise.resolve();
+	const grantsPromise = currentUserId ? getDocs(query(collection(db, STORY_COLLECTIONS.GRANTS, currentUserId, "items"), where("ownerId", "==", authorOwnerId), where("expiresAt", ">", now), limit(10))).then(async (grantSnap) => {
+		const fetches = grantSnap.docs.map(async (gd) => {
+			try {
+				const sSnap = await getDoc(doc(db, STORY_COLLECTIONS.STORIES, gd.id));
+				if (!sSnap.exists()) return;
+				const s = {
+					...sSnap.data(),
+					id: sSnap.id
+				};
+				if (!isStoryExpired(s, now)) byId.set(s.id, s);
+			} catch {}
+		});
+		await Promise.all(fetches);
+	}).catch(() => {}) : Promise.resolve();
+	await Promise.all([
+		publicPromise,
+		followersPromise,
+		grantsPromise
+	]);
+	return Array.from(byId.values()).sort((a, b) => a.createdAt - b.createdAt);
+}
+async function fetchMySeenStoryIds(uid) {
+	const local = loadLocalSeenIds(uid);
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== uid) return local;
+	try {
+		(await getDocs(query(collection(db, STORY_COLLECTIONS.SEEN, uid, "items"), limit(250)))).forEach((d) => local.add(d.id));
+		saveLocalSeenIds(uid, local);
+	} catch {}
+	return local;
+}
+async function markStorySeen(params) {
+	const { story, viewerUid, viewerName, viewerHandle, viewerAvatar } = params;
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== viewerUid) return;
+	if (!defaultStoryRateLimiter.check("view").allowed) return;
+	const now = Date.now();
+	const seen = loadLocalSeenIds(viewerUid);
+	seen.add(story.id);
+	saveLocalSeenIds(viewerUid, seen);
+	setDoc(doc(db, STORY_COLLECTIONS.SEEN, viewerUid, "items", story.id), {
+		storyId: story.id,
+		ownerId: story.ownerId,
+		seenAt: now
+	}).catch(() => {});
+	if (viewerUid === story.ownerId) return;
+	try {
+		await setDoc(doc(db, STORY_COLLECTIONS.STORIES, story.id, "views", viewerUid), {
+			viewerUid,
+			storyId: story.id,
+			viewerName: sanitizeStoryText(viewerName, 100) || "Viewer",
+			viewerHandle: sanitizeStoryText(viewerHandle, 60),
+			viewerAvatar: (viewerAvatar || "").slice(0, 2048),
+			viewedAt: now
+		});
+	} catch {}
+}
+async function reactToStory(params) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== params.reactorUid) throw new Error("Please sign in to react to stories.");
+	const rateCheck = defaultStoryRateLimiter.check("reaction");
+	if (!rateCheck.allowed) throw new Error(rateCheck.reason);
+	const cleanEmoji = params.emoji.trim().slice(0, 16);
+	if (!cleanEmoji) throw new Error("Invalid reaction.");
+	const now = Date.now();
+	try {
+		await setDoc(doc(db, STORY_COLLECTIONS.STORIES, params.storyId, "reactions", params.reactorUid), {
+			reactorUid: params.reactorUid,
+			storyId: params.storyId,
+			reactorName: sanitizeStoryText(params.reactorName, 100) || "Viewer",
+			reactorHandle: sanitizeStoryText(params.reactorHandle, 60),
+			reactorAvatar: (params.reactorAvatar || "").slice(0, 2048),
+			emoji: cleanEmoji,
+			createdAt: now,
+			updatedAt: now
+		});
+	} catch (error) {
+		handleFirestoreError(error, OperationType.WRITE, `${STORY_COLLECTIONS.STORIES}/${params.storyId}/reactions/${params.reactorUid}`);
+	}
+}
+async function replyToStory(params) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== params.senderId) throw new Error("Please sign in to reply to stories.");
+	const rateCheck = defaultStoryRateLimiter.check("reply");
+	if (!rateCheck.allowed) throw new Error(rateCheck.reason);
+	const cleanText = sanitizeStoryReply(params.text);
+	if (!cleanText) throw new Error("Reply cannot be empty.");
+	const replyId = `sr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+	const record = {
+		id: replyId,
+		storyId: params.story.id,
+		storyOwnerId: params.story.ownerId,
+		senderId: params.senderId,
+		senderName: sanitizeStoryText(params.senderName, 100) || "Viewer",
+		senderHandle: sanitizeStoryText(params.senderHandle, 60),
+		senderAvatar: (params.senderAvatar || "").slice(0, 2048),
+		text: cleanText,
+		createdAt: Date.now()
+	};
+	try {
+		await setDoc(doc(db, STORY_COLLECTIONS.STORIES, params.story.id, "replies", replyId), record);
+		return record;
+	} catch (error) {
+		handleFirestoreError(error, OperationType.CREATE, `${STORY_COLLECTIONS.STORIES}/${params.story.id}/replies/${replyId}`);
+	}
+}
+async function fetchStoryOwnerInsights(storyId, ownerId) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== ownerId) return {
+		views: [],
+		reactions: [],
+		replies: []
+	};
+	const [viewsSnap, reactionsSnap, repliesSnap] = await Promise.all([
+		getDocs(query(collection(db, STORY_COLLECTIONS.STORIES, storyId, "views"), orderBy("viewedAt", "desc"), limit(100))).catch(() => null),
+		getDocs(query(collection(db, STORY_COLLECTIONS.STORIES, storyId, "reactions"), orderBy("updatedAt", "desc"), limit(100))).catch(() => null),
+		getDocs(query(collection(db, STORY_COLLECTIONS.STORIES, storyId, "replies"), orderBy("createdAt", "desc"), limit(100))).catch(() => null)
+	]);
+	const views = [];
+	viewsSnap?.forEach((d) => views.push(d.data()));
+	const reactions = [];
+	reactionsSnap?.forEach((d) => reactions.push(d.data()));
+	const replies = [];
+	repliesSnap?.forEach((d) => replies.push(d.data()));
+	return {
+		views,
+		reactions,
+		replies
+	};
+}
+async function fetchMyStoryReaction(storyId, viewerUid) {
+	if (!auth.currentUser?.uid || auth.currentUser.uid !== viewerUid) return null;
+	try {
+		const snap = await getDoc(doc(db, STORY_COLLECTIONS.STORIES, storyId, "reactions", viewerUid));
+		if (!snap.exists()) return null;
+		const emoji = snap.data()?.emoji;
+		return typeof emoji === "string" ? emoji : null;
+	} catch {
+		return null;
+	}
+}
+// src/components/stories/StoryViewerModal.tsx
+var StoryViewerModal = ({ isOpen, groups, initialGroupIndex, currentUser, onClose, onStorySeen, onStoryDeleted, onOpenAddStory, onOpenPrivacy, onOpenAuth, onSendReplyAsDm }) => {
+	const [groupIndex, setGroupIndex] = (0, import_react.useState)(initialGroupIndex);
+	const [storyIndex, setStoryIndex] = (0, import_react.useState)(0);
+	const [progress, setProgress] = (0, import_react.useState)(0);
+	const [isPaused, setIsPaused] = (0, import_react.useState)(false);
+	const [isHeld, setIsHeld] = (0, import_react.useState)(false);
+	const [isMuted, setIsMuted] = (0, import_react.useState)(true);
+	const [replyText, setReplyText] = (0, import_react.useState)("");
+	const [replySending, setReplySending] = (0, import_react.useState)(false);
+	const [feedback, setFeedback] = (0, import_react.useState)(null);
+	const [myReaction, setMyReaction] = (0, import_react.useState)(null);
+	const [showInsights, setShowInsights] = (0, import_react.useState)(false);
+	const [confirmDelete, setConfirmDelete] = (0, import_react.useState)(false);
+	const [deleting, setDeleting] = (0, import_react.useState)(false);
+	const [insightsLoading, setInsightsLoading] = (0, import_react.useState)(false);
+	const [insightsTab, setInsightsTab] = (0, import_react.useState)("views");
+	const [views, setViews] = (0, import_react.useState)([]);
+	const [reactions, setReactions] = (0, import_react.useState)([]);
+	const [replies, setReplies] = (0, import_react.useState)([]);
+	const videoRef = (0, import_react.useRef)(null);
+	const pointerDownAtRef = (0, import_react.useRef)(0);
+	const holdTimerRef = (0, import_react.useRef)(null);
+	const rafRef = (0, import_react.useRef)(null);
+	const lastFrameRef = (0, import_react.useRef)(0);
+	const progressRef = (0, import_react.useRef)(0);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen) return;
+		setGroupIndex(Math.min(Math.max(0, initialGroupIndex), Math.max(0, groups.length - 1)));
+		setStoryIndex(0);
+		setProgress(0);
+		progressRef.current = 0;
+		setIsPaused(false);
+		setShowInsights(false);
+		setConfirmDelete(false);
+		setReplyText("");
+		setFeedback(null);
+	}, [
+		isOpen,
+		initialGroupIndex,
+		groups.length
+	]);
+	const activeGroup = groups[groupIndex] || null;
+	const activeStory = activeGroup?.stories[storyIndex] || null;
+	const isOwner = Boolean(currentUser?.uid && activeStory && currentUser.uid === activeStory.ownerId);
+	const effectivelyPaused = isPaused || isHeld || showInsights || confirmDelete || replyText.length > 0;
+	const showToast = (0, import_react.useCallback)((text, tone = "ok") => {
+		setFeedback({
+			text,
+			tone
+		});
+		window.setTimeout(() => {
+			setFeedback((prev) => prev?.text === text ? null : prev);
+		}, 2400);
+	}, []);
+	const goNext = (0, import_react.useCallback)(() => {
+		if (!activeGroup) {
+			onClose();
+			return;
+		}
+		if (storyIndex < activeGroup.stories.length - 1) {
+			setStoryIndex((i) => i + 1);
+			setProgress(0);
+			progressRef.current = 0;
+			setConfirmDelete(false);
+			setShowInsights(false);
+			return;
+		}
+		if (groupIndex < groups.length - 1) {
+			setGroupIndex((g) => g + 1);
+			setStoryIndex(0);
+			setProgress(0);
+			progressRef.current = 0;
+			setConfirmDelete(false);
+			setShowInsights(false);
+			return;
+		}
+		onClose();
+	}, [
+		activeGroup,
+		storyIndex,
+		groupIndex,
+		groups.length,
+		onClose
+	]);
+	const goPrev = (0, import_react.useCallback)(() => {
+		if (storyIndex > 0) {
+			setStoryIndex((i) => i - 1);
+			setProgress(0);
+			progressRef.current = 0;
+			setConfirmDelete(false);
+			setShowInsights(false);
+			return;
+		}
+		if (groupIndex > 0) {
+			const prevGroup = groups[groupIndex - 1];
+			setGroupIndex((g) => g - 1);
+			setStoryIndex(Math.max(0, (prevGroup?.stories.length || 1) - 1));
+			setProgress(0);
+			progressRef.current = 0;
+			setConfirmDelete(false);
+			setShowInsights(false);
+			return;
+		}
+		setProgress(0);
+		progressRef.current = 0;
+	}, [
+		storyIndex,
+		groupIndex,
+		groups
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen || !activeStory) return;
+		setProgress(0);
+		progressRef.current = 0;
+		setMyReaction(null);
+		setViews([]);
+		setReactions([]);
+		setReplies([]);
+		onStorySeen(activeStory.id);
+		if (currentUser?.uid) {
+			markStorySeen({
+				story: {
+					id: activeStory.id,
+					ownerId: activeStory.ownerId
+				},
+				viewerUid: currentUser.uid,
+				viewerName: currentUser.displayName,
+				viewerHandle: currentUser.handle || "",
+				viewerAvatar: currentUser.photoURL || ""
+			}).catch(() => {});
+			if (currentUser.uid === activeStory.ownerId) {
+				setInsightsLoading(true);
+				fetchStoryOwnerInsights(activeStory.id, currentUser.uid).then((res) => {
+					setViews(res.views);
+					setReactions(res.reactions);
+					setReplies(res.replies);
+				}).finally(() => setInsightsLoading(false));
+			} else fetchMyStoryReaction(activeStory.id, currentUser.uid).then((emoji) => setMyReaction(emoji)).catch(() => {});
+		}
+	}, [
+		isOpen,
+		activeStory?.id,
+		currentUser?.uid
+	]);
+	(0, import_react.useEffect)(() => {
+		const vid = videoRef.current;
+		if (!vid || !activeStory || activeStory.mediaType !== "video") return;
+		vid.muted = isMuted;
+		if (effectivelyPaused) vid.pause();
+		else vid.play().catch(() => {});
+	}, [
+		effectivelyPaused,
+		isMuted,
+		activeStory?.id
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen || !activeStory || effectivelyPaused) return;
+		const durationMs = Math.max(3e3, (activeStory.durationSeconds || 5) * 1e3);
+		lastFrameRef.current = performance.now();
+		const tick = (now) => {
+			const dt = now - lastFrameRef.current;
+			lastFrameRef.current = now;
+			if (activeStory.mediaType === "video" && videoRef.current && videoRef.current.duration > 0) {
+				const ratio = Math.min(1, videoRef.current.currentTime / videoRef.current.duration);
+				progressRef.current = ratio;
+				setProgress(ratio);
+				if (videoRef.current.ended) {
+					goNext();
+					return;
+				}
+			} else {
+				const next = Math.min(1, progressRef.current + dt / durationMs);
+				progressRef.current = next;
+				setProgress(next);
+				if (next >= 1) {
+					goNext();
+					return;
+				}
+			}
+			rafRef.current = requestAnimationFrame(tick);
+		};
+		rafRef.current = requestAnimationFrame(tick);
+		return () => {
+			if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+		};
+	}, [
+		isOpen,
+		activeStory?.id,
+		activeStory?.mediaType,
+		activeStory?.durationSeconds,
+		effectivelyPaused,
+		goNext
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!isOpen) return;
+		const onKeyDown = (e) => {
+			const tag = e.target?.tagName;
+			if (tag === "INPUT" || tag === "TEXTAREA") return;
+			if (e.key === "Escape") onClose();
+			else if (e.key === "ArrowRight") goNext();
+			else if (e.key === "ArrowLeft") goPrev();
+			else if (e.key === " ") {
+				e.preventDefault();
+				setIsPaused((p) => !p);
+			} else if (e.key === "m" || e.key === "M") setIsMuted((m) => !m);
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [
+		isOpen,
+		onClose,
+		goNext,
+		goPrev
+	]);
+	const handleStagePointerDown = () => {
+		pointerDownAtRef.current = Date.now();
+		if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+		holdTimerRef.current = window.setTimeout(() => {
+			setIsHeld(true);
+		}, 170);
+	};
+	const handleStagePointerUp = (e) => {
+		if (holdTimerRef.current !== null) {
+			window.clearTimeout(holdTimerRef.current);
+			holdTimerRef.current = null;
+		}
+		const elapsed = Date.now() - pointerDownAtRef.current;
+		const wasHeld = isHeld || elapsed >= 220;
+		setIsHeld(false);
+		if (wasHeld || showInsights || confirmDelete) return;
+		const rect = e.currentTarget.getBoundingClientRect();
+		if ((e.clientX - rect.left) / rect.width < .3) goPrev();
+		else goNext();
+	};
+	const handleReact = async (emoji) => {
+		if (!activeStory) return;
+		if (!currentUser?.uid) {
+			onOpenAuth();
+			return;
+		}
+		try {
+			setMyReaction(emoji);
+			await reactToStory({
+				storyId: activeStory.id,
+				reactorUid: currentUser.uid,
+				reactorName: currentUser.displayName,
+				reactorHandle: currentUser.handle || "",
+				reactorAvatar: currentUser.photoURL || "",
+				emoji
+			});
+			showToast(`Reacted ${emoji}`);
+		} catch (err) {
+			showToast(err instanceof Error ? err.message : "Could not send reaction.", "err");
+		}
+	};
+	const handleSendReply = async (e) => {
+		e.preventDefault();
+		if (!activeStory || !replyText.trim()) return;
+		if (!currentUser?.uid) {
+			onOpenAuth();
+			return;
+		}
+		const text = replyText.trim();
+		setReplySending(true);
+		try {
+			await replyToStory({
+				story: {
+					id: activeStory.id,
+					ownerId: activeStory.ownerId
+				},
+				senderId: currentUser.uid,
+				senderName: currentUser.displayName,
+				senderHandle: currentUser.handle || "",
+				senderAvatar: currentUser.photoURL || "",
+				text
+			});
+			if (onSendReplyAsDm) onSendReplyAsDm(activeStory, text).catch(() => {});
+			setReplyText("");
+			showToast("Reply sent");
+		} catch (err) {
+			showToast(err instanceof Error ? err.message : "Could not send reply.", "err");
+		} finally {
+			setReplySending(false);
+		}
+	};
+	const handleDelete = async () => {
+		if (!activeStory || !isOwner) return;
+		setDeleting(true);
+		try {
+			await deleteStory({
+				id: activeStory.id,
+				ownerId: activeStory.ownerId,
+				storagePath: activeStory.storagePath
+			});
+			onStoryDeleted(activeStory.id);
+			setConfirmDelete(false);
+			showToast("Story deleted");
+			if (activeGroup && activeGroup.stories.length <= 1) onClose();
+			else setStoryIndex((i) => Math.max(0, i - 1));
+		} catch (err) {
+			showToast(err instanceof Error ? err.message : "Failed to delete story.", "err");
+		} finally {
+			setDeleting(false);
+		}
+	};
+	if (!isOpen || !activeGroup || !activeStory) return null;
+	const canReply = !isOwner && activeStory.allowReplies !== "off";
+	const visibilityBadge = (() => {
+		switch (activeStory.visibility) {
+			case "close_friends": return {
+				label: "Close Friends",
+				icon: Star,
+				cls: "bg-emerald-500 text-white"
+			};
+			case "followers": return {
+				label: "Followers",
+				icon: Users,
+				cls: "bg-[#155EEF]/85 text-white"
+			};
+			case "private": return {
+				label: "Only Me",
+				icon: Lock,
+				cls: "bg-slate-700/90 text-white"
+			};
+			default: return {
+				label: "Public",
+				icon: Globe,
+				cls: "bg-black/45 text-white/90"
+			};
+		}
+	})();
+	const VisibilityIcon = visibilityBadge.icon;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": `${activeStory.authorName}'s story`,
+		className: "fixed inset-0 z-[130] bg-black flex items-center justify-center select-none",
+		children: [
+			groupIndex > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: goPrev,
+				"aria-label": "Previous story",
+				className: "hidden md:flex absolute left-6 h-11 w-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center backdrop-blur-md cursor-pointer z-20",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "h-6 w-6" })
+			}),
+			groupIndex < groups.length - 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: goNext,
+				"aria-label": "Next story",
+				className: "hidden md:flex absolute right-6 h-11 w-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center backdrop-blur-md cursor-pointer z-20",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "h-6 w-6" })
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative w-full h-full md:h-[92vh] md:max-w-[440px] md:rounded-3xl overflow-hidden bg-[#080D1C] shadow-2xl flex flex-col",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "absolute top-0 left-0 right-0 z-30 px-2.5 pt-2.5 sm:pt-3 pt-safe bg-gradient-to-b from-black/75 via-black/35 to-transparent pb-6 pointer-events-none",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex gap-1 mb-2.5",
+							children: activeGroup.stories.map((s, idx) => {
+								const fill = idx < storyIndex ? 100 : idx === storyIndex ? Math.round(progress * 1e3) / 10 : 0;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "h-[2.5px] flex-1 rounded-full bg-white/30 overflow-hidden",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "h-full bg-white rounded-full transition-none",
+										style: { width: `${fill}%` }
+									})
+								}, s.id);
+							})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-2 pointer-events-auto",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2.5 min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+									src: activeStory.authorAvatar || "/assets/defaults/default-avatar.svg",
+									alt: activeStory.authorName,
+									referrerPolicy: "no-referrer",
+									className: "h-9 w-9 rounded-full object-cover ring-2 ring-white/40 shrink-0"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-sm font-bold text-white truncate",
+												children: activeStory.authorName
+											}),
+											activeStory.authorVerified && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-3.5 w-3.5 text-[#00CFE8] shrink-0" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[11px] font-medium text-white/75 shrink-0",
+												children: formatStoryRelativeTime(activeStory.createdAt)
+											})
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 mt-0.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: `inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${visibilityBadge.cls}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VisibilityIcon, { className: "h-2.5 w-2.5" }), visibilityBadge.label]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[10px] text-white/65",
+											children: formatStoryTimeRemaining(activeStory.expiresAt)
+										})]
+									})]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-1 shrink-0",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setIsPaused((p) => !p),
+										"aria-label": isPaused ? "Play story" : "Pause story",
+										className: "h-9 w-9 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center cursor-pointer",
+										children: effectivelyPaused ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "h-4 w-4" })
+									}),
+									activeStory.mediaType === "video" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setIsMuted((m) => !m),
+										"aria-label": isMuted ? "Unmute story audio" : "Mute story audio",
+										className: "h-9 w-9 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center cursor-pointer",
+										children: isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "h-4 w-4" })
+									}),
+									isOwner && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setConfirmDelete(true),
+										"aria-label": "Delete story",
+										className: "h-9 w-9 rounded-full bg-black/35 hover:bg-rose-600/80 text-white flex items-center justify-center cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-4 w-4" })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: onClose,
+										"aria-label": "Close story viewer",
+										className: "h-9 w-9 rounded-full bg-black/35 hover:bg-black/55 text-white flex items-center justify-center cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
+									})
+								]
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative flex-1 w-full h-full flex items-center justify-center bg-black overflow-hidden touch-manipulation",
+						onPointerDown: handleStagePointerDown,
+						onPointerUp: handleStagePointerUp,
+						onPointerLeave: () => {
+							if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+							setIsHeld(false);
+						},
+						onPointerCancel: () => {
+							if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+							setIsHeld(false);
+						},
+						children: [
+							activeStory.mediaType === "video" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+								ref: videoRef,
+								src: activeStory.mediaUrl,
+								poster: activeStory.thumbnailUrl,
+								playsInline: true,
+								autoPlay: true,
+								muted: isMuted,
+								onEnded: goNext,
+								className: "w-full h-full object-cover"
+							}, activeStory.id) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src: activeStory.mediaUrl,
+								alt: activeStory.caption || "Story",
+								draggable: false,
+								className: "w-full h-full object-cover"
+							}, activeStory.id),
+							activeStory.textOverlays?.map((overlay) => {
+								const bgClass = overlay.bgStyle === "solid" ? "bg-black/80 px-3 py-1.5 rounded-xl" : overlay.bgStyle === "translucent" ? "bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-xl" : overlay.bgStyle === "gradient" ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3 py-1.5 rounded-xl" : "drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]";
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: `absolute pointer-events-none max-w-[85%] text-center font-bold break-words leading-snug ${bgClass}`,
+									style: {
+										left: `${overlay.x}%`,
+										top: `${overlay.y}%`,
+										color: overlay.color,
+										fontSize: `${overlay.fontSize}px`,
+										transform: `translate(-50%, -50%) scale(${overlay.scale}) rotate(${overlay.rotation}deg)`
+									},
+									children: overlay.text
+								}, overlay.id);
+							}),
+							activeStory.stickers?.map((sticker) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: `absolute pointer-events-none select-none ${sticker.kind === "badge" ? "rounded-full bg-white/95 text-[#080D1C] px-3.5 py-1.5 text-sm font-extrabold shadow-xl" : "text-4xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"}`,
+								style: {
+									left: `${sticker.x}%`,
+									top: `${sticker.y}%`,
+									transform: `translate(-50%, -50%) scale(${sticker.scale}) rotate(${sticker.rotation}deg)`
+								},
+								children: sticker.content
+							}, sticker.id)),
+							activeStory.caption && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "pointer-events-none absolute bottom-20 left-0 right-0 px-4",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "inline-block max-w-full rounded-2xl bg-black/55 backdrop-blur-sm px-3.5 py-2 text-sm text-white leading-snug break-words",
+									children: activeStory.caption
+								})
+							}),
+							feedback && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: `absolute top-24 left-1/2 -translate-x-1/2 z-40 rounded-full px-4 py-1.5 text-xs font-bold shadow-xl ${feedback.tone === "err" ? "bg-rose-600 text-white" : "bg-white text-[#080D1C]"}`,
+								children: feedback.text
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "absolute bottom-0 left-0 right-0 z-30 px-3 pt-4 pb-3 pb-safe bg-gradient-to-t from-black/85 via-black/45 to-transparent",
+						children: isOwner ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setShowInsights(true),
+								className: "flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white px-4 py-2.5 text-xs font-bold cursor-pointer",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "h-4 w-4" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+										views.length,
+										" ",
+										views.length === 1 ? "Viewer" : "Viewers"
+									] }),
+									(reactions.length > 0 || replies.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[#00CFE8]",
+										children: [
+											"· ",
+											reactions.length + replies.length,
+											" activity"
+										]
+									})
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => {
+										onClose();
+										onOpenPrivacy();
+									},
+									"aria-label": "Story privacy",
+									className: "h-10 w-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center backdrop-blur-md cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4" })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => {
+										onClose();
+										onOpenAddStory();
+									},
+									"aria-label": "Add another story",
+									className: "h-10 px-3.5 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "h-4 w-4" }), "Add"]
+								})]
+							})]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center justify-between px-1",
+								children: STORY_QUICK_REACTIONS.map((emoji) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => void handleReact(emoji),
+									"aria-label": `React with ${emoji}`,
+									className: `h-10 w-10 rounded-full flex items-center justify-center text-xl transition-transform active:scale-125 cursor-pointer ${myReaction === emoji ? "bg-white/30 ring-2 ring-[#00CFE8] scale-110" : "bg-white/10 hover:bg-white/20"}`,
+									children: emoji
+								}, emoji))
+							}), canReply && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+								onSubmit: handleSendReply,
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: replyText,
+									onChange: (e) => setReplyText(e.target.value.slice(0, 500)),
+									placeholder: `Reply to ${activeStory.authorName}...`,
+									className: "flex-1 h-11 rounded-full border border-white/30 bg-black/35 backdrop-blur-md px-4 text-sm text-white placeholder:text-white/65 focus:outline-none focus:border-[#00CFE8]"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "submit",
+									disabled: replySending || !replyText.trim(),
+									"aria-label": "Send story reply",
+									className: "h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white flex items-center justify-center disabled:opacity-50 cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "h-4 w-4" })
+								})]
+							})]
+						})
+					}),
+					confirmDelete && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "w-full max-w-xs rounded-2xl bg-[var(--surface-elevated)] text-[var(--ink)] p-5 shadow-2xl border border-[var(--border-subtle)] space-y-4",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-base font-bold",
+									children: "Delete this story?"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[var(--ink-medium)]",
+									children: "This permanently removes the story along with its viewers, reactions, and replies."
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex justify-end gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setConfirmDelete(false),
+									className: "h-9 px-4 rounded-full text-xs font-semibold hover:bg-[var(--card-hover)] cursor-pointer",
+									children: "Cancel"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: handleDelete,
+									disabled: deleting,
+									className: "h-9 px-4 rounded-full text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer",
+									children: deleting ? "Deleting..." : "Delete"
+								})]
+							})]
+						})
+					}),
+					showInsights && isOwner && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "absolute inset-0 z-50 bg-black/60 flex flex-col justify-end",
+						onClick: () => setShowInsights(false),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "max-h-[68%] rounded-t-3xl bg-[var(--surface-elevated)] text-[var(--ink)] border-t border-[var(--border-subtle)] flex flex-col overflow-hidden",
+							onClick: (e) => e.stopPropagation(),
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+										className: "text-sm font-bold flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" }), "Private Story Activity"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setShowInsights(false),
+										"aria-label": "Close viewers sheet",
+										className: "h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--card-hover)] cursor-pointer",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4 w-4" })
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-3 border-b border-[var(--border-subtle)] px-2",
+									children: [
+										{
+											id: "views",
+											label: `Viewers (${views.length})`,
+											icon: Eye
+										},
+										{
+											id: "reactions",
+											label: `Reactions (${reactions.length})`,
+											icon: Heart
+										},
+										{
+											id: "replies",
+											label: `Replies (${replies.length})`,
+											icon: MessageCircle
+										}
+									].map((t) => {
+										const Icon = t.icon;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => setInsightsTab(t.id),
+											className: `py-2.5 flex items-center justify-center gap-1 text-[11px] font-semibold border-b-2 cursor-pointer ${insightsTab === t.id ? "border-[#155EEF] text-[#155EEF] dark:border-[#00CFE8] dark:text-[#00CFE8]" : "border-transparent text-[var(--ink-medium)]"}`,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "h-3.5 w-3.5" }), t.label]
+										}, t.id);
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex-1 overflow-y-auto p-3 space-y-2",
+									children: insightsLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "py-6 text-center text-xs text-[var(--ink-medium)]",
+										children: "Loading activity..."
+									}) : insightsTab === "views" ? views.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "py-8 text-center text-xs text-[var(--ink-medium)]",
+										children: "No viewers yet. Only you can see this list."
+									}) : views.map((v) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-3 p-2 rounded-xl bg-[var(--surface)]",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: v.viewerAvatar || "/assets/defaults/default-avatar.svg",
+												alt: v.viewerName,
+												referrerPolicy: "no-referrer",
+												className: "h-9 w-9 rounded-full object-cover"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0 flex-1",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-xs font-bold truncate",
+													children: v.viewerName
+												}), v.viewerHandle && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[11px] text-[var(--ink-medium)] truncate",
+													children: v.viewerHandle
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[10px] text-[var(--ink-medium)] shrink-0",
+												children: formatStoryRelativeTime(v.viewedAt)
+											})
+										]
+									}, v.viewerUid)) : insightsTab === "reactions" ? reactions.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "py-8 text-center text-xs text-[var(--ink-medium)]",
+										children: "No reactions yet."
+									}) : reactions.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-3 p-2 rounded-xl bg-[var(--surface)]",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: r.reactorAvatar || "/assets/defaults/default-avatar.svg",
+												alt: r.reactorName,
+												referrerPolicy: "no-referrer",
+												className: "h-9 w-9 rounded-full object-cover"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "min-w-0 flex-1",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-xs font-bold truncate",
+													children: r.reactorName
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "text-[10px] text-[var(--ink-medium)]",
+													children: formatStoryRelativeTime(r.updatedAt)
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-2xl",
+												children: r.emoji
+											})
+										]
+									}, r.reactorUid)) : replies.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "py-8 text-center text-xs text-[var(--ink-medium)]",
+										children: "No replies yet."
+									}) : replies.map((rep) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-start gap-3 p-2.5 rounded-xl bg-[var(--surface)]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+											src: rep.senderAvatar || "/assets/defaults/default-avatar.svg",
+											alt: rep.senderName,
+											referrerPolicy: "no-referrer",
+											className: "h-9 w-9 rounded-full object-cover shrink-0"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0 flex-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-xs font-bold truncate",
+													children: rep.senderName
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[10px] text-[var(--ink-medium)] shrink-0",
+													children: formatStoryRelativeTime(rep.createdAt)
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-xs text-[var(--ink)] mt-0.5 break-words",
+												children: rep.text
+											})]
+										})]
+									}, rep.id))
+								})
+							]
+						})
+					})
+				]
+			})
+		]
+	});
+};
+// src/components/stories/StoryCreatorModal.tsx
+var TEXT_COLORS = [
+	"#FFFFFF",
+	"#080D1C",
+	"#155EEF",
+	"#713BFF",
+	"#00CFE8",
+	"#FACC15",
+	"#FB7185",
+	"#34D399"
+];
+var QUICK_EMOJIS = [
+	"🔥",
+	"❤️",
+	"😍",
+	"😂",
+	"✨",
+	"🎉",
+	"👏",
+	"🎬",
+	"🎵",
+	"💯",
+	"🚀",
+	"😎"
+];
+var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpenPrivacy, onPublished }) => {
+	const [slides, setSlides] = (0, import_react.useState)([]);
+	const [activeSlideIdx, setActiveSlideIdx] = (0, import_react.useState)(0);
+	const [visibility, setVisibility] = (0, import_react.useState)(privacySettings.defaultVisibility);
+	const [allowReplies, setAllowReplies] = (0, import_react.useState)(privacySettings.allowReplies);
+	const [toolMode, setToolMode] = (0, import_react.useState)("none");
+	const [draftText, setDraftText] = (0, import_react.useState)("");
+	const [draftTextColor, setDraftTextColor] = (0, import_react.useState)("#FFFFFF");
+	const [draftTextBg, setDraftTextBg] = (0, import_react.useState)("gradient");
+	const [draftFontSize, setDraftFontSize] = (0, import_react.useState)(24);
+	const [cameraActive, setCameraActive] = (0, import_react.useState)(false);
+	const [cameraFacing, setCameraFacing] = (0, import_react.useState)("environment");
+	const [recordingVideo, setRecordingVideo] = (0, import_react.useState)(false);
+	const [recordSeconds, setRecordSeconds] = (0, import_react.useState)(0);
+	const [publishing, setPublishing] = (0, import_react.useState)(false);
+	const [uploadProgress, setUploadProgress] = (0, import_react.useState)(0);
+	const [uploadStatusText, setUploadStatusText] = (0, import_react.useState)("");
+	const [error, setError] = (0, import_react.useState)(null);
+	const fileInputRef = (0, import_react.useRef)(null);
+	const nativeCameraRef = (0, import_react.useRef)(null);
+	const stageRef = (0, import_react.useRef)(null);
+	const videoPreviewRef = (0, import_react.useRef)(null);
+	const mediaStreamRef = (0, import_react.useRef)(null);
+	const mediaRecorderRef = (0, import_react.useRef)(null);
+	const recordedChunksRef = (0, import_react.useRef)([]);
+	const recordTimerRef = (0, import_react.useRef)(null);
+	const draggingRef = (0, import_react.useRef)(null);
+	const stopCamera = () => {
+		if (recordTimerRef.current !== null) {
+			window.clearInterval(recordTimerRef.current);
+			recordTimerRef.current = null;
+		}
+		if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") try {
+			mediaRecorderRef.current.stop();
+		} catch {}
+		mediaRecorderRef.current = null;
+		setRecordingVideo(false);
+		setRecordSeconds(0);
+		if (mediaStreamRef.current) {
+			mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+			mediaStreamRef.current = null;
+		}
+		setCameraActive(false);
+	};
+	(0, import_react.useEffect)(() => {
+		if (!isOpen) {
+			stopCamera();
+			setSlides((prev) => {
+				prev.forEach((s) => URL.revokeObjectURL(s.previewUrl));
+				return [];
+			});
+			setActiveSlideIdx(0);
+			setToolMode("none");
+			setError(null);
+			setPublishing(false);
+			setUploadProgress(0);
+			setUploadStatusText("");
+			return;
+		}
+		setVisibility(privacySettings.defaultVisibility);
+		setAllowReplies(privacySettings.allowReplies);
+	}, [
+		isOpen,
+		privacySettings.defaultVisibility,
+		privacySettings.allowReplies
+	]);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			stopCamera();
+		};
+	}, []);
+	const addFileAsSlide = (file) => {
+		const check = validateStoryMediaFile(file);
+		if (!check.ok) {
+			setError(check.error);
+			return;
+		}
+		setError(null);
+		const previewUrl = URL.createObjectURL(file);
+		const slide = {
+			localId: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+			file,
+			previewUrl,
+			mediaType: check.mediaType,
+			durationSeconds: check.mediaType === "video" ? 15 : 5,
+			hasAudio: check.mediaType === "video",
+			caption: "",
+			textOverlays: [],
+			stickers: []
+		};
+		setSlides((prev) => {
+			const next = [...prev, slide].slice(0, 10);
+			setActiveSlideIdx(next.length - 1);
+			return next;
+		});
+	};
+	const handleFilesSelected = (e) => {
+		Array.from(e.target.files || []).forEach((f) => addFileAsSlide(f));
+		e.target.value = "";
+	};
+	const startLiveCamera = async (facing = cameraFacing) => {
+		setError(null);
+		if (!navigator.mediaDevices?.getUserMedia) {
+			nativeCameraRef.current?.click();
+			return;
+		}
+		try {
+			stopCamera();
+			const stream = await navigator.mediaDevices.getUserMedia({
+				video: { facingMode: facing },
+				audio: true
+			});
+			mediaStreamRef.current = stream;
+			setCameraFacing(facing);
+			setCameraActive(true);
+			requestAnimationFrame(() => {
+				if (videoPreviewRef.current) {
+					videoPreviewRef.current.srcObject = stream;
+					videoPreviewRef.current.play().catch(() => {});
+				}
+			});
+		} catch {
+			nativeCameraRef.current?.click();
+		}
+	};
+	const capturePhoto = () => {
+		const videoEl = videoPreviewRef.current;
+		if (!videoEl || !videoEl.videoWidth) return;
+		const canvas = document.createElement("canvas");
+		canvas.width = videoEl.videoWidth;
+		canvas.height = videoEl.videoHeight;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+		if (cameraFacing === "user") {
+			ctx.translate(canvas.width, 0);
+			ctx.scale(-1, 1);
+		}
+		ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+		canvas.toBlob((blob) => {
+			if (!blob) return;
+			const file = new File([blob], `story_${Date.now()}.jpg`, { type: "image/jpeg" });
+			stopCamera();
+			addFileAsSlide(file);
+		}, "image/jpeg", .92);
+	};
+	const toggleVideoRecording = () => {
+		if (recordingVideo) {
+			mediaRecorderRef.current?.stop();
+			if (recordTimerRef.current !== null) {
+				window.clearInterval(recordTimerRef.current);
+				recordTimerRef.current = null;
+			}
+			setRecordingVideo(false);
+			return;
+		}
+		const stream = mediaStreamRef.current;
+		if (!stream || typeof MediaRecorder === "undefined") {
+			setError("Video recording is not supported on this browser. Please upload a video from your gallery.");
+			return;
+		}
+		recordedChunksRef.current = [];
+		const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus") ? "video/webm" : MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "";
+		const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : void 0);
+		mediaRecorderRef.current = recorder;
+		recorder.ondataavailable = (ev) => {
+			if (ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+		};
+		recorder.onstop = () => {
+			const resolvedMime = mimeType || "video/webm";
+			const ext = resolvedMime.includes("mp4") ? "mp4" : "webm";
+			const blob = new Blob(recordedChunksRef.current, { type: resolvedMime });
+			if (blob.size > 0) {
+				const file = new File([blob], `story_${Date.now()}.${ext}`, { type: resolvedMime });
+				stopCamera();
+				addFileAsSlide(file);
+			}
+		};
+		recorder.start();
+		setRecordingVideo(true);
+		setRecordSeconds(0);
+		recordTimerRef.current = window.setInterval(() => {
+			setRecordSeconds((sec) => {
+				if (sec + 1 >= 60) {
+					recorder.stop();
+					if (recordTimerRef.current !== null) window.clearInterval(recordTimerRef.current);
+					setRecordingVideo(false);
+					return 60;
+				}
+				return sec + 1;
+			});
+		}, 1e3);
+	};
+	const activeSlide = slides[activeSlideIdx] || null;
+	const updateActiveSlide = (updater) => {
+		setSlides((prev) => prev.map((s, idx) => idx === activeSlideIdx ? updater(s) : s));
+	};
+	const handleAddTextOverlay = () => {
+		if (!activeSlide || !draftText.trim()) return;
+		if (activeSlide.textOverlays.length >= 15) {
+			setError(`Maximum 15 text overlays per story.`);
+			return;
+		}
+		const overlay = {
+			id: `txt_${Date.now()}`,
+			text: draftText.trim().slice(0, 180),
+			color: draftTextColor,
+			bgStyle: draftTextBg,
+			x: 50,
+			y: 42,
+			scale: 1,
+			rotation: 0,
+			fontSize: draftFontSize
+		};
+		updateActiveSlide((s) => ({
+			...s,
+			textOverlays: [...s.textOverlays, overlay]
+		}));
+		setDraftText("");
+		setToolMode("none");
+	};
+	const handleAddSticker = (content, kind) => {
+		if (!activeSlide) return;
+		if (activeSlide.stickers.length >= 20) {
+			setError(`Maximum 20 stickers per story.`);
+			return;
+		}
+		const sticker = {
+			id: `stk_${Date.now()}_${Math.random().toString(36).slice(2, 4)}`,
+			content,
+			kind,
+			x: 50,
+			y: 55,
+			scale: 1,
+			rotation: 0
+		};
+		updateActiveSlide((s) => ({
+			...s,
+			stickers: [...s.stickers, sticker]
+		}));
+		setToolMode("none");
+	};
+	const handleStagePointerMove = (e) => {
+		if (!draggingRef.current || !stageRef.current) return;
+		const rect = stageRef.current.getBoundingClientRect();
+		const x = Math.min(92, Math.max(8, (e.clientX - rect.left) / rect.width * 100));
+		const y = Math.min(88, Math.max(12, (e.clientY - rect.top) / rect.height * 100));
+		const { kind, id } = draggingRef.current;
+		updateActiveSlide((s) => kind === "text" ? {
+			...s,
+			textOverlays: s.textOverlays.map((o) => o.id === id ? {
+				...o,
+				x,
+				y
+			} : o)
+		} : {
+			...s,
+			stickers: s.stickers.map((st) => st.id === id ? {
+				...st,
+				x,
+				y
+			} : st)
+		});
+	};
+	const handlePublish = async () => {
+		if (slides.length === 0) return;
+		if (visibility === "close_friends" && privacySettings.closeFriendsIds.length === 0) {
+			setError("Add at least one person to your Close Friends list in Story Privacy first.");
+			return;
+		}
+		setPublishing(true);
+		setError(null);
+		const created = [];
+		try {
+			for (let i = 0; i < slides.length; i++) {
+				const slide = slides[i];
+				const storyId = `story_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+				setUploadStatusText(`Uploading ${i + 1} of ${slides.length}...`);
+				setUploadProgress(0);
+				const uploaded = await uploadStoryMedia({
+					file: slide.file,
+					storyId,
+					onProgress: (pct) => setUploadProgress(pct)
+				});
+				setUploadStatusText(`Publishing ${i + 1} of ${slides.length}...`);
+				const story = await createStory({
+					storyId,
+					ownerId: currentUser.uid,
+					channelId: currentUser.channelId,
+					authorName: currentUser.displayName,
+					authorHandle: currentUser.handle,
+					authorAvatar: currentUser.photoURL,
+					authorVerified: Boolean(currentUser.verified),
+					mediaType: uploaded.mediaType,
+					mediaUrl: uploaded.downloadUrl,
+					storagePath: uploaded.storagePath,
+					caption: slide.caption,
+					textOverlays: slide.textOverlays,
+					stickers: slide.stickers,
+					durationSeconds: slide.durationSeconds,
+					hasAudio: slide.hasAudio,
+					visibility,
+					allowReplies,
+					closeFriendsIds: privacySettings.closeFriendsIds,
+					hiddenFromIds: privacySettings.hiddenFromIds
+				});
+				created.push(story);
+				if (i < slides.length - 1) await new Promise((r) => setTimeout(r, 2600));
+			}
+			onPublished(created);
+			onClose();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to publish story.");
+		} finally {
+			setPublishing(false);
+			setUploadStatusText("");
+		}
+	};
+	if (!isOpen) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": "Create Story",
+		className: "fixed inset-0 z-[130] bg-black/90 flex items-center justify-center sm:p-4",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "relative w-full h-full sm:h-[92vh] sm:max-w-[440px] sm:rounded-3xl bg-[#080D1C] text-white overflow-hidden flex flex-col shadow-2xl border border-white/10",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					ref: fileInputRef,
+					type: "file",
+					multiple: true,
+					accept: "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,video/x-m4v",
+					className: "hidden",
+					onChange: handleFilesSelected
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					ref: nativeCameraRef,
+					type: "file",
+					accept: "image/*,video/*",
+					capture: "environment",
+					className: "hidden",
+					onChange: handleFilesSelected
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between px-3 py-3 pt-safe border-b border-white/10 z-20 bg-[#080D1C]/90 backdrop-blur-md",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onClose,
+							"aria-label": "Close story creator",
+							className: "h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-5 w-5" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-sm font-bold",
+							children: cameraActive ? "Camera" : activeSlide ? "Edit Story" : "Create Story"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5",
+							children: [activeSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setToolMode(toolMode === "text" ? "none" : "text"),
+								"aria-label": "Add text",
+								className: `h-9 w-9 rounded-full flex items-center justify-center cursor-pointer ${toolMode === "text" ? "bg-[#155EEF]" : "bg-white/10 hover:bg-white/20"}`,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Type, { className: "h-4 w-4" })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setToolMode(toolMode === "sticker" ? "none" : "sticker"),
+								"aria-label": "Add emoji or sticker",
+								className: `h-9 w-9 rounded-full flex items-center justify-center cursor-pointer ${toolMode === "sticker" ? "bg-[#713BFF]" : "bg-white/10 hover:bg-white/20"}`,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smile, { className: "h-4 w-4" })
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: onOpenPrivacy,
+								"aria-label": "Story privacy settings",
+								className: "h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4" })
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					ref: stageRef,
+					onPointerMove: handleStagePointerMove,
+					onPointerUp: () => {
+						draggingRef.current = null;
+					},
+					className: "relative flex-1 bg-black flex items-center justify-center overflow-hidden touch-none",
+					children: [
+						cameraActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "relative w-full h-full",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+									ref: videoPreviewRef,
+									autoPlay: true,
+									playsInline: true,
+									muted: true,
+									className: `w-full h-full object-cover ${cameraFacing === "user" ? "scale-x-[-1]" : ""}`
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "absolute bottom-6 left-0 right-0 flex items-center justify-center gap-6",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => void startLiveCamera(cameraFacing === "user" ? "environment" : "user"),
+											"aria-label": "Switch camera",
+											className: "h-12 w-12 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center cursor-pointer",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "h-5 w-5" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: capturePhoto,
+											"aria-label": "Take photo",
+											className: "h-16 w-16 rounded-full border-4 border-white bg-white/25 hover:bg-white/40 flex items-center justify-center cursor-pointer",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-6 w-6 text-white" })
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: toggleVideoRecording,
+											"aria-label": recordingVideo ? "Stop recording" : "Record video",
+											className: `h-12 w-12 rounded-full flex items-center justify-center cursor-pointer ${recordingVideo ? "bg-rose-600 animate-pulse" : "bg-black/50 backdrop-blur-md"}`,
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-5 w-5 text-white" })
+										})
+									]
+								}),
+								recordingVideo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold",
+									children: [
+										"REC ",
+										recordSeconds,
+										"s / ",
+										60,
+										"s"
+									]
+								})
+							]
+						}) : activeSlide ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							activeSlide.mediaType === "video" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+								src: activeSlide.previewUrl,
+								playsInline: true,
+								autoPlay: true,
+								loop: true,
+								muted: true,
+								onLoadedMetadata: (e) => {
+									const d = e.currentTarget.duration;
+									if (Number.isFinite(d) && d > 0) updateActiveSlide((s) => ({
+										...s,
+										durationSeconds: Math.min(60, Math.max(3, Math.round(d)))
+									}));
+								},
+								className: "w-full h-full object-cover"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src: activeSlide.previewUrl,
+								alt: "Story preview",
+								draggable: false,
+								className: "w-full h-full object-cover"
+							}),
+							activeSlide.textOverlays.map((overlay) => {
+								const bgClass = overlay.bgStyle === "solid" ? "bg-black/80 px-3 py-1.5 rounded-xl" : overlay.bgStyle === "translucent" ? "bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-xl" : overlay.bgStyle === "gradient" ? "bg-gradient-to-r from-[#155EEF] to-[#713BFF] px-3 py-1.5 rounded-xl" : "drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]";
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									onPointerDown: (e) => {
+										e.stopPropagation();
+										draggingRef.current = {
+											kind: "text",
+											id: overlay.id
+										};
+									},
+									className: `absolute cursor-grab active:cursor-grabbing max-w-[85%] text-center font-bold break-words group ${bgClass}`,
+									style: {
+										left: `${overlay.x}%`,
+										top: `${overlay.y}%`,
+										color: overlay.color,
+										fontSize: `${overlay.fontSize}px`,
+										transform: `translate(-50%, -50%) scale(${overlay.scale}) rotate(${overlay.rotation}deg)`
+									},
+									children: [overlay.text, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											updateActiveSlide((s) => ({
+												...s,
+												textOverlays: s.textOverlays.filter((o) => o.id !== overlay.id)
+											}));
+										},
+										"aria-label": "Remove text",
+										className: "ml-1.5 inline-flex h-5 w-5 rounded-full bg-black/75 text-white items-center justify-center text-[10px] align-middle cursor-pointer",
+										children: "×"
+									})]
+								}, overlay.id);
+							}),
+							activeSlide.stickers.map((sticker) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								onPointerDown: (e) => {
+									e.stopPropagation();
+									draggingRef.current = {
+										kind: "sticker",
+										id: sticker.id
+									};
+								},
+								className: `absolute cursor-grab active:cursor-grabbing select-none flex items-center gap-1 ${sticker.kind === "badge" ? "rounded-full bg-white/95 text-[#080D1C] px-3.5 py-1.5 text-sm font-extrabold shadow-xl" : "text-4xl drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"}`,
+								style: {
+									left: `${sticker.x}%`,
+									top: `${sticker.y}%`,
+									transform: `translate(-50%, -50%) scale(${sticker.scale}) rotate(${sticker.rotation}deg)`
+								},
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: sticker.content }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: (e) => {
+										e.stopPropagation();
+										updateActiveSlide((s) => ({
+											...s,
+											stickers: s.stickers.filter((st) => st.id !== sticker.id)
+										}));
+									},
+									"aria-label": "Remove sticker",
+									className: "h-5 w-5 rounded-full bg-black/75 text-white flex items-center justify-center text-[10px] cursor-pointer",
+									children: "×"
+								})]
+							}, sticker.id))
+						] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-6 text-center space-y-5 max-w-xs",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "mx-auto h-16 w-16 rounded-2xl bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] flex items-center justify-center shadow-xl",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-8 w-8 text-white" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+										className: "text-lg font-bold",
+										children: "Share a 24-hour Story"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs text-white/70 leading-relaxed",
+										children: "Upload photos (up to 10 MB) or videos (up to 50 MB), add text & stickers, and control exactly who can view."
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-2 gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => void startLiveCamera(),
+										className: "h-12 rounded-2xl bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-4 w-4" }), "Camera"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => fileInputRef.current?.click(),
+										className: "h-12 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImagePlus, { className: "h-4 w-4" }), "Gallery"]
+									})]
+								})
+							]
+						}),
+						toolMode === "text" && activeSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "absolute inset-x-0 bottom-0 z-30 bg-[#080D1C]/95 backdrop-blur-lg p-4 border-t border-white/10 space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									autoFocus: true,
+									value: draftText,
+									onChange: (e) => setDraftText(e.target.value.slice(0, 180)),
+									placeholder: "Type overlay text...",
+									className: "w-full h-11 rounded-xl bg-white/10 border border-white/20 px-3.5 text-sm text-white placeholder:text-white/50 focus:outline-none focus:border-[#00CFE8]"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center gap-2 overflow-x-auto no-scrollbar",
+									children: TEXT_COLORS.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setDraftTextColor(c),
+										className: `h-7 w-7 rounded-full shrink-0 border-2 cursor-pointer ${draftTextColor === c ? "border-[#00CFE8] scale-110" : "border-white/30"}`,
+										style: { backgroundColor: c },
+										"aria-label": `Color ${c}`
+									}, c))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex gap-1.5",
+										children: [
+											"none",
+											"solid",
+											"translucent",
+											"gradient"
+										].map((bg) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setDraftTextBg(bg),
+											className: `px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize cursor-pointer ${draftTextBg === bg ? "bg-white text-[#080D1C]" : "bg-white/10 text-white/80"}`,
+											children: bg
+										}, bg))
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "range",
+										min: 16,
+										max: 40,
+										value: draftFontSize,
+										onChange: (e) => setDraftFontSize(Number(e.target.value)),
+										className: "w-20",
+										"aria-label": "Text size"
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex justify-end gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setToolMode("none"),
+										className: "h-9 px-3 rounded-full text-xs text-white/75 cursor-pointer",
+										children: "Cancel"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: handleAddTextOverlay,
+										disabled: !draftText.trim(),
+										className: "h-9 px-4 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-xs font-bold disabled:opacity-50 cursor-pointer",
+										children: "Add Text"
+									})]
+								})
+							]
+						}),
+						toolMode === "sticker" && activeSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "absolute inset-x-0 bottom-0 z-30 bg-[#080D1C]/95 backdrop-blur-lg p-4 border-t border-white/10 space-y-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex flex-wrap gap-2",
+								children: STORY_STICKER_BADGES.map((badge) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => handleAddSticker(badge, "badge"),
+									className: "rounded-full bg-white text-[#080D1C] px-3 py-1.5 text-xs font-bold cursor-pointer hover:scale-105 transition",
+									children: badge
+								}, badge))
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "grid grid-cols-6 gap-2",
+								children: QUICK_EMOJIS.map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => handleAddSticker(em, "emoji"),
+									className: "h-10 rounded-xl bg-white/10 hover:bg-white/20 text-2xl flex items-center justify-center cursor-pointer",
+									children: em
+								}, em))
+							})]
+						}),
+						publishing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-sm font-bold",
+									children: uploadStatusText || "Publishing story..."
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "w-56 h-2 rounded-full bg-white/20 overflow-hidden",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "h-full bg-gradient-to-r from-[#155EEF] via-[#713BFF] to-[#00CFE8] transition-all",
+										style: { width: `${uploadProgress}%` }
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-xs text-white/70",
+									children: [uploadProgress, "%"]
+								})
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "px-3 py-3 pb-safe border-t border-white/10 bg-[#080D1C] space-y-2.5 z-20",
+					children: [error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-[11px] font-medium text-rose-300",
+						children: error
+					}), activeSlide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2 overflow-x-auto no-scrollbar",
+							children: [slides.map((s, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "relative shrink-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => setActiveSlideIdx(idx),
+									className: `h-11 w-9 rounded-lg overflow-hidden border-2 cursor-pointer ${idx === activeSlideIdx ? "border-[#00CFE8]" : "border-white/20 opacity-75"}`,
+									children: s.mediaType === "video" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+										src: s.previewUrl,
+										muted: true,
+										className: "h-full w-full object-cover"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+										src: s.previewUrl,
+										alt: "",
+										className: "h-full w-full object-cover"
+									})
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => {
+										URL.revokeObjectURL(s.previewUrl);
+										setSlides((prev) => {
+											const next = prev.filter((_, i) => i !== idx);
+											setActiveSlideIdx((cur) => Math.max(0, Math.min(cur, next.length - 1)));
+											return next;
+										});
+									},
+									"aria-label": "Remove slide",
+									className: "absolute -top-1 -right-1 h-4 w-4 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "h-2.5 w-2.5" })
+								})]
+							}, s.localId)), slides.length < 10 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => fileInputRef.current?.click(),
+								"aria-label": "Add another slide",
+								className: "h-11 w-9 rounded-lg border border-dashed border-white/30 bg-white/5 hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "h-4 w-4" })
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+							type: "text",
+							value: activeSlide.caption,
+							onChange: (e) => updateActiveSlide((s) => ({
+								...s,
+								caption: e.target.value.slice(0, 500)
+							})),
+							placeholder: "Add a caption...",
+							className: "w-full h-10 rounded-full bg-white/10 border border-white/15 px-4 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#00CFE8]"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-1 overflow-x-auto no-scrollbar",
+								children: [
+									{
+										v: "public",
+										label: "Public",
+										icon: Globe
+									},
+									{
+										v: "followers",
+										label: "Followers",
+										icon: Users
+									},
+									{
+										v: "close_friends",
+										label: "Close",
+										icon: Star
+									},
+									{
+										v: "private",
+										label: "Only Me",
+										icon: Lock
+									}
+								].map(({ v, label, icon: Icon }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => setVisibility(v),
+									className: `h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer transition ${visibility === v ? v === "close_friends" ? "bg-emerald-500 text-white" : "bg-white text-[#080D1C]" : "bg-white/10 text-white/80 hover:bg-white/20"}`,
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "h-3 w-3" }),
+										label,
+										visibility === v && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-3 w-3" })
+									]
+								}, v))
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: handlePublish,
+								disabled: publishing,
+								className: "h-10 px-4 rounded-full bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer shadow-lg",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "h-3.5 w-3.5" }),
+									"Share ",
+									slides.length > 1 ? `(${slides.length})` : ""
+								]
+							})]
+						})
+					] })]
+				})
+			]
+		})
+	});
+};
+// src/components/stories/StoryPrivacyModal.tsx
+var VISIBILITY_OPTIONS = [
+	{
+		value: "public",
+		label: "Public",
+		desc: "Anyone on VIO Streaming (except blocked or hidden users).",
+		icon: Globe
+	},
+	{
+		value: "followers",
+		label: "Followers",
+		desc: "Only accounts following your channel can view your stories.",
+		icon: Users
+	},
+	{
+		value: "close_friends",
+		label: "Close Friends",
+		desc: "Only people on your private Close Friends list. Nobody else can see the list.",
+		icon: Star
+	},
+	{
+		value: "private",
+		label: "Only Me",
+		desc: "Completely private. Visible only to your account.",
+		icon: Lock
+	}
+];
+var REPLY_OPTIONS = [
+	{
+		value: "everyone",
+		label: "Everyone who can view"
+	},
+	{
+		value: "followers",
+		label: "Followers only"
+	},
+	{
+		value: "off",
+		label: "Off"
+	}
+];
+var StoryPrivacyModal = ({ isOpen, onClose, currentUserId, settings, channels, onSave }) => {
+	const [defaultVisibility, setDefaultVisibility] = (0, import_react.useState)(settings.defaultVisibility);
+	const [allowReplies, setAllowReplies] = (0, import_react.useState)(settings.allowReplies);
+	const [closeFriendsIds, setCloseFriendsIds] = (0, import_react.useState)(settings.closeFriendsIds);
+	const [hiddenFromIds, setHiddenFromIds] = (0, import_react.useState)(settings.hiddenFromIds);
+	const [activeTab, setActiveTab] = (0, import_react.useState)("general");
+	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
+	const [saving, setSaving] = (0, import_react.useState)(false);
+	const [error, setError] = (0, import_react.useState)(null);
+	import_react.useEffect(() => {
+		if (!isOpen) return;
+		setDefaultVisibility(settings.defaultVisibility);
+		setAllowReplies(settings.allowReplies);
+		setCloseFriendsIds(settings.closeFriendsIds);
+		setHiddenFromIds(settings.hiddenFromIds);
+		setError(null);
+		setSearchQuery("");
+	}, [isOpen, settings]);
+	const userOptions = (0, import_react.useMemo)(() => {
+		const seen = /* @__PURE__ */ new Set();
+		const list = [];
+		for (const ch of Object.values(channels)) {
+			const uid = ch.ownerId || (ch.id.startsWith("channel-") ? ch.id.slice(8) : "");
+			if (!uid || uid === currentUserId || seen.has(uid)) continue;
+			seen.add(uid);
+			list.push({
+				uid,
+				name: ch.name || "Creator",
+				handle: ch.handle || "",
+				avatar: ch.avatar || "/assets/defaults/default-avatar.svg"
+			});
+		}
+		const q = searchQuery.trim().toLowerCase();
+		return list.filter((u) => !q || u.name.toLowerCase().includes(q) || u.handle.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+	}, [
+		channels,
+		currentUserId,
+		searchQuery
+	]);
+	if (!isOpen) return null;
+	const toggleUid = (list, setter, uid) => {
+		if (list.includes(uid)) setter(list.filter((id) => id !== uid));
+		else if (list.length < 500) setter([...list, uid]);
+	};
+	const handleSave = async () => {
+		setSaving(true);
+		setError(null);
+		try {
+			await onSave({
+				defaultVisibility,
+				allowReplies,
+				closeFriendsIds,
+				hiddenFromIds
+			});
+			onClose();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Could not save story privacy settings.");
+		} finally {
+			setSaving(false);
+		}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": "Story Privacy Settings",
+		className: "fixed inset-0 z-[120] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4",
+		onClick: onClose,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink)] shadow-2xl overflow-hidden",
+			onClick: (e) => e.stopPropagation(),
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between px-4 py-3.5 border-b border-[var(--border-subtle)]",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "h-8 w-8 rounded-full bg-gradient-to-br from-[#155EEF] to-[#713BFF] text-white flex items-center justify-center",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Shield, { className: "h-4 w-4" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+							className: "text-sm font-bold leading-tight",
+							children: "Story Privacy"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-[var(--ink-medium)]",
+							children: "Enforced on the backend via Firestore Security Rules"
+						})] })]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						"aria-label": "Close privacy settings",
+						className: "h-9 w-9 rounded-full flex items-center justify-center hover:bg-[var(--card-hover)] text-[var(--ink-medium)] cursor-pointer",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$1, { className: "h-4.5 w-4.5" })
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "grid grid-cols-3 border-b border-[var(--border-subtle)] px-2 pt-1.5 gap-1",
+					children: [
+						{
+							id: "general",
+							label: "Controls"
+						},
+						{
+							id: "close_friends",
+							label: `Close Friends (${closeFriendsIds.length})`
+						},
+						{
+							id: "hidden",
+							label: `Hide From (${hiddenFromIds.length})`
+						}
+					].map((tab) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setActiveTab(tab.id),
+						className: `py-2 px-1 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer truncate ${activeTab === tab.id ? "border-[#155EEF] text-[#155EEF] dark:text-[#00CFE8] dark:border-[#00CFE8]" : "border-transparent text-[var(--ink-medium)] hover:text-[var(--ink)]"}`,
+						children: tab.label
+					}, tab.id))
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex-1 overflow-y-auto p-4 space-y-5",
+					children: [
+						activeTab === "general" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)]",
+									children: "Default Visibility"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "space-y-2",
+									children: VISIBILITY_OPTIONS.map((opt) => {
+										const Icon = opt.icon;
+										const active = defaultVisibility === opt.value;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => setDefaultVisibility(opt.value),
+											className: `w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer ${active ? "border-[#155EEF] bg-[#155EEF]/8 dark:border-[#00CFE8] dark:bg-[#00CFE8]/10" : "border-[var(--border-subtle)] bg-[var(--surface)] hover:bg-[var(--card-hover)]"}`,
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: `mt-0.5 h-8 w-8 shrink-0 rounded-full flex items-center justify-center ${opt.value === "close_friends" ? "bg-emerald-500/15 text-emerald-500" : "bg-[var(--card-hover)] text-[var(--ink)]"}`,
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { className: "h-4 w-4" })
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "min-w-0 flex-1",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-sm font-semibold",
+														children: opt.label
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-[var(--ink-medium)] leading-snug mt-0.5",
+														children: opt.desc
+													})]
+												}),
+												active && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "h-4.5 w-4.5 shrink-0 text-[#155EEF] dark:text-[#00CFE8] mt-1" })
+											]
+										}, opt.value);
+									})
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+									className: "text-xs font-bold uppercase tracking-wider text-[var(--ink-medium)] flex items-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "h-3.5 w-3.5" }), "Allow Replies"]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
+									children: REPLY_OPTIONS.map((opt) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setAllowReplies(opt.value),
+										className: `px-3 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${allowReplies === opt.value ? "border-[#155EEF] bg-gradient-to-r from-[#155EEF] to-[#713BFF] text-white" : "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--card-hover)]"}`,
+										children: opt.label
+									}, opt.value))
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-3 text-[11px] text-[var(--ink-medium)] space-y-1 leading-relaxed",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-[var(--ink)]",
+									children: "Blocked users:"
+								}), " Anyone you block (or who blocks you) in Direct Messages is automatically blocked from viewing, reacting to, or replying to your stories."] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: "text-[var(--ink)]",
+									children: "24-hour expiration:"
+								}), " Stories expire strictly 24 hours after posting and stop being readable by other accounts immediately after expiration."] })]
+							})
+						] }),
+						(activeTab === "close_friends" || activeTab === "hidden") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[var(--ink-medium)]",
+									children: activeTab === "close_friends" ? "Select people allowed to view your Close Friends stories. This list is strictly private to your account." : "Select accounts that will be blocked from viewing any of your new stories. They are never notified."
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "relative",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "h-4 w-4 text-[var(--ink-medium)] absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										value: searchQuery,
+										onChange: (e) => setSearchQuery(e.target.value),
+										placeholder: "Search creators...",
+										className: "w-full h-10 pl-9 pr-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-medium)] focus:outline-none focus:border-[#155EEF]"
+									})]
+								}),
+								userOptions.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "py-8 text-center text-xs text-[var(--ink-medium)]",
+									children: "No matching creators found."
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "space-y-1.5",
+									children: userOptions.map((u) => {
+										const isClose = activeTab === "close_friends";
+										const selected = isClose ? closeFriendsIds.includes(u.uid) : hiddenFromIds.includes(u.uid);
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => toggleUid(isClose ? closeFriendsIds : hiddenFromIds, isClose ? setCloseFriendsIds : setHiddenFromIds, u.uid),
+											className: "w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: u.avatar,
+													alt: u.name,
+													referrerPolicy: "no-referrer",
+													className: "h-10 w-10 rounded-full object-cover bg-[var(--surface)]"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "min-w-0 flex-1 text-left",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-sm font-semibold truncate",
+														children: u.name
+													}), u.handle && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "text-[11px] text-[var(--ink-medium)] truncate",
+														children: u.handle
+													})]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: `h-7 w-7 rounded-full flex items-center justify-center border transition-colors ${selected ? isClose ? "bg-emerald-500 border-emerald-500 text-white" : "bg-rose-500 border-rose-500 text-white" : "border-[var(--border-strong)] text-transparent"}`,
+													children: isClose ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "h-3.5 w-3.5 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EyeOff, { className: "h-3.5 w-3.5" })
+												})
+											]
+										}, u.uid);
+									})
+								})
+							]
+						}),
+						error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs font-medium text-rose-500",
+							children: error
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-end gap-2.5 px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--surface)]",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: onClose,
+						className: "h-10 px-4 rounded-full text-xs font-semibold text-[var(--ink-medium)] hover:bg-[var(--card-hover)] cursor-pointer",
+						children: "Cancel"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: handleSave,
+						disabled: saving,
+						className: "h-10 px-5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#155EEF] to-[#713BFF] hover:brightness-110 disabled:opacity-60 cursor-pointer",
+						children: saving ? "Saving..." : "Save Privacy"
+					})]
+				})
+			]
+		})
+	});
+};
 // src/App.tsx
 var DEFAULT_FILTERS = {
 	brightness: 100,
@@ -133174,6 +135948,13 @@ function MainApp() {
 	const dmBlockedUserIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const dmMyPresenceRef = (0, import_react.useRef)(null);
 	const currentPageRef = (0, import_react.useRef)(currentPage);
+	const [storyAuthors, setStoryAuthors] = (0, import_react.useState)([]);
+	const [storyItemsByAuthor, setStoryItemsByAuthor] = (0, import_react.useState)({});
+	const [storySeenIds, setStorySeenIds] = (0, import_react.useState)(/* @__PURE__ */ new Set());
+	const [storyPrivacy, setStoryPrivacy] = (0, import_react.useState)(() => createDefaultStoryPrivacy(""));
+	const [isStoryCreatorOpen, setIsStoryCreatorOpen] = (0, import_react.useState)(false);
+	const [isStoryPrivacyOpen, setIsStoryPrivacyOpen] = (0, import_react.useState)(false);
+	const [storyViewerGroupIdx, setStoryViewerGroupIdx] = (0, import_react.useState)(null);
 	(0, import_react.useEffect)(() => {
 		playVioAppOpeningOnce();
 	}, []);
@@ -133194,6 +135975,142 @@ function MainApp() {
 		avatar: userProfile?.photoURL || currentUser.photoURL || "",
 		verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified)
 	} : null;
+	(0, import_react.useEffect)(() => {
+		const uid = currentUser?.uid || null;
+		if (uid && auth.currentUser?.uid === uid) {
+			fetchStoryPrivacy(uid).then((prefs) => setStoryPrivacy(prefs)).catch(() => setStoryPrivacy(createDefaultStoryPrivacy(uid)));
+			fetchMySeenStoryIds(uid).then((ids) => setStorySeenIds(ids)).catch(() => {});
+			cleanupExpiredOwnStories(uid).catch(() => {});
+			fetchAuthorizedStoriesForAuthor(uid, uid).then((ownStories) => {
+				setStoryItemsByAuthor((prev) => ({
+					...prev,
+					[uid]: ownStories
+				}));
+			}).catch(() => {});
+		} else {
+			setStoryPrivacy(createDefaultStoryPrivacy(""));
+			setStorySeenIds(/* @__PURE__ */ new Set());
+		}
+		const unsubAuthors = subscribeActiveStoryAuthors((authors) => {
+			setStoryAuthors(authors);
+		}, () => {
+			setStoryAuthors([]);
+		});
+		return () => {
+			unsubAuthors();
+		};
+	}, [currentUser?.uid]);
+	(0, import_react.useEffect)(() => {
+		let active = true;
+		const uid = currentUser?.uid || null;
+		const visibleAuthors = storyAuthors.filter((a) => a.ownerId === uid || !dmBlockedUserIds.has(a.ownerId));
+		if (visibleAuthors.length === 0) return;
+		Promise.all(visibleAuthors.slice(0, 20).map(async (author) => {
+			const items = await fetchAuthorizedStoriesForAuthor(author.ownerId, uid);
+			return [author.ownerId, items];
+		})).then((entries) => {
+			if (!active) return;
+			setStoryItemsByAuthor((prev) => {
+				const next = { ...prev };
+				for (const [ownerId, items] of entries) next[ownerId] = items;
+				return next;
+			});
+		});
+		return () => {
+			active = false;
+		};
+	}, [
+		storyAuthors,
+		currentUser?.uid,
+		dmBlockedUserIds
+	]);
+	const { ownStoryGroup, otherStoryGroups, allStoryGroups } = import_react.useMemo(() => {
+		const now = Date.now();
+		const uid = currentUser?.uid || null;
+		const ownItems = uid ? (storyItemsByAuthor[uid] || []).filter((s) => !isStoryExpired(s, now)) : [];
+		const ownSummaryFromDir = uid ? storyAuthors.find((a) => a.ownerId === uid) : void 0;
+		const ownGroup = uid && ownItems.length > 0 ? {
+			author: ownSummaryFromDir || {
+				ownerId: uid,
+				channelId: `channel-${uid}`,
+				authorName: userProfile?.displayName || currentUser?.displayName || "Your Story",
+				authorHandle: userProfile?.handle || "",
+				authorAvatar: userProfile?.photoURL || currentUser?.photoURL || "",
+				authorVerified: Boolean(channels[`channel-${uid}`]?.verified),
+				latestStoryAt: ownItems[ownItems.length - 1]?.createdAt || now,
+				latestExpiresAt: ownItems[ownItems.length - 1]?.expiresAt || now,
+				storyCount: ownItems.length,
+				hasPublicStory: ownItems.some((s) => s.visibility === "public"),
+				hasFollowersStory: ownItems.some((s) => s.visibility === "followers"),
+				hasCloseFriendsStory: ownItems.some((s) => s.visibility === "close_friends"),
+				updatedAt: now
+			},
+			stories: ownItems,
+			hasUnseen: ownItems.some((s) => !storySeenIds.has(s.id)),
+			isOwn: true
+		} : null;
+		const others = [];
+		for (const author of storyAuthors) {
+			if (uid && author.ownerId === uid) continue;
+			if (dmBlockedUserIds.has(author.ownerId)) continue;
+			const items = (storyItemsByAuthor[author.ownerId] || []).filter((s) => !isStoryExpired(s, now));
+			if (items.length === 0) continue;
+			others.push({
+				author,
+				stories: items,
+				hasUnseen: items.some((s) => !storySeenIds.has(s.id)),
+				isOwn: false
+			});
+		}
+		others.sort((a, b) => {
+			if (a.hasUnseen !== b.hasUnseen) return a.hasUnseen ? -1 : 1;
+			return b.author.latestStoryAt - a.author.latestStoryAt;
+		});
+		return {
+			ownStoryGroup: ownGroup,
+			otherStoryGroups: others,
+			allStoryGroups: ownGroup ? [ownGroup, ...others] : others
+		};
+	}, [
+		currentUser?.uid,
+		currentUser?.displayName,
+		currentUser?.photoURL,
+		userProfile?.displayName,
+		userProfile?.handle,
+		userProfile?.photoURL,
+		channels,
+		storyAuthors,
+		storyItemsByAuthor,
+		storySeenIds,
+		dmBlockedUserIds
+	]);
+	const handleOpenStoryGroup = (group) => {
+		const idx = allStoryGroups.findIndex((g) => g.author.ownerId === group.author.ownerId);
+		if (idx >= 0) setStoryViewerGroupIdx(idx);
+	};
+	const handleSendStoryReplyAsDm = async (story, text) => {
+		if (!currentUser?.uid || !dmCurrentParticipant) return;
+		if (story.ownerId === currentUser.uid || dmBlockedUserIds.has(story.ownerId)) return;
+		try {
+			await sendDmMessage({
+				conversation: await getOrCreateConversation({
+					sender: dmCurrentParticipant,
+					recipient: {
+						uid: story.ownerId,
+						channelId: story.channelId,
+						name: story.authorName,
+						handle: story.authorHandle,
+						avatar: story.authorAvatar,
+						verified: story.authorVerified
+					},
+					isRecipientFollowingSender: false
+				}),
+				senderId: currentUser.uid,
+				type: "text",
+				text: `Replied to your story: ${text}`
+			});
+		} catch {}
+	};
 	const unreadDmCount = currentUser?.uid ? computeTotalUnreadDmCount(dmConversations, currentUser.uid, dmBlockedUserIds) : 0;
 	const callManager = useCallManager({
 		currentUser: dmCurrentParticipant,
@@ -135011,145 +137928,89 @@ function MainApp() {
 										else setSelectedCategory(cat);
 									}
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "px-0 sm:px-6 pt-2.5 sm:pt-5 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto",
-									children: [activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-											className: "text-sm font-semibold text-[var(--ink)]",
-											children: [
-												t("home.resultsFor", "Results for"),
-												" ",
-												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "text-[#155EEF] dark:text-[#00CFE8]",
-													children: [
-														"\"",
-														activeSearchTerm,
-														"\""
-													]
-												})
-											]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-											onClick: () => {
-												setActiveSearchTerm("");
-												setSearchQuery("");
+									className: "px-0 sm:px-6 pt-2 sm:pt-4 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto",
+									children: [
+										!activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoriesBar, {
+											currentUser: currentUser?.uid ? {
+												uid: currentUser.uid,
+												displayName: userProfile?.displayName || currentUser.displayName || "Your Story",
+												photoURL: userProfile?.photoURL || currentUser.photoURL || void 0
+											} : null,
+											ownGroup: ownStoryGroup,
+											groups: otherStoryGroups,
+											onAddStory: () => {
+												if (!currentUser?.uid) {
+													setIsAuthOpen(true);
+													return;
+												}
+												setIsStoryCreatorOpen(true);
 											},
-											className: "text-xs font-semibold text-[var(--ink-medium)] hover:text-[var(--ink)] px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
-											children: t("home.clearSearch", "Clear search")
-										})]
-									}), isLoadingVideos && videos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8 px-4 sm:px-0 py-4",
-										children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "animate-pulse space-y-2.5",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "aspect-video w-full rounded-none sm:rounded-xl bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex gap-3 px-2 sm:px-0",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-9 w-9 shrink-0 rounded-full bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex-1 space-y-2 py-0.5",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3.5 w-5/6 rounded bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3 w-1/2 rounded bg-[var(--ink-faint)]/40" })]
-												})]
-											})]
-										}, idx))
-									}) : filteredVideos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
-										icon: Film$1,
-										title: videos.length === 0 ? t("home.noVideosYet", "No videos uploaded yet") : t("home.noMatchingVideos", "No matching videos found"),
-										description: videos.length === 0 ? t("home.uploadFirstVideo", "Upload your first video or Reel to get started.") : t("home.tryAnother", "Try another search query or category."),
-										actionLabel: videos.length === 0 ? currentUser ? t("nav.upload", "Upload") : t("auth.signIn", "Sign in") : activeSearchTerm ? t("home.clearSearch", "Clear search") : void 0,
-										onAction: videos.length === 0 ? () => {
-											if (!currentUser) setIsAuthOpen(true);
-											else {
-												setCreateTarget("video");
-												setIsCreateOpen(true);
+											onOpenGroup: handleOpenStoryGroup,
+											onOpenPrivacy: () => {
+												if (!currentUser?.uid) {
+													setIsAuthOpen(true);
+													return;
+												}
+												setIsStoryPrivacyOpen(true);
 											}
-										} : activeSearchTerm ? () => {
-											setActiveSearchTerm("");
-											setSearchQuery("");
-										} : void 0
-									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-										topVideos.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
-											children: topVideos.map((video, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: showReelsShelf && index > 0 ? "hidden sm:block" : "",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
-													video,
-													edgeToEdgeMobile: true,
-													channel: channels[video.channelId],
-													onPlay: handlePlayVideo,
-													onSelectChannel: handleSelectChannel,
-													onToggleWatchLater: handleToggleWatchLater,
-													isWatchLater: watchLaterIds.includes(video.id),
-													watchProgress: getWatchProgress(video),
-													playlists,
-													onAddToPlaylist: handleToggleVideoInPlaylist,
-													onCreatePlaylist: handleCreatePlaylist
-												})
-											}, video.id))
-										}) }),
-										showReelsShelf && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-											className: "pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between mb-3 px-3 sm:px-0",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2.5",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm",
-														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4" })
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-														className: "text-[16px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]",
-														children: t("home.shortsAndReels", "Reels")
-													})]
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													onClick: () => {
-														setInitialReelId(void 0);
-														setCurrentPage("reels");
-													},
-													className: "rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold text-[var(--link)] hover:bg-[#155EEF]/10 dark:hover:bg-[#00CFE8]/12 transition-colors cursor-pointer whitespace-nowrap",
-													children: t("home.viewAll", "View all")
-												})]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1 px-3 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
-												children: visibleReels.slice(0, 6).map((reel) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													onClick: () => {
-														setInitialReelId(reel.id);
-														setCurrentPage("reels");
-													},
-													className: "group text-left flex flex-col focus:outline-none w-[44vw] max-w-[184px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer",
-													children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15",
+										}),
+										activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-sm font-semibold text-[var(--ink)]",
+												children: [
+													t("home.resultsFor", "Results for"),
+													" ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-[#155EEF] dark:text-[#00CFE8]",
 														children: [
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-																src: reel.poster || "",
-																alt: reel.title,
-																referrerPolicy: "no-referrer",
-																onError: (e) => {
-																	e.currentTarget.style.display = "none";
-																},
-																className: "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080D1C]/95 via-[#080D1C]/50 to-transparent pointer-events-none" }),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-																className: "absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#080D1C]/55 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity",
-																children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-3.5 w-3.5 fill-white ml-0.5" })
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "absolute bottom-2.5 inset-x-2.5 text-white space-y-0.5",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-																	className: "text-[12.5px] sm:text-[13px] font-semibold leading-[1.28] line-clamp-2 drop-shadow-sm",
-																	children: reel.title
-																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																	className: "block text-[11px] font-medium text-white/80 tabular-nums drop-shadow-xs",
-																	children: formatViewsLocalized(reel.views)
-																})]
-															})
+															"\"",
+															activeSearchTerm,
+															"\""
 														]
 													})
-												}, reel.id))
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												onClick: () => {
+													setActiveSearchTerm("");
+													setSearchQuery("");
+												},
+												className: "text-xs font-semibold text-[var(--ink-medium)] hover:text-[var(--ink)] px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
+												children: t("home.clearSearch", "Clear search")
 											})]
 										}),
-										(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
-											className: "pt-4 sm:pt-5 border-t border-[var(--border-subtle)]",
-											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										isLoadingVideos && videos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8 px-4 sm:px-0 py-4",
+											children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "animate-pulse space-y-2.5",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "aspect-video w-full rounded-none sm:rounded-xl bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex gap-3 px-2 sm:px-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-9 w-9 shrink-0 rounded-full bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex-1 space-y-2 py-0.5",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3.5 w-5/6 rounded bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3 w-1/2 rounded bg-[var(--ink-faint)]/40" })]
+													})]
+												})]
+											}, idx))
+										}) : filteredVideos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+											icon: Film$1,
+											title: videos.length === 0 ? t("home.noVideosYet", "No videos uploaded yet") : t("home.noMatchingVideos", "No matching videos found"),
+											description: videos.length === 0 ? t("home.uploadFirstVideo", "Upload your first video or Reel to get started.") : t("home.tryAnother", "Try another search query or category."),
+											actionLabel: videos.length === 0 ? currentUser ? t("nav.upload", "Upload") : t("auth.signIn", "Sign in") : activeSearchTerm ? t("home.clearSearch", "Clear search") : void 0,
+											onAction: videos.length === 0 ? () => {
+												if (!currentUser) setIsAuthOpen(true);
+												else {
+													setCreateTarget("video");
+													setIsCreateOpen(true);
+												}
+											} : activeSearchTerm ? () => {
+												setActiveSearchTerm("");
+												setSearchQuery("");
+											} : void 0
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+											topVideos.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
-												children: [mobileDeferredTopVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "sm:hidden",
+												children: topVideos.map((video, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: showReelsShelf && index > 0 ? "hidden sm:block" : "",
 													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
 														video,
 														edgeToEdgeMobile: true,
@@ -135163,22 +138024,105 @@ function MainApp() {
 														onAddToPlaylist: handleToggleVideoInPlaylist,
 														onCreatePlaylist: handleCreatePlaylist
 													})
-												}, `m-${video.id}`)), remainingVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
-													video,
-													edgeToEdgeMobile: true,
-													channel: channels[video.channelId],
-													onPlay: handlePlayVideo,
-													onSelectChannel: handleSelectChannel,
-													onToggleWatchLater: handleToggleWatchLater,
-													isWatchLater: watchLaterIds.includes(video.id),
-													watchProgress: getWatchProgress(video),
-													playlists,
-													onAddToPlaylist: handleToggleVideoInPlaylist,
-													onCreatePlaylist: handleCreatePlaylist
-												}, video.id))]
+												}, video.id))
+											}) }),
+											showReelsShelf && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+												className: "pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center justify-between mb-3 px-3 sm:px-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center gap-2.5",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4" })
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+															className: "text-[16px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]",
+															children: t("home.shortsAndReels", "Reels")
+														})]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														onClick: () => {
+															setInitialReelId(void 0);
+															setCurrentPage("reels");
+														},
+														className: "rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold text-[var(--link)] hover:bg-[#155EEF]/10 dark:hover:bg-[#00CFE8]/12 transition-colors cursor-pointer whitespace-nowrap",
+														children: t("home.viewAll", "View all")
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1 px-3 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+													children: visibleReels.slice(0, 6).map((reel) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														onClick: () => {
+															setInitialReelId(reel.id);
+															setCurrentPage("reels");
+														},
+														className: "group text-left flex flex-col focus:outline-none w-[44vw] max-w-[184px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																	src: reel.poster || "",
+																	alt: reel.title,
+																	referrerPolicy: "no-referrer",
+																	onError: (e) => {
+																		e.currentTarget.style.display = "none";
+																	},
+																	className: "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080D1C]/95 via-[#080D1C]/50 to-transparent pointer-events-none" }),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																	className: "absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#080D1C]/55 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity",
+																	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-3.5 w-3.5 fill-white ml-0.5" })
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																	className: "absolute bottom-2.5 inset-x-2.5 text-white space-y-0.5",
+																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+																		className: "text-[12.5px] sm:text-[13px] font-semibold leading-[1.28] line-clamp-2 drop-shadow-sm",
+																		children: reel.title
+																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																		className: "block text-[11px] font-medium text-white/80 tabular-nums drop-shadow-xs",
+																		children: formatViewsLocalized(reel.views)
+																	})]
+																})
+															]
+														})
+													}, reel.id))
+												})]
+											}),
+											(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+												className: "pt-4 sm:pt-5 border-t border-[var(--border-subtle)]",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
+													children: [mobileDeferredTopVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "sm:hidden",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
+															video,
+															edgeToEdgeMobile: true,
+															channel: channels[video.channelId],
+															onPlay: handlePlayVideo,
+															onSelectChannel: handleSelectChannel,
+															onToggleWatchLater: handleToggleWatchLater,
+															isWatchLater: watchLaterIds.includes(video.id),
+															watchProgress: getWatchProgress(video),
+															playlists,
+															onAddToPlaylist: handleToggleVideoInPlaylist,
+															onCreatePlaylist: handleCreatePlaylist
+														})
+													}, `m-${video.id}`)), remainingVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
+														video,
+														edgeToEdgeMobile: true,
+														channel: channels[video.channelId],
+														onPlay: handlePlayVideo,
+														onSelectChannel: handleSelectChannel,
+														onToggleWatchLater: handleToggleWatchLater,
+														isWatchLater: watchLaterIds.includes(video.id),
+														watchProgress: getWatchProgress(video),
+														playlists,
+														onAddToPlaylist: handleToggleVideoInPlaylist,
+														onCreatePlaylist: handleCreatePlaylist
+													}, video.id))]
+												})
 											})
-										})
-									] })]
+										] })
+									]
 								})]
 							});
 						})(),
@@ -135532,7 +138476,83 @@ function MainApp() {
 				role: "status",
 				className: `fixed bottom-20 left-1/2 -translate-x-1/2 z-[130] max-w-sm rounded-full px-4 py-2 text-xs font-semibold shadow-2xl border backdrop-blur-md ${callManager.callNotice.tone === "error" ? "bg-rose-600/95 text-white border-rose-300/40" : "bg-[#080D1C]/95 text-white border-[#00CFE8]/30"}`,
 				children: callManager.callNotice.text
-			})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryViewerModal, {
+				isOpen: storyViewerGroupIdx !== null,
+				groups: allStoryGroups,
+				initialGroupIndex: storyViewerGroupIdx ?? 0,
+				currentUser: currentUser?.uid ? {
+					uid: currentUser.uid,
+					displayName: userProfile?.displayName || currentUser.displayName || "Creator",
+					handle: userProfile?.handle || "",
+					photoURL: userProfile?.photoURL || currentUser.photoURL || ""
+				} : null,
+				onClose: () => setStoryViewerGroupIdx(null),
+				onStorySeen: (storyId) => {
+					setStorySeenIds((prev) => {
+						if (prev.has(storyId)) return prev;
+						const next = new Set(prev);
+						next.add(storyId);
+						return next;
+					});
+				},
+				onStoryDeleted: (storyId) => {
+					if (!currentUser?.uid) return;
+					setStoryItemsByAuthor((prev) => ({
+						...prev,
+						[currentUser.uid]: (prev[currentUser.uid] || []).filter((s) => s.id !== storyId)
+					}));
+				},
+				onOpenAddStory: () => {
+					if (!currentUser?.uid) {
+						setIsAuthOpen(true);
+						return;
+					}
+					setIsStoryCreatorOpen(true);
+				},
+				onOpenPrivacy: () => {
+					if (!currentUser?.uid) {
+						setIsAuthOpen(true);
+						return;
+					}
+					setIsStoryPrivacyOpen(true);
+				},
+				onOpenAuth: () => {
+					setStoryViewerGroupIdx(null);
+					setIsAuthOpen(true);
+				},
+				onSendReplyAsDm: handleSendStoryReplyAsDm
+			}),
+			currentUser?.uid && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryCreatorModal, {
+				isOpen: isStoryCreatorOpen,
+				onClose: () => setIsStoryCreatorOpen(false),
+				currentUser: {
+					uid: currentUser.uid,
+					displayName: userProfile?.displayName || currentUser.displayName || "Creator",
+					handle: userProfile?.handle || "",
+					photoURL: userProfile?.photoURL || currentUser.photoURL || "",
+					verified: Boolean(channels[`channel-${currentUser.uid}`]?.verified),
+					channelId: `channel-${currentUser.uid}`
+				},
+				privacySettings: storyPrivacy,
+				onOpenPrivacy: () => setIsStoryPrivacyOpen(true),
+				onPublished: (created) => {
+					setStoryItemsByAuthor((prev) => ({
+						...prev,
+						[currentUser.uid]: [...prev[currentUser.uid] || [], ...created]
+					}));
+				}
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryPrivacyModal, {
+				isOpen: isStoryPrivacyOpen,
+				onClose: () => setIsStoryPrivacyOpen(false),
+				currentUserId: currentUser.uid,
+				settings: storyPrivacy,
+				channels,
+				onSave: async (next) => {
+					const saved = await saveStoryPrivacy(currentUser.uid, next);
+					setStoryPrivacy(saved);
+				}
+			})] })
 		]
 	});
 }

@@ -1800,6 +1800,414 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // 18. STORIES (24-HOUR EPHEMERAL MEDIA, ZERO-TRUST PRIVACY, VIEWERS, REPLIES)
+    // =========================================================================
+    function isStoryOwnerData(data) {
+      return signedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isStoryParentOwner(storyId) {
+      let sp = /databases/$(database)/documents/stories/$(storyId);
+      return signedIn() && exists(sp) && get(sp).data.ownerId == request.auth.uid;
+    }
+
+    function isStoryParentOwnerNowOrAfter(storyId) {
+      let sp = /databases/$(database)/documents/stories/$(storyId);
+      return signedIn() && (
+        (exists(sp) && get(sp).data.ownerId == request.auth.uid)
+        || (existsAfter(sp) && getAfter(sp).data.ownerId == request.auth.uid)
+      );
+    }
+
+    function isStoryUnexpiredData(data) {
+      return data.expiresAt is int && data.expiresAt > request.time.toMillis();
+    }
+
+    function isStoryNotBlocked(ownerId) {
+      return !isBlockedPair(ownerId, request.auth.uid) && !isBlockedPair(request.auth.uid, ownerId);
+    }
+
+    function isStoryFollower(channelId, ownerId) {
+      return signedIn() && (
+        exists(/databases/$(database)/documents/followers/$(request.auth.uid + '_' + channelId))
+        || exists(/databases/$(database)/documents/followers/$(request.auth.uid + '_' + ownerId))
+      );
+    }
+
+    function isStoryHiddenFromCurrentUser(storyId) {
+      return signedIn() && exists(/databases/$(database)/documents/stories/$(storyId)/hiddenViewers/$(request.auth.uid));
+    }
+
+    function isStoryAllowedCloseFriend(storyId) {
+      return signedIn() && exists(/databases/$(database)/documents/stories/$(storyId)/allowedViewers/$(request.auth.uid));
+    }
+
+    function canReadStoryData(storyId, data) {
+      return isStoryOwnerData(data)
+        || isAdmin()
+        || (
+          isStoryUnexpiredData(data)
+          && data.visibility != 'private'
+          && (
+            (!signedIn() && data.visibility == 'public')
+            || (
+              signedIn()
+              && isStoryNotBlocked(data.ownerId)
+              && !isStoryHiddenFromCurrentUser(storyId)
+              && (
+                data.visibility == 'public'
+                || (data.visibility == 'followers' && isStoryFollower(data.channelId, data.ownerId))
+                || (data.visibility == 'close_friends' && isStoryAllowedCloseFriend(storyId))
+              )
+            )
+          )
+        );
+    }
+
+    function canAccessStoryById(storyId) {
+      let sp = /databases/$(database)/documents/stories/$(storyId);
+      return signedIn() && exists(sp) && canReadStoryData(storyId, get(sp).data);
+    }
+
+    function canReplyToStoryById(storyId) {
+      let sp = /databases/$(database)/documents/stories/$(storyId);
+      return signedIn()
+        && exists(sp)
+        && get(sp).data.ownerId != request.auth.uid
+        && canReadStoryData(storyId, get(sp).data)
+        && (
+          get(sp).data.allowReplies == 'everyone'
+          || (get(sp).data.allowReplies == 'followers'
+            && isStoryFollower(get(sp).data.channelId, get(sp).data.ownerId))
+        );
+    }
+
+    function isValidStoryStoragePath(val) {
+      return val is string
+        && val.size() > 0
+        && val.size() <= 1024
+        && !val.matches('.*\\.\\..*')
+        && val.split('/').size() >= 3
+        && val.split('/')[0] == 'stories'
+        && val.split('/')[1] == request.auth.uid;
+    }
+
+    function isValidStoryUploadRateLimit() {
+      let rp = /databases/$(database)/documents/storyRateLimits/$(request.auth.uid);
+      return existsAfter(rp)
+        && getAfter(rp).data.uid == request.auth.uid
+        && getAfter(rp).data.lastUploadAt == request.time
+        && (
+          !exists(rp)
+          || !('lastUploadAt' in get(rp).data)
+          || request.time >= get(rp).data.lastUploadAt + duration.value(2, 's')
+        );
+    }
+
+    function isValidStoryCreate(d, storyId) {
+      return isValidId(storyId)
+        && d.keys().hasAll([
+          'id', 'ownerId', 'channelId', 'authorName', 'authorHandle', 'authorAvatar',
+          'authorVerified', 'mediaType', 'mediaUrl', 'storagePath', 'caption',
+          'textOverlays', 'stickers', 'durationSeconds', 'hasAudio', 'visibility',
+          'allowReplies', 'createdAt', 'expiresAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'id', 'ownerId', 'channelId', 'authorName', 'authorHandle', 'authorAvatar',
+          'authorVerified', 'mediaType', 'mediaUrl', 'storagePath', 'thumbnailUrl',
+          'caption', 'textOverlays', 'stickers', 'durationSeconds', 'hasAudio',
+          'visibility', 'allowReplies', 'createdAt', 'expiresAt', 'expiresAtTimestamp',
+          'updatedAt'
+        ])
+        && d.id == storyId
+        && d.ownerId == request.auth.uid
+        && isValidId(d.channelId)
+        && d.authorName is string && d.authorName.size() > 0 && d.authorName.size() <= 100
+        && d.authorHandle is string && d.authorHandle.size() <= 60
+        && d.authorAvatar is string && d.authorAvatar.size() <= 2048
+        && d.authorVerified is bool
+        && d.mediaType in ['image', 'video']
+        && d.mediaUrl is string && d.mediaUrl.size() > 8 && d.mediaUrl.size() <= 4096
+        && d.mediaUrl.matches('^https://.+')
+        && isValidStoryStoragePath(d.storagePath)
+        && (!('thumbnailUrl' in d) || (d.thumbnailUrl is string && d.thumbnailUrl.size() <= 4096 && d.thumbnailUrl.matches('^https://.+')))
+        && d.caption is string && d.caption.size() <= 500
+        && d.textOverlays is list && d.textOverlays.size() <= 15
+        && d.stickers is list && d.stickers.size() <= 20
+        && (d.durationSeconds is int || d.durationSeconds is float)
+        && d.durationSeconds >= 3 && d.durationSeconds <= 60
+        && d.hasAudio is bool
+        && d.visibility in ['public', 'followers', 'close_friends', 'private']
+        && d.allowReplies in ['everyone', 'followers', 'off']
+        && d.createdAt is int
+        && d.createdAt >= request.time.toMillis() - 120000
+        && d.createdAt <= request.time.toMillis() + 120000
+        && d.expiresAt is int
+        && d.expiresAt == d.createdAt + 86400000
+        && (!('expiresAtTimestamp' in d) || d.expiresAtTimestamp is timestamp)
+        && d.updatedAt is int
+        && isValidStoryUploadRateLimit();
+    }
+
+    function isValidStoryOwnerUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isStoryOwnerData(resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && request.resource.data.mediaUrl == resource.data.mediaUrl
+        && request.resource.data.storagePath == resource.data.storagePath
+        && changed.hasOnly(['caption', 'visibility', 'allowReplies', 'textOverlays', 'stickers', 'updatedAt'])
+        && (!changed.hasAny(['caption']) || (request.resource.data.caption is string && request.resource.data.caption.size() <= 500))
+        && (!changed.hasAny(['visibility']) || request.resource.data.visibility in ['public', 'followers', 'close_friends', 'private'])
+        && (!changed.hasAny(['allowReplies']) || request.resource.data.allowReplies in ['everyone', 'followers', 'off'])
+        && (!changed.hasAny(['textOverlays']) || (request.resource.data.textOverlays is list && request.resource.data.textOverlays.size() <= 15))
+        && (!changed.hasAny(['stickers']) || (request.resource.data.stickers is list && request.resource.data.stickers.size() <= 20))
+        && (!changed.hasAny(['updatedAt']) || request.resource.data.updatedAt is int);
+    }
+
+    match /storyRateLimits/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll(['uid', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'lastUploadAt', 'lastReactionAt', 'lastReplyAt', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && (!('lastUploadAt' in request.resource.data) || request.resource.data.lastUploadAt == request.time)
+        && (!('lastReactionAt' in request.resource.data) || request.resource.data.lastReactionAt == request.time)
+        && (!('lastReplyAt' in request.resource.data) || request.resource.data.lastReplyAt == request.time);
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastUploadAt', 'lastReactionAt', 'lastReplyAt', 'updatedAt'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastUploadAt']) || (
+          request.resource.data.lastUploadAt == request.time
+          && (!('lastUploadAt' in resource.data) || request.time >= resource.data.lastUploadAt + duration.value(2, 's'))
+        ))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReactionAt']) || (
+          request.resource.data.lastReactionAt == request.time
+          && (!('lastReactionAt' in resource.data) || request.time >= resource.data.lastReactionAt + duration.value(300, 'ms'))
+        ))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastReplyAt']) || (
+          request.resource.data.lastReplyAt == request.time
+          && (!('lastReplyAt' in resource.data) || request.time >= resource.data.lastReplyAt + duration.value(800, 'ms'))
+        ));
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /storyPrivacy/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if false;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasAll([
+          'uid', 'defaultVisibility', 'closeFriendsIds', 'hiddenFromIds', 'allowReplies', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'defaultVisibility', 'closeFriendsIds', 'hiddenFromIds', 'allowReplies', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.defaultVisibility in ['public', 'followers', 'close_friends', 'private']
+        && request.resource.data.allowReplies in ['everyone', 'followers', 'off']
+        && request.resource.data.closeFriendsIds is list
+        && request.resource.data.closeFriendsIds.size() <= 500
+        && (request.resource.data.closeFriendsIds.size() == 0 || (
+          request.resource.data.closeFriendsIds[0] is string && request.resource.data.closeFriendsIds[0].size() <= 128
+        ))
+        && request.resource.data.hiddenFromIds is list
+        && request.resource.data.hiddenFromIds.size() <= 500
+        && (request.resource.data.hiddenFromIds.size() == 0 || (
+          request.resource.data.hiddenFromIds[0] is string && request.resource.data.hiddenFromIds[0].size() <= 128
+        ))
+        && request.resource.data.updatedAt is int;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /storyAuthors/{ownerId} {
+      allow get: if isValidId(ownerId);
+      allow list: if resource.data.latestExpiresAt > request.time.toMillis()
+        || (signedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
+      allow create, update: if isValidId(ownerId)
+        && isOwner(ownerId)
+        && request.resource.data.keys().hasAll([
+          'ownerId', 'channelId', 'authorName', 'authorHandle', 'authorAvatar',
+          'authorVerified', 'latestStoryAt', 'latestExpiresAt', 'storyCount',
+          'hasPublicStory', 'hasFollowersStory', 'hasCloseFriendsStory', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'channelId', 'authorName', 'authorHandle', 'authorAvatar',
+          'authorVerified', 'latestStoryAt', 'latestExpiresAt', 'storyCount',
+          'hasPublicStory', 'hasFollowersStory', 'hasCloseFriendsStory', 'updatedAt'
+        ])
+        && request.resource.data.ownerId == ownerId
+        && isValidId(request.resource.data.channelId)
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100
+        && request.resource.data.authorHandle is string && request.resource.data.authorHandle.size() <= 60
+        && request.resource.data.authorAvatar is string && request.resource.data.authorAvatar.size() <= 2048
+        && request.resource.data.authorVerified is bool
+        && request.resource.data.latestStoryAt is int
+        && request.resource.data.latestExpiresAt is int
+        && request.resource.data.storyCount is int && request.resource.data.storyCount >= 0 && request.resource.data.storyCount <= 100
+        && request.resource.data.hasPublicStory is bool
+        && request.resource.data.hasFollowersStory is bool
+        && request.resource.data.hasCloseFriendsStory is bool
+        && request.resource.data.updatedAt is int;
+      allow delete: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+    }
+
+    match /stories/{storyId} {
+      allow get: if isValidId(storyId) && (
+        resource == null
+        || canReadStoryData(storyId, resource.data)
+      );
+      allow list: if canReadStoryData(storyId, resource.data);
+
+      allow create: if signedIn() && isValidStoryCreate(request.resource.data, storyId);
+      allow update: if isValidId(storyId) && (isValidStoryOwnerUpdate() || isAdmin());
+      allow delete: if isValidId(storyId) && ((signedIn() && resource.data.ownerId == request.auth.uid) || isAdmin());
+
+      match /allowedViewers/{viewerUid} {
+        allow get: if isValidId(storyId) && isValidId(viewerUid) && (
+          isOwner(viewerUid) || isStoryParentOwner(storyId) || isAdmin()
+        );
+        allow list: if isValidId(storyId) && (isStoryParentOwner(storyId) || isAdmin());
+        allow create, update: if isValidId(storyId) && isValidId(viewerUid)
+          && isStoryParentOwnerNowOrAfter(storyId)
+          && request.resource.data.keys().hasAll(['uid', 'storyId', 'ownerId', 'grantedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'storyId', 'ownerId', 'grantedAt'])
+          && request.resource.data.uid == viewerUid
+          && request.resource.data.storyId == storyId
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.grantedAt is int;
+        allow delete: if isValidId(storyId) && isValidId(viewerUid) && (isStoryParentOwner(storyId) || isAdmin());
+      }
+
+      match /hiddenViewers/{viewerUid} {
+        allow get: if isValidId(storyId) && isValidId(viewerUid) && (
+          isOwner(viewerUid) || isStoryParentOwner(storyId) || isAdmin()
+        );
+        allow list: if isValidId(storyId) && (isStoryParentOwner(storyId) || isAdmin());
+        allow create, update: if isValidId(storyId) && isValidId(viewerUid)
+          && isStoryParentOwnerNowOrAfter(storyId)
+          && request.resource.data.keys().hasAll(['uid', 'storyId', 'ownerId', 'hiddenAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'storyId', 'ownerId', 'hiddenAt'])
+          && request.resource.data.uid == viewerUid
+          && request.resource.data.storyId == storyId
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.hiddenAt is int;
+        allow delete: if isValidId(storyId) && isValidId(viewerUid) && (isStoryParentOwner(storyId) || isAdmin());
+      }
+
+      match /views/{viewerUid} {
+        allow get: if isValidId(storyId) && isValidId(viewerUid) && (
+          isOwner(viewerUid) || isStoryParentOwner(storyId) || isAdmin()
+        );
+        allow list: if isValidId(storyId) && (isStoryParentOwner(storyId) || isAdmin());
+        allow create: if isValidId(storyId) && isValidId(viewerUid)
+          && isOwner(viewerUid)
+          && canAccessStoryById(storyId)
+          && request.resource.data.keys().hasAll(['viewerUid', 'storyId', 'viewedAt'])
+          && request.resource.data.keys().hasOnly(['viewerUid', 'storyId', 'viewerName', 'viewerHandle', 'viewerAvatar', 'viewedAt'])
+          && request.resource.data.viewerUid == request.auth.uid
+          && request.resource.data.storyId == storyId
+          && (!('viewerName' in request.resource.data) || (request.resource.data.viewerName is string && request.resource.data.viewerName.size() <= 100))
+          && (!('viewerHandle' in request.resource.data) || (request.resource.data.viewerHandle is string && request.resource.data.viewerHandle.size() <= 60))
+          && (!('viewerAvatar' in request.resource.data) || (request.resource.data.viewerAvatar is string && request.resource.data.viewerAvatar.size() <= 2048))
+          && request.resource.data.viewedAt is int;
+        allow update: if false;
+        allow delete: if isValidId(storyId) && isValidId(viewerUid) && (isStoryParentOwner(storyId) || isAdmin());
+      }
+
+      match /reactions/{reactorUid} {
+        allow get: if isValidId(storyId) && isValidId(reactorUid) && (
+          isOwner(reactorUid) || isStoryParentOwner(storyId) || isAdmin()
+        );
+        allow list: if isValidId(storyId) && (isStoryParentOwner(storyId) || isAdmin());
+        allow create, update: if isValidId(storyId) && isValidId(reactorUid)
+          && isOwner(reactorUid)
+          && canAccessStoryById(storyId)
+          && request.resource.data.keys().hasAll(['reactorUid', 'storyId', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['reactorUid', 'storyId', 'reactorName', 'reactorHandle', 'reactorAvatar', 'emoji', 'createdAt', 'updatedAt'])
+          && request.resource.data.reactorUid == request.auth.uid
+          && request.resource.data.storyId == storyId
+          && request.resource.data.emoji is string
+          && request.resource.data.emoji.size() > 0
+          && request.resource.data.emoji.size() <= 16
+          && (!('reactorName' in request.resource.data) || (request.resource.data.reactorName is string && request.resource.data.reactorName.size() <= 100))
+          && (!('reactorHandle' in request.resource.data) || (request.resource.data.reactorHandle is string && request.resource.data.reactorHandle.size() <= 60))
+          && (!('reactorAvatar' in request.resource.data) || (request.resource.data.reactorAvatar is string && request.resource.data.reactorAvatar.size() <= 2048))
+          && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is int)
+          && request.resource.data.updatedAt is int;
+        allow delete: if isValidId(storyId) && isValidId(reactorUid) && (
+          isOwner(reactorUid) || isStoryParentOwner(storyId) || isAdmin()
+        );
+      }
+
+      match /replies/{replyId} {
+        allow get: if isValidId(storyId) && isValidId(replyId) && signedIn() && (
+          resource == null
+          || resource.data.senderId == request.auth.uid
+          || isStoryParentOwner(storyId)
+          || isAdmin()
+        );
+        allow list: if isValidId(storyId) && signedIn() && (
+          isStoryParentOwner(storyId)
+          || resource.data.senderId == request.auth.uid
+          || isAdmin()
+        );
+        allow create: if isValidId(storyId) && isValidId(replyId)
+          && canReplyToStoryById(storyId)
+          && request.resource.data.keys().hasAll(['id', 'storyId', 'storyOwnerId', 'senderId', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly([
+            'id', 'storyId', 'storyOwnerId', 'senderId', 'senderName', 'senderHandle', 'senderAvatar', 'text', 'createdAt'
+          ])
+          && request.resource.data.id == replyId
+          && request.resource.data.storyId == storyId
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.storyOwnerId == get(/databases/$(database)/documents/stories/$(storyId)).data.ownerId
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && (!('senderName' in request.resource.data) || (request.resource.data.senderName is string && request.resource.data.senderName.size() <= 100))
+          && (!('senderHandle' in request.resource.data) || (request.resource.data.senderHandle is string && request.resource.data.senderHandle.size() <= 60))
+          && (!('senderAvatar' in request.resource.data) || (request.resource.data.senderAvatar is string && request.resource.data.senderAvatar.size() <= 2048))
+          && request.resource.data.createdAt is int;
+        allow update: if false;
+        allow delete: if isValidId(storyId) && isValidId(replyId) && signedIn() && (
+          resource.data.senderId == request.auth.uid
+          || isStoryParentOwner(storyId)
+          || isAdmin()
+        );
+      }
+    }
+
+    match /storySeen/{uid}/items/{storyId} {
+      allow get, list: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid) && isValidId(storyId)
+        && request.resource.data.keys().hasAll(['storyId', 'ownerId', 'seenAt'])
+        && request.resource.data.keys().hasOnly(['storyId', 'ownerId', 'seenAt'])
+        && request.resource.data.storyId == storyId
+        && request.resource.data.ownerId is string && request.resource.data.ownerId.size() <= 128
+        && request.resource.data.seenAt is int;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    match /storyGrants/{viewerUid}/items/{storyId} {
+      allow get, list: if isOwner(viewerUid) || isAdmin();
+      allow create, update: if isValidId(viewerUid) && isValidId(storyId)
+        && isStoryParentOwnerNowOrAfter(storyId)
+        && request.resource.data.keys().hasAll(['storyId', 'ownerId', 'viewerUid', 'expiresAt'])
+        && request.resource.data.keys().hasOnly(['storyId', 'ownerId', 'viewerUid', 'expiresAt'])
+        && request.resource.data.storyId == storyId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.viewerUid == viewerUid
+        && request.resource.data.expiresAt is int;
+      allow delete: if isValidId(viewerUid) && isValidId(storyId)
+        && (isOwner(viewerUid) || isStoryParentOwner(storyId) || isAdmin());
+    }
+
+    // =========================================================================
     // DEFAULT DENY CATCH-ALL
     // =========================================================================
     match /{document=**} {

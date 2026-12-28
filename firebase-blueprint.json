@@ -473,6 +473,154 @@
         "lockedAt": { "type": "number" }
       },
       "required": ["uid", "lockedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour ephemeral photo or video story with overlays, stickers, and visibility controls",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$", "maxLength": 256 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$", "maxLength": 256 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorHandle": { "type": "string", "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 2048 },
+        "authorVerified": { "type": "boolean" },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaUrl": { "type": "string", "maxLength": 4096 },
+        "storagePath": { "type": "string", "maxLength": 1024 },
+        "thumbnailUrl": { "type": "string", "maxLength": 4096 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "textOverlays": { "type": "array" },
+        "stickers": { "type": "array" },
+        "durationSeconds": { "type": "number" },
+        "hasAudio": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public", "followers", "close_friends", "private"] },
+        "allowReplies": { "type": "string", "enum": ["everyone", "followers", "off"] },
+        "createdAt": { "type": "number" },
+        "expiresAt": { "type": "number" },
+        "expiresAtTimestamp": { "type": "string", "description": "Firestore Timestamp for TTL auto-deletion" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "channelId", "mediaType", "mediaUrl", "storagePath", "visibility", "allowReplies", "createdAt", "expiresAt", "updatedAt"]
+    },
+    "StoryAuthorSummary": {
+      "title": "StoryAuthorSummary",
+      "description": "Public story ring directory entry (contains no media URLs or private lists)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "channelId": { "type": "string", "maxLength": 256 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorHandle": { "type": "string", "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 2048 },
+        "authorVerified": { "type": "boolean" },
+        "latestStoryAt": { "type": "number" },
+        "latestExpiresAt": { "type": "number" },
+        "storyCount": { "type": "number" },
+        "hasPublicStory": { "type": "boolean" },
+        "hasFollowersStory": { "type": "boolean" },
+        "hasCloseFriendsStory": { "type": "boolean" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["ownerId", "channelId", "authorName", "latestStoryAt", "latestExpiresAt", "storyCount", "updatedAt"]
+    },
+    "StoryPrivacySettings": {
+      "title": "StoryPrivacySettings",
+      "description": "Owner-only story privacy defaults, Close Friends list, and Hide Story From list",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "defaultVisibility": { "type": "string", "enum": ["public", "followers", "close_friends", "private"] },
+        "closeFriendsIds": { "type": "array" },
+        "hiddenFromIds": { "type": "array" },
+        "allowReplies": { "type": "string", "enum": ["everyone", "followers", "off"] },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "defaultVisibility", "closeFriendsIds", "hiddenFromIds", "allowReplies", "updatedAt"]
+    },
+    "StoryView": {
+      "title": "StoryView",
+      "description": "Private story viewer record readable only by the story owner and the viewer themselves",
+      "type": "object",
+      "properties": {
+        "viewerUid": { "type": "string" },
+        "storyId": { "type": "string" },
+        "viewerName": { "type": "string", "maxLength": 100 },
+        "viewerHandle": { "type": "string", "maxLength": 60 },
+        "viewerAvatar": { "type": "string", "maxLength": 2048 },
+        "viewedAt": { "type": "number" }
+      },
+      "required": ["viewerUid", "storyId", "viewedAt"]
+    },
+    "StoryReaction": {
+      "title": "StoryReaction",
+      "description": "Emoji reaction record readable only by the story owner and the reactor themselves",
+      "type": "object",
+      "properties": {
+        "reactorUid": { "type": "string" },
+        "storyId": { "type": "string" },
+        "reactorName": { "type": "string", "maxLength": 100 },
+        "reactorHandle": { "type": "string", "maxLength": 60 },
+        "reactorAvatar": { "type": "string", "maxLength": 2048 },
+        "emoji": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["reactorUid", "storyId", "emoji", "updatedAt"]
+    },
+    "StoryReply": {
+      "title": "StoryReply",
+      "description": "Private reply to a story readable only by sender and story owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "storyId": { "type": "string" },
+        "storyOwnerId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderHandle": { "type": "string", "maxLength": 60 },
+        "senderAvatar": { "type": "string", "maxLength": 2048 },
+        "text": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "storyId", "storyOwnerId", "senderId", "text", "createdAt"]
+    },
+    "StorySeen": {
+      "title": "StorySeen",
+      "description": "Per-user cross-device story viewed indicator record",
+      "type": "object",
+      "properties": {
+        "storyId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "seenAt": { "type": "number" }
+      },
+      "required": ["storyId", "ownerId", "seenAt"]
+    },
+    "StoryRateLimit": {
+      "title": "StoryRateLimit",
+      "description": "Server-time validated rate-limit timestamps for story actions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "lastUploadAt": { "type": "string" },
+        "lastReactionAt": { "type": "string" },
+        "lastReplyAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "StoryGrant": {
+      "title": "StoryGrant",
+      "description": "Per-viewer private Close Friends grant entry for querying authorized stories without leaking the full list",
+      "type": "object",
+      "properties": {
+        "storyId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "viewerUid": { "type": "string" },
+        "expiresAt": { "type": "number" }
+      },
+      "required": ["storyId", "ownerId", "viewerUid", "expiresAt"]
     }
   },
   "firestore": {
@@ -575,6 +723,50 @@
     "/withdrawalLocks/{uid}": {
       "schema": "WithdrawalLock",
       "description": "Server-managed transactional locks for payout requests"
+    },
+    "/stories/{storyId}": {
+      "schema": "Story",
+      "description": "24-hour ephemeral stories with rules-enforced privacy, expiration, and ownership"
+    },
+    "/stories/{storyId}/allowedViewers/{viewerUid}": {
+      "schema": "StorySeen",
+      "description": "Per-viewer Close Friends grant doc (prevents leaking the full Close Friends list)"
+    },
+    "/stories/{storyId}/hiddenViewers/{viewerUid}": {
+      "schema": "StorySeen",
+      "description": "Per-viewer Hide Story From denial doc (prevents leaking the full hidden list)"
+    },
+    "/stories/{storyId}/views/{viewerUid}": {
+      "schema": "StoryView",
+      "description": "Private story viewer list (owner-only listing)"
+    },
+    "/stories/{storyId}/reactions/{reactorUid}": {
+      "schema": "StoryReaction",
+      "description": "Story emoji reactions (owner-only listing)"
+    },
+    "/stories/{storyId}/replies/{replyId}": {
+      "schema": "StoryReply",
+      "description": "Private replies to stories (sender and owner only)"
+    },
+    "/storyAuthors/{ownerId}": {
+      "schema": "StoryAuthorSummary",
+      "description": "Public story ring directory containing metadata only (no media URLs or private lists)"
+    },
+    "/storyPrivacy/{uid}": {
+      "schema": "StoryPrivacySettings",
+      "description": "Private per-user story defaults, Close Friends list, and Hide Story From list"
+    },
+    "/storySeen/{uid}/items/{storyId}": {
+      "schema": "StorySeen",
+      "description": "Private cross-device seen story markers"
+    },
+    "/storyRateLimits/{uid}": {
+      "schema": "StoryRateLimit",
+      "description": "Server-timestamp rate-limiting records for story uploads, reactions, and replies"
+    },
+    "/storyGrants/{viewerUid}/items/{storyId}": {
+      "schema": "StoryGrant",
+      "description": "Private per-viewer Close Friends grant index"
     }
   }
 }
