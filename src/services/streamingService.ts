@@ -14,6 +14,14 @@ import {
   resolveMediaCdnUrl,
 } from '../config/apiConfig';
 import { NotificationItem, VideoStreamQuality } from '../types/video';
+import {
+  formatDurationCompact,
+  getMaxDurationSeconds,
+  MAX_LONG_VIDEO_DURATION_SECONDS,
+  MAX_REEL_DURATION_SECONDS,
+  validateVideoDuration,
+  VideoUploadTarget,
+} from '../../shared/videoDuration';
 
 export const DEFAULT_PLAYABLE_VIDEO_URL = '';
 
@@ -76,7 +84,16 @@ export const SUPPORTED_VIDEO_MIME_TYPES = [
   'video/webm',
   'video/x-m4v',
 ] as const;
-export const MAX_SHORTS_DURATION_SECONDS = 180;
+export {
+  formatDurationCompact,
+  getMaxDurationSeconds,
+  MAX_LONG_VIDEO_DURATION_SECONDS,
+  MAX_REEL_DURATION_SECONDS,
+  validateVideoDuration,
+};
+export type { VideoUploadTarget };
+
+export const MAX_SHORTS_DURATION_SECONDS = MAX_REEL_DURATION_SECONDS;
 export const MAX_VIDEO_FILE_BYTES = 500 * 1024 * 1024;
 
 export interface VideoFileValidationResult {
@@ -1077,3 +1094,160 @@ export async function checkStreamingServerHealth(): Promise<{
     gcpReady: false,
   };
 }
+
+/**
+ * Reads actual video duration from local File/Blob metadata using an off-screen <video> element.
+ * Rejects missing, NaN, Infinity, <= 0, corrupted, or timed-out metadata.
+ */
+export function readVideoFileDuration(
+  source: File | Blob,
+  timeoutMs: number = 12_000
+): Promise<{ valid: boolean; durationSeconds?: number; width?: number; height?: number; error?: string }> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(source);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.muted = true;
+    video.playsInline = true;
+
+    let settled = false;
+    const finish = (result: {
+      valid: boolean;
+      durationSeconds?: number;
+      width?: number;
+      height?: number;
+      error?: string;
+    }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      video.onloadedmetadata = null;
+      video.ondurationchange = null;
+      video.onerror = null;
+      video.removeAttribute('src');
+      try {
+        video.load();
+      } catch {
+        // ignore cleanup errors
+      }
+      URL.revokeObjectURL(objectUrl);
+      resolve(result);
+    };
+
+    const timer = window.setTimeout(() => {
+      finish({
+        valid: false,
+        error: 'Timed out while reading video duration metadata. The file may be corrupted or unsupported.',
+      });
+    }, timeoutMs);
+
+    const checkDuration = () => {
+      const dur = video.duration;
+      if (Number.isFinite(dur) && dur > 0) {
+        finish({
+          valid: true,
+          durationSeconds: Number(dur.toFixed(3)),
+          width: video.videoWidth || undefined,
+          height: video.videoHeight || undefined,
+        });
+      }
+    };
+
+    video.onloadedmetadata = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        checkDuration();
+      } else if (video.duration === Infinity) {
+        // Some WebM recordings report Infinity until seeking near the end
+        try {
+          video.currentTime = 1e101;
+          video.ontimeupdate = () => {
+            video.ontimeupdate = null;
+            video.currentTime = 0;
+            checkDuration();
+          };
+        } catch {
+          finish({
+            valid: false,
+            error: 'Video duration metadata is missing or unverifiable.',
+          });
+        }
+      } else {
+        finish({
+          valid: false,
+          error: 'Video duration metadata is missing, corrupted, or zero.',
+        });
+      }
+    };
+
+    video.ondurationchange = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        checkDuration();
+      }
+    };
+
+    video.onerror = () => {
+      finish({
+        valid: false,
+        error: 'Could not read video file metadata. The file may be corrupted or unsupported.',
+      });
+    };
+
+    video.src = objectUrl;
+  });
+}
+
+/**
+ * Verifies real video duration independently on the backend server.
+ * Client duration values are never trusted to approve uploads.
+ */
+export async function verifyServerVideoDuration(params: {
+  objectPath?: string;
+  url?: string;
+  target: VideoUploadTarget;
+}): Promise<{
+  valid: boolean;
+  verifiedDurationSeconds?: number;
+  maxSeconds: number;
+  code?: string;
+  error?: string;
+  container?: string;
+  verificationToken?: string;
+}> {
+  const idToken = await getFirebaseAuthToken();
+  const headers = await buildProtectedHeaders({
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${idToken}`,
+  });
+  const res = await fetch(resolveApiUrl('/api/uploads/verify-duration'), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      objectPath: params.objectPath,
+      url: params.url,
+      target: params.target,
+    }),
+  });
+  const rawText = await res.text().catch(() => '');
+  let data: any = null;
+  try {
+    data = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    throw new StreamingServiceError('Invalid response from duration verification server.', 'INVALID_RESPONSE', res.status);
+  }
+  if (!res.ok || !data?.valid) {
+    return {
+      valid: false,
+      maxSeconds: typeof data?.maxSeconds === 'number' ? data.maxSeconds : getMaxDurationSeconds(params.target),
+      code: data?.code || 'DURATION_REJECTED',
+      error: data?.error || 'Video duration validation failed on the server.',
+    };
+  }
+  return {
+    valid: true,
+    verifiedDurationSeconds: data.verifiedDurationSeconds,
+    maxSeconds: data.maxSeconds,
+    container: data.container,
+    verificationToken: data.verificationToken,
+  };
+}
+

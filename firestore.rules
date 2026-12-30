@@ -437,7 +437,7 @@ service cloud.firestore {
         && (!('description' in data) || (data.description is string && data.description.size() <= 5000))
         && (!('poster' in data) || (data.poster is string && data.poster.size() <= 4096))
         && (!('publishedAt' in data) || (data.publishedAt is string && data.publishedAt.size() <= 64))
-        && (!('duration' in data) || ((data.duration is int || data.duration is float) && data.duration >= 0 && data.duration <= 86400))
+        && ('duration' in data) && (data.duration is int || data.duration is float) && data.duration > 0 && data.duration <= 300
         && (!('category' in data) || (data.category is string && data.category.size() <= 100))
         && (!('language' in data) || (data.language is string && data.language.size() <= 64))
         && (!('tags' in data) || (data.tags is list && data.tags.size() <= 30))
@@ -464,8 +464,8 @@ service cloud.firestore {
         && (!('filterPreset' in data) || (data.filterPreset is string && data.filterPreset.size() <= 64))
         && (!('cropAspect' in data) || data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
         && (!('cropFit' in data) || data.cropFit in ['contain', 'cover'])
-        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 86400))
-        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 86400))
+        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 300))
+        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 300))
         && (!('views' in data) || data.views == 0)
         && (!('likes' in data) || data.likes == 0)
         && (!('dislikes' in data) || data.dislikes == 0)
@@ -522,9 +522,9 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropFit'])
             || request.resource.data.cropFit in ['contain', 'cover'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimStart'])
-            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 86400))
+            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 300))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimEnd'])
-            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 86400))
+            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 300))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
             || request.resource.data.updatedAt is int);
     }
@@ -578,7 +578,7 @@ service cloud.firestore {
         && (!('poster' in data) || (data.poster is string && data.poster.size() <= 4096))
         && (!('audioTrack' in data) || (data.audioTrack is string && data.audioTrack.size() <= 200))
         && (!('audioArtist' in data) || (data.audioArtist is string && data.audioArtist.size() <= 120))
-        && (!('duration' in data) || ((data.duration is int || data.duration is float) && data.duration >= 0 && data.duration <= 86400))
+        && ('duration' in data) && (data.duration is int || data.duration is float) && data.duration > 0 && data.duration <= 30
         && (!('category' in data) || (data.category is string && data.category.size() <= 100))
         && (!('language' in data) || (data.language is string && data.language.size() <= 64))
         && (!('tags' in data) || (data.tags is list && data.tags.size() <= 30))
@@ -598,8 +598,8 @@ service cloud.firestore {
         && (!('filterPreset' in data) || (data.filterPreset is string && data.filterPreset.size() <= 64))
         && (!('cropAspect' in data) || data.cropAspect in ['original', '16:9', '9:16', '1:1', '4:5'])
         && (!('cropFit' in data) || data.cropFit in ['contain', 'cover'])
-        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 86400))
-        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 86400))
+        && (!('trimStart' in data) || ((data.trimStart is int || data.trimStart is float) && data.trimStart >= 0 && data.trimStart <= 30))
+        && (!('trimEnd' in data) || ((data.trimEnd is int || data.trimEnd is float) && data.trimEnd >= 0 && data.trimEnd <= 30))
         && (!('views' in data) || data.views == 0)
         && (!('likes' in data) || data.likes == 0)
         && (!('dislikes' in data) || data.dislikes == 0)
@@ -658,9 +658,9 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cropFit'])
             || request.resource.data.cropFit in ['contain', 'cover'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimStart'])
-            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 86400))
+            || ((request.resource.data.trimStart is int || request.resource.data.trimStart is float) && request.resource.data.trimStart >= 0 && request.resource.data.trimStart <= 30))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['trimEnd'])
-            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 86400))
+            || ((request.resource.data.trimEnd is int || request.resource.data.trimEnd is float) && request.resource.data.trimEnd >= 0 && request.resource.data.trimEnd <= 30))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
             || request.resource.data.updatedAt is int);
     }

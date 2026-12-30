@@ -25480,7 +25480,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capawesome/capacitor-google-sign-in/dist/esm/index.js
-var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web-DUcWht7y.js").then((m) => new m.GoogleSignInWeb()), []) });
+var GoogleSignIn = registerPlugin("GoogleSignIn", { web: () => __vitePreload(() => import("./web--XafiiZS.js").then((m) => new m.GoogleSignInWeb()), []) });
 // node_modules/@firebase/webchannel-wrapper/dist/bloom-blob/esm/bloom_blob_es2018.js
 var commonjsGlobal$1 = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
 var bloom_blob_es2018 = {};
@@ -64803,6 +64803,48 @@ async function fetchJsonWithTimeout(pathOrUrl, options = {}) {
 		if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
 	}
 }
+function getMaxDurationSeconds(target) {
+	return target === "reel" ? 30 : 300;
+}
+function formatDurationCompact(totalSeconds) {
+	const safe = Math.max(0, Math.round(totalSeconds));
+	return `${Math.floor(safe / 60)}:${(safe % 60).toString().padStart(2, "0")}`;
+}
+function validateVideoDuration(rawDuration, target) {
+	const maxSeconds = getMaxDurationSeconds(target);
+	const label = target === "reel" ? "Reels / Shorts" : "Long videos";
+	if (typeof rawDuration !== "number" || !Number.isFinite(rawDuration) || rawDuration <= 0) return {
+		valid: false,
+		code: "INVALID_METADATA",
+		error: "Video duration metadata is missing, corrupted, or invalid. Please select a valid MP4, MOV, or WebM video.",
+		maxSeconds,
+		target
+	};
+	if (rawDuration > 604800) return {
+		valid: false,
+		code: "INVALID_METADATA",
+		error: "Video duration metadata appears corrupted or unverifiable.",
+		maxSeconds,
+		target
+	};
+	if (rawDuration > maxSeconds + .05) {
+		const actualRounded = Number(rawDuration.toFixed(1));
+		return {
+			valid: false,
+			code: "DURATION_EXCEEDED",
+			error: target === "reel" ? `${label} must be ${maxSeconds} seconds or shorter. This video is ${actualRounded}s (${formatDurationCompact(actualRounded)}).` : `${label} must be 5 minutes (${maxSeconds} seconds) or shorter. This video is ${formatDurationCompact(actualRounded)} (${actualRounded}s).`,
+			durationSeconds: rawDuration,
+			maxSeconds,
+			target
+		};
+	}
+	return {
+		valid: true,
+		durationSeconds: Number(rawDuration.toFixed(3)),
+		maxSeconds,
+		target
+	};
+}
 // src/services/streamingService.ts
 /**
 * Vio Streaming Cloud & Adaptive Bitrate (ABR) Client Engine
@@ -64839,6 +64881,7 @@ function sanitizePlayableVideoUrl(url, _itemId, _kind = "video", rejectBlob = fa
 	}
 	return trimmed;
 }
+var MAX_SHORTS_DURATION_SECONDS = 30;
 function validateUploadVideoFile(file) {
 	const lowerName = (file.name || "").toLowerCase();
 	const mime = (file.type || "").toLowerCase();
@@ -65390,6 +65433,118 @@ async function recordVideoViewOnServer(videoId) {
 			counted: false
 		};
 	}
+}
+/**
+* Reads actual video duration from local File/Blob metadata using an off-screen <video> element.
+* Rejects missing, NaN, Infinity, <= 0, corrupted, or timed-out metadata.
+*/
+function readVideoFileDuration(source, timeoutMs = 12e3) {
+	return new Promise((resolve) => {
+		const objectUrl = URL.createObjectURL(source);
+		const video = document.createElement("video");
+		video.preload = "metadata";
+		video.muted = true;
+		video.playsInline = true;
+		let settled = false;
+		const finish = (result) => {
+			if (settled) return;
+			settled = true;
+			window.clearTimeout(timer);
+			video.onloadedmetadata = null;
+			video.ondurationchange = null;
+			video.onerror = null;
+			video.removeAttribute("src");
+			try {
+				video.load();
+			} catch {}
+			URL.revokeObjectURL(objectUrl);
+			resolve(result);
+		};
+		const timer = window.setTimeout(() => {
+			finish({
+				valid: false,
+				error: "Timed out while reading video duration metadata. The file may be corrupted or unsupported."
+			});
+		}, timeoutMs);
+		const checkDuration = () => {
+			const dur = video.duration;
+			if (Number.isFinite(dur) && dur > 0) finish({
+				valid: true,
+				durationSeconds: Number(dur.toFixed(3)),
+				width: video.videoWidth || void 0,
+				height: video.videoHeight || void 0
+			});
+		};
+		video.onloadedmetadata = () => {
+			if (Number.isFinite(video.duration) && video.duration > 0) checkDuration();
+			else if (video.duration === Infinity) try {
+				video.currentTime = 1e101;
+				video.ontimeupdate = () => {
+					video.ontimeupdate = null;
+					video.currentTime = 0;
+					checkDuration();
+				};
+			} catch {
+				finish({
+					valid: false,
+					error: "Video duration metadata is missing or unverifiable."
+				});
+			}
+			else finish({
+				valid: false,
+				error: "Video duration metadata is missing, corrupted, or zero."
+			});
+		};
+		video.ondurationchange = () => {
+			if (Number.isFinite(video.duration) && video.duration > 0) checkDuration();
+		};
+		video.onerror = () => {
+			finish({
+				valid: false,
+				error: "Could not read video file metadata. The file may be corrupted or unsupported."
+			});
+		};
+		video.src = objectUrl;
+	});
+}
+/**
+* Verifies real video duration independently on the backend server.
+* Client duration values are never trusted to approve uploads.
+*/
+async function verifyServerVideoDuration(params) {
+	const headers = await buildProtectedHeaders({
+		"Content-Type": "application/json",
+		Authorization: `Bearer ${await getFirebaseAuthToken()}`
+	});
+	const res = await fetch(resolveApiUrl("/api/uploads/verify-duration"), {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			objectPath: params.objectPath,
+			url: params.url,
+			target: params.target
+		})
+	});
+	const rawText = await res.text().catch(() => "");
+	let data = null;
+	try {
+		data = rawText ? JSON.parse(rawText) : null;
+	} catch {
+		throw new StreamingServiceError("Invalid response from duration verification server.", "INVALID_RESPONSE", res.status);
+	}
+	if (!res.ok || !data?.valid) return {
+		valid: false,
+		maxSeconds: typeof data?.maxSeconds === "number" ? data.maxSeconds : getMaxDurationSeconds(params.target),
+		code: data?.code || "DURATION_REJECTED",
+		error: data?.error || "Video duration validation failed on the server."
+	};
+	return {
+		valid: true,
+		verifiedDurationSeconds: data.verifiedDurationSeconds,
+		maxSeconds: data.maxSeconds,
+		container: data.container,
+		verificationToken: data.verificationToken
+	};
 }
 // src/services/managementService.ts
 async function buildAuthHeaders(includeJson = false) {
@@ -113199,13 +113354,15 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const [file, setFile] = (0, import_react.useState)(null);
 	const [url, setUrl] = (0, import_react.useState)("");
 	const [resolvedVideoUrl, setResolvedVideoUrl] = (0, import_react.useState)("");
-	const [videoDuration, setVideoDuration] = (0, import_react.useState)(120);
-	const [videoResolution, setVideoResolution] = (0, import_react.useState)("1920x1080");
+	const [videoDuration, setVideoDuration] = (0, import_react.useState)(0);
+	const [durationStatus, setDurationStatus] = (0, import_react.useState)("idle");
+	const [durationError, setDurationError] = (0, import_react.useState)(null);
+	const [videoResolution, setVideoResolution] = (0, import_react.useState)("—");
 	const [sourceWidth, setSourceWidth] = (0, import_react.useState)(1920);
 	const [sourceHeight, setSourceHeight] = (0, import_react.useState)(1080);
 	const [copiedPreviewLink, setCopiedPreviewLink] = (0, import_react.useState)(false);
 	const [trimStart, setTrimStart] = (0, import_react.useState)(0);
-	const [trimEnd, setTrimEnd] = (0, import_react.useState)(120);
+	const [trimEnd, setTrimEnd] = (0, import_react.useState)(0);
 	const [cropAspect, setCropAspect] = (0, import_react.useState)(defaultTarget === "reel" ? "9:16" : "original");
 	const [cropFit, setCropFit] = (0, import_react.useState)(defaultTarget === "reel" ? "cover" : "contain");
 	const [isMutedAudio, setIsMutedAudio] = (0, import_react.useState)(false);
@@ -113291,6 +113448,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const closeTimeoutRef = (0, import_react.useRef)(null);
 	const blobUrlRef = (0, import_react.useRef)(null);
 	const publishedBlobUrlsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+	const durationCheckSeqRef = (0, import_react.useRef)(0);
+	const publishTargetRef = (0, import_react.useRef)(defaultTarget);
+	(0, import_react.useEffect)(() => {
+		publishTargetRef.current = publishTarget;
+	}, [publishTarget]);
 	const cleanTitleFromFileName = (name) => {
 		const withoutExt = name.replace(/\.[^/.]+$/, "");
 		const humanized = withoutExt.replace(/[_-]+/g, " ").replace(/\b(1080p|720p|480p|4k|hdr|master|final|h264|hevc|x264|v\d+)\b/gi, "").replace(/\s+/g, " ").trim();
@@ -113460,7 +113622,12 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			setThumbStorageMode(null);
 			setCopiedPreviewLink(false);
 			setTrimStart(0);
-			setTrimEnd(120);
+			setTrimEnd(0);
+			setVideoDuration(0);
+			setDurationStatus("idle");
+			setDurationError(null);
+			setVideoResolution("—");
+			durationCheckSeqRef.current += 1;
 			setCropAspect(defaultTarget === "reel" ? "9:16" : "original");
 			setCropFit(defaultTarget === "reel" ? "cover" : "contain");
 			setIsMutedAudio(false);
@@ -113495,14 +113662,24 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	]);
 	const handleSelectPublishTarget = (target) => {
 		setPublishTarget(target);
+		publishTargetRef.current = target;
 		if (target === "reel") {
 			setCropAspect((prev) => prev === "original" || prev === "16:9" ? "9:16" : prev);
 			setCropFit("cover");
 			setHashtagsInput((prev) => prev.trim() ? prev : "#shorts #reels #vio");
-			if (trimEnd - trimStart > 180) setTrimEnd(Math.min(videoDuration, trimStart + 180));
 		} else {
 			setCropAspect((prev) => prev === "9:16" ? "original" : prev);
 			setCropFit("contain");
+		}
+		if (durationStatus === "valid" && videoDuration > 0) {
+			const check = validateVideoDuration(videoDuration, target);
+			if (!check.valid) {
+				setDurationError(check.error || "Video exceeds maximum allowed duration.");
+				setError(check.error || "Video exceeds maximum allowed duration.");
+			} else {
+				setDurationError(null);
+				setError(null);
+			}
 		}
 	};
 	if (!isOpen) return null;
@@ -113511,8 +113688,15 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 	const currentStepIndex = STEPS.findIndex((s) => s.id === activeStep);
 	const previewShareLink = `${window.location.origin}${window.location.pathname}?v=vio-${draftSlugId}`;
 	const parsedHashtags = Array.from(new Set(hashtagsInput.split(/[\s,]+/).map((token) => token.trim().replace(/^#+/, "")).filter(Boolean).map((token) => `#${token}`)));
-	const trimmedDuration = Math.max(1, Math.round(trimEnd - trimStart));
-	const exceedsShortsMax = publishTarget === "reel" && trimmedDuration > 180;
+	const maxAllowedDuration = publishTarget === "reel" ? MAX_SHORTS_DURATION_SECONDS : 300;
+	const maxAllowedShortLabel = publishTarget === "reel" ? "0:30 max" : "5:00 max";
+	const sourceDurationCheck = durationStatus === "valid" && videoDuration > 0 ? validateVideoDuration(videoDuration, publishTarget) : null;
+	const trimmedDuration = videoDuration > 0 ? Math.max(.5, Number((trimEnd - trimStart).toFixed(2))) : 0;
+	const exceedsSourceMax = Boolean(sourceDurationCheck && !sourceDurationCheck.valid);
+	const exceedsShortsMax = publishTarget === "reel" && (exceedsSourceMax || trimmedDuration > MAX_SHORTS_DURATION_SECONDS);
+	const exceedsLongMax = publishTarget === "video" && (exceedsSourceMax || trimmedDuration > 300);
+	const isDurationInvalid = hasSource && (durationStatus === "checking" || durationStatus === "invalid" || videoDuration <= 0 || exceedsSourceMax || trimmedDuration > maxAllowedDuration);
+	const durationValidationMessage = durationStatus === "checking" ? "Checking actual video duration metadata..." : durationError || (sourceDurationCheck && !sourceDurationCheck.valid ? sourceDurationCheck.error : null) || (trimmedDuration > maxAllowedDuration ? publishTarget === "reel" ? `Reels / Shorts must be 30 seconds or shorter. Selected clip is ${formatDurationCompact(trimmedDuration)}.` : `Long videos must be 5 minutes (300 seconds) or shorter. Selected clip is ${formatDurationCompact(trimmedDuration)}.` : null);
 	const stageSelectedSource = (sizeLabel, isLocalFile) => {
 		setUploadPhase("staged");
 		setUploadProgress(0);
@@ -113551,9 +113735,41 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		publishedMediaIdRef.current = null;
 		publishingLockRef.current = false;
 		setError(null);
+		setDurationStatus("checking");
+		setDurationError(null);
+		setVideoDuration(0);
+		setTrimStart(0);
+		setTrimEnd(0);
+		setVideoResolution("Checking...");
 		if (!opts?.keepStep) setActiveStep("details");
 		stageSelectedSource(formatFileSize(selected.size), true);
 		extractThumbnails(blobUrl);
+		const checkSeq = ++durationCheckSeqRef.current;
+		readVideoFileDuration(selected).then((meta) => {
+			if (checkSeq !== durationCheckSeqRef.current) return;
+			if (!meta.valid || typeof meta.durationSeconds !== "number") {
+				setDurationStatus("invalid");
+				setVideoDuration(0);
+				const msg = meta.error || "Video duration metadata is missing, corrupted, or unverifiable. Please choose another MP4, MOV, or WebM file.";
+				setDurationError(msg);
+				setError(msg);
+				return;
+			}
+			setVideoDuration(meta.durationSeconds);
+			setTrimStart(0);
+			setTrimEnd(meta.durationSeconds);
+			if (meta.width && meta.height) {
+				setSourceWidth(meta.width);
+				setSourceHeight(meta.height);
+				setVideoResolution(`${meta.width}x${meta.height}`);
+			}
+			setDurationStatus("valid");
+			const limitCheck = validateVideoDuration(meta.durationSeconds, publishTargetRef.current);
+			if (!limitCheck.valid) {
+				setDurationError(limitCheck.error || "Video exceeds maximum allowed duration.");
+				setError(limitCheck.error || "Video exceeds maximum allowed duration.");
+			} else setDurationError(null);
+		});
 	};
 	const handleExportFilteredVideo = async () => {
 		if (!file || isExportingFiltered || isFilterConfigNeutral(filterAdjustments)) return;
@@ -113671,7 +113887,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			recordTimerRef.current = window.setInterval(() => {
 				setRecordSeconds((s) => {
 					const next = s + 1;
-					if (publishTarget === "reel" && next >= 180) {
+					if (next >= (publishTargetRef.current === "reel" ? MAX_SHORTS_DURATION_SECONDS : 300)) {
 						if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
 					}
 					return next;
@@ -113695,7 +113911,13 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			rec.resume();
 			setRecordingState("recording");
 			recordTimerRef.current = window.setInterval(() => {
-				setRecordSeconds((s) => s + 1);
+				setRecordSeconds((s) => {
+					const next = s + 1;
+					if (next >= (publishTargetRef.current === "reel" ? MAX_SHORTS_DURATION_SECONDS : 300)) {
+						if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
+					}
+					return next;
+				});
 			}, 1e3);
 		}
 	};
@@ -113769,6 +113991,13 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		setSourceType("url");
 		setFile(null);
 		setResolvedVideoUrl(targetUrl);
+		setDurationStatus("checking");
+		setDurationError(null);
+		setVideoDuration(0);
+		setTrimStart(0);
+		setTrimEnd(0);
+		setVideoResolution("Checking...");
+		durationCheckSeqRef.current += 1;
 		const inferred = targetUrl.split("/").pop()?.split("?")[0] || "Uploaded Video Stream";
 		setTitle(cleanTitleFromFileName(inferred));
 		setActiveStep("details");
@@ -113787,6 +114016,13 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		setFile(null);
 		setResolvedVideoUrl("");
 		setUrl("");
+		setVideoDuration(0);
+		setTrimStart(0);
+		setTrimEnd(0);
+		setDurationStatus("idle");
+		setDurationError(null);
+		setVideoResolution("—");
+		durationCheckSeqRef.current += 1;
 		setUploadPhase("idle");
 		setUploadProgress(0);
 		setError(null);
@@ -113817,22 +114053,54 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 				else {
 					setIsGeneratingThumbs(false);
 					setThumbGenerationStatus("fallback");
+					if (!isBlobSrc) {
+						setDurationStatus("invalid");
+						setVideoDuration(0);
+						const msg = "Could not verify video duration metadata from this URL. Please use a direct HTTPS MP4, MOV, or WebM video.";
+						setDurationError(msg);
+						setError(msg);
+					}
 				}
+			};
+			const applyReadMetadata = (rawDur, w, h) => {
+				if (w > 0 && h > 0) {
+					setSourceWidth(w);
+					setSourceHeight(h);
+					setVideoResolution(`${w}x${h}`);
+					if (h > w && publishTargetRef.current === "reel") setCropAspect("9:16");
+				}
+				if (isBlobSrc) return;
+				if (!Number.isFinite(rawDur) || rawDur <= 0) {
+					setDurationStatus("invalid");
+					setVideoDuration(0);
+					const msg = "Video duration metadata is missing, corrupted, or invalid for this URL.";
+					setDurationError(msg);
+					setError(msg);
+					return;
+				}
+				const safeDur = Number(rawDur.toFixed(3));
+				setVideoDuration(safeDur);
+				setTrimStart(0);
+				setTrimEnd(safeDur);
+				setDurationStatus("valid");
+				const check = validateVideoDuration(safeDur, publishTargetRef.current);
+				if (!check.valid) {
+					setDurationError(check.error || "Video exceeds maximum allowed duration.");
+					setError(check.error || "Video exceeds maximum allowed duration.");
+				} else setDurationError(null);
 			};
 			const captureFrames = async () => {
 				if (capturedStarted) return;
 				capturedStarted = true;
-				const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 120;
-				setVideoDuration(dur);
-				setTrimStart(0);
-				setTrimEnd(publishTarget === "reel" ? Math.min(dur, 180) : dur);
-				if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-					setSourceWidth(vid.videoWidth);
-					setSourceHeight(vid.videoHeight);
-					setVideoResolution(`${vid.videoWidth}x${vid.videoHeight}`);
-					if (vid.videoHeight > vid.videoWidth && publishTarget === "reel") setCropAspect("9:16");
-				}
+				const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 0;
+				applyReadMetadata(dur, vid.videoWidth, vid.videoHeight);
 				if (!withCors && !isBlobSrc) {
+					cleanupVideo(vid);
+					setIsGeneratingThumbs(false);
+					setThumbGenerationStatus("fallback");
+					return;
+				}
+				if (dur <= 0) {
 					cleanupVideo(vid);
 					setIsGeneratingThumbs(false);
 					setThumbGenerationStatus("fallback");
@@ -113895,15 +114163,8 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 				captureFrames();
 			};
 			vid.onloadedmetadata = () => {
-				const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 120;
-				setVideoDuration(dur);
-				setTrimStart(0);
-				setTrimEnd(publishTarget === "reel" ? Math.min(dur, 180) : dur);
-				if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-					setSourceWidth(vid.videoWidth);
-					setSourceHeight(vid.videoHeight);
-					setVideoResolution(`${vid.videoWidth}x${vid.videoHeight}`);
-				}
+				const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 0;
+				applyReadMetadata(dur, vid.videoWidth, vid.videoHeight);
 				setTimeout(() => {
 					if (!capturedStarted) captureFrames();
 				}, 700);
@@ -114043,8 +114304,19 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 				return;
 			}
 		}
-		if (publishTarget === "reel" && trimmedDuration > 180) {
-			setError(`Reels must be 3 minutes (180s) or shorter. Trim your clip in "Edit & Filters" or switch to Long Video.`);
+		if (durationStatus === "checking") {
+			setError("Please wait while we verify your video duration metadata.");
+			return;
+		}
+		const localDurationCheck = validateVideoDuration(videoDuration, publishTarget);
+		if (!localDurationCheck.valid || durationStatus !== "valid") {
+			const msg = durationError || localDurationCheck.error || "Video duration metadata is invalid or exceeds the allowed limit.";
+			setError(msg);
+			setUploadPhase("failed");
+			return;
+		}
+		if (trimmedDuration > maxAllowedDuration) {
+			setError(publishTarget === "reel" ? `Reels / Shorts must be 30 seconds or shorter.` : `Long videos must be 5 minutes (300 seconds) or shorter.`);
 			setActiveStep("elements");
 			return;
 		}
@@ -114145,7 +114417,24 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 			}
 			if (!effectiveUrl || !file && effectiveUrl.startsWith("blob:")) throw new Error("Please select a valid video file or enter a stream URL.");
 			setUploadPhase("verifying");
-			setUploadProgress(91);
+			setUploadProgress(90);
+			setUploadSpeed("Verifying actual video duration on server...");
+			const serverDuration = await verifyServerVideoDuration(uploadedSourcePath ? {
+				objectPath: uploadedSourcePath,
+				target: publishTarget
+			} : {
+				url: effectiveUrl,
+				target: publishTarget
+			});
+			if (!serverDuration.valid || typeof serverDuration.verifiedDurationSeconds !== "number") {
+				const msg = serverDuration.error || `Server rejected this video: duration exceeds ${maxAllowedDuration}s limit or metadata could not be verified.`;
+				setDurationError(msg);
+				throw new StreamingServiceError(msg, serverDuration.code || "DURATION_EXCEEDED", 422);
+			}
+			const verifiedDuration = Number(serverDuration.verifiedDurationSeconds.toFixed(2));
+			setVideoDuration(verifiedDuration);
+			setUploadPhase("verifying");
+			setUploadProgress(92);
 			setUploadSpeed("Uploading cover thumbnail & saving metadata...");
 			if (finalPoster.startsWith("data:image/")) {
 				if (permCheck.storageReady) {
@@ -114201,7 +114490,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					monetizationEnabled,
 					filterStyle: appliedCssFilter,
 					filterPreset: appliedFilterPreset,
-					duration: trimmedDuration,
+					duration: verifiedDuration,
 					...normalizedTrimStart !== void 0 ? { trimStart: normalizedTrimStart } : {},
 					...normalizedTrimEnd !== void 0 ? { trimEnd: normalizedTrimEnd } : {},
 					cropAspect,
@@ -114269,7 +114558,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 					likes: 0,
 					dislikes: 0,
 					publishedAt: "Just now",
-					duration: trimmedDuration,
+					duration: verifiedDuration,
 					category,
 					language: videoLanguage,
 					monetizationEnabled,
@@ -114374,6 +114663,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 		}
 	};
 	const handleNextStep = () => {
+		if (isDurationInvalid) {
+			setError(durationValidationMessage || "Please select a valid video within the allowed duration limit before continuing.");
+			return;
+		}
 		if (activeStep === "details" && !title.trim()) {
 			setError("Please enter a video title before continuing.");
 			return;
@@ -114482,7 +114775,7 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 										children: "Upload Long Video"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-[11px] text-[var(--ink-medium)]",
-										children: "16:9 widescreen · MP4, MOV, WebM"
+										children: "16:9 · Max 5 min (300s) · MP4, MOV, WebM"
 									})]
 								})]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -114496,10 +114789,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 									className: "min-w-0",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-xs sm:text-sm font-bold text-[var(--ink)]",
-										children: "Upload Reels"
+										children: "Upload Reels / Shorts"
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "text-[11px] text-[var(--ink-medium)]",
-										children: "9:16 vertical · Up to 3 min"
+										children: "9:16 vertical · Max 30 seconds"
 									})]
 								})]
 							})]
@@ -114558,11 +114851,11 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-base font-bold text-[var(--ink)]",
-									children: isDragging ? "Drop your video file here" : publishTarget === "reel" ? "Select Vertical Short / Reel (Up to 3 min)" : t("upload.selectFromGallery", "Choose Long Video from Gallery / Files")
+									children: isDragging ? "Drop your video file here" : publishTarget === "reel" ? "Select Vertical Short / Reel (Max 30s)" : t("upload.selectFromGallery", "Choose Long Video (Max 5 min)")
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "mt-1.5 text-xs text-[var(--ink-medium)] max-w-md",
-									children: publishTarget === "reel" ? "Upload vertical 9:16 Reels up to 3 minutes (MP4, MOV, WebM, max 500 MB)." : "Drag & drop or tap below to pick HD films, tutorials, or Gaming clips. Supports MP4, MOV, WebM (up to 500 MB)."
+									children: publishTarget === "reel" ? "Upload vertical 9:16 Reels up to 30 seconds (MP4, MOV, WebM, max 500 MB)." : "Upload HD videos up to 5 minutes (300 seconds). Supports MP4, MOV, WebM (max 500 MB)."
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "mt-6 flex flex-wrap items-center justify-center gap-3",
@@ -114626,7 +114919,9 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `h-2 w-2 rounded-full bg-white ${recordingState === "recording" ? "animate-pulse" : ""}` }),
 															recordingState === "paused" ? "PAUSED" : "REC",
 															" ",
-															formatTime(recordSeconds)
+															formatTime(recordSeconds),
+															" / ",
+															formatDurationCompact(maxAllowedDuration)
 														]
 													}) : recordingState === "preview" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: "inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-black shadow-md",
@@ -115193,10 +115488,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															className: `text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${publishTarget === "video" ? "border-[#00CFE8] bg-[#00CFE8]/10" : "border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]"}`,
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 																className: "text-sm font-semibold text-[var(--ink)]",
-																children: "Long Video (16:9)"
+																children: "Long Video (16:9 · Max 5:00)"
 															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 																className: "text-xs text-[var(--ink-medium)] mt-0.5",
-																children: "Appears in Home feed, Watch view & Studio."
+																children: "Max 5 minutes (300s). Appears in Home feed & Watch view."
 															})]
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 															type: "button",
@@ -115204,10 +115499,10 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															className: `text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${publishTarget === "reel" ? "border-[#155EEF] bg-[#155EEF]/10" : "border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]"}`,
 															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 																className: "text-sm font-semibold text-[var(--ink)]",
-																children: "Short / Reel (9:16 · Max 3 min)"
+																children: "Short / Reel (9:16 · Max 0:30)"
 															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 																className: "text-xs text-[var(--ink-medium)] mt-0.5",
-																children: "Appears in the vertical Reels feed & Home Reels shelf."
+																children: "Max 30 seconds. Appears in the vertical Reels feed."
 															})]
 														})]
 													})]
@@ -115223,30 +115518,30 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 																className: "flex items-center gap-2",
 																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-																	className: `text-xs font-mono font-bold tabular-nums px-2 py-0.5 rounded-md ${exceedsShortsMax ? "bg-rose-500/15 text-rose-500" : "bg-[var(--card-hover)] text-[var(--ink)]"}`,
+																	className: `text-xs font-mono font-bold tabular-nums px-2 py-0.5 rounded-md ${isDurationInvalid ? "bg-rose-500/15 text-rose-500" : "bg-[var(--card-hover)] text-[var(--ink)]"}`,
 																	children: [
-																		formatTime(trimmedDuration),
-																		" ",
-																		publishTarget === "reel" ? "/ 3:00 max" : ""
+																		videoDuration > 0 ? formatTime(trimmedDuration) : "—",
+																		" / ",
+																		maxAllowedShortLabel
 																	]
-																}), (trimStart > 0 || trimEnd < videoDuration) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																}), (trimStart > 0 || videoDuration > 0 && trimEnd < videoDuration) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 																	type: "button",
 																	onClick: () => {
 																		setTrimStart(0);
-																		setTrimEnd(publishTarget === "reel" ? Math.min(videoDuration, 180) : videoDuration);
+																		setTrimEnd(videoDuration);
 																	},
 																	className: "text-[11px] font-semibold text-[#00CFE8] hover:underline cursor-pointer",
 																	children: "Reset trim"
 																})]
 															})]
 														}),
-														exceedsShortsMax && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs text-rose-400 flex items-center justify-between gap-2",
-															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reels limit is 3 minutes (180s). Trim below 3:00 or switch to Long Video." }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+														(exceedsShortsMax || exceedsLongMax) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs text-rose-400 flex flex-wrap items-center justify-between gap-2",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: publishTarget === "reel" ? `Reels / Shorts limit is 30 seconds. Source video is ${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s).` : `Long video limit is 5 minutes (300s). Source video is ${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s).` }), publishTarget === "reel" && videoDuration <= 300 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 																type: "button",
-																onClick: () => setTrimEnd(Math.min(videoDuration, trimStart + 180)),
-																className: "shrink-0 rounded-full bg-[#155EEF] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer",
-																children: "Auto-trim 3:00"
+																onClick: () => handleSelectPublishTarget("video"),
+																className: "shrink-0 rounded-full bg-[#00CFE8] text-black px-2.5 py-1 text-[11px] font-bold cursor-pointer",
+																children: "Switch to Long Video"
 															})]
 														}),
 														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -115624,15 +115919,15 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 															]
 														})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-5 w-5 text-emerald-400 shrink-0" })]
 													}),
-													publishTarget === "reel" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 														className: "p-4 flex items-center justify-between gap-3",
 														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 															className: "text-sm font-semibold text-[var(--ink)]",
-															children: "Reels 3-Minute Check"
+															children: publishTarget === "reel" ? "Reels / Shorts 30-Second Limit" : "Long Video 5-Minute (300s) Limit"
 														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 															className: "text-xs text-[var(--ink-medium)] mt-0.5",
-															children: exceedsShortsMax ? `Duration (${formatTime(trimmedDuration)}) exceeds 3:00 limit. Trim in Edit & Filters.` : `Duration (${formatTime(trimmedDuration)}) is valid for Reels vertical feed.`
-														})] }), exceedsShortsMax ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "h-5 w-5 text-rose-500 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-5 w-5 text-emerald-400 shrink-0" })]
+															children: durationStatus === "checking" ? "Reading actual video duration metadata..." : durationStatus === "invalid" || videoDuration <= 0 ? durationError || "Video duration metadata is missing or corrupted." : exceedsSourceMax ? durationValidationMessage : `Duration (${formatDurationCompact(videoDuration)} · ${Math.round(videoDuration)}s) is within the ${maxAllowedShortLabel} limit.`
+														})] }), isDurationInvalid ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "h-5 w-5 text-rose-500 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-5 w-5 text-emerald-400 shrink-0" })]
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 														className: "p-4 space-y-2",
@@ -115851,15 +116146,20 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 												})] }),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 													className: "flex items-center justify-between pt-2 border-t border-[var(--ink-faint)]",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 														className: "text-[11px] text-[var(--ink-medium)]",
-														children: "Video quality & trim"
+														children: [
+															"Duration (",
+															maxAllowedShortLabel,
+															") & quality"
+														]
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "text-xs font-medium text-[var(--ink)] mt-0.5 tabular-nums",
+														className: `text-xs font-medium mt-0.5 tabular-nums ${isDurationInvalid ? "text-rose-500" : "text-[var(--ink)]"}`,
 														children: [
 															videoResolution,
-															" · ",
-															formatTime(trimmedDuration)
+															" ·",
+															" ",
+															durationStatus === "checking" ? "Checking..." : videoDuration > 0 ? `${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s)` : "Invalid metadata"
 														]
 													})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 														className: "flex items-center gap-1",
@@ -115940,28 +116240,31 @@ var VideoUploadModal = ({ isOpen, onClose, onPublishVideo, onPublishReel, defaul
 									}),
 									activeStep !== "visibility" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
-										disabled: isPublishing || signingInGoogle,
+										disabled: isPublishing || signingInGoogle || isDurationInvalid,
+										title: isDurationInvalid ? durationValidationMessage || "Invalid duration" : void 0,
 										onClick: () => {
 											if (!currentUser) handleInlineGoogleSignIn();
 											else handlePublish();
 										},
-										className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors disabled:opacity-40 cursor-pointer",
+										className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Zap, { className: "h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: !currentUser ? signingInGoogle ? "Signing in..." : "Sign in & Publish" : publishTarget === "reel" ? "Publish Short" : "Quick Publish" })]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
-										disabled: isPublishing,
+										disabled: isPublishing || isDurationInvalid,
+										title: isDurationInvalid ? durationValidationMessage || "Invalid duration" : void 0,
 										onClick: handleNextStep,
-										className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] text-[var(--bg)] px-5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 cursor-pointer",
+										className: "min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] text-[var(--bg)] px-5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Next" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "h-3.5 w-3.5" })]
 									})] }),
 									activeStep === "visibility" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
-										disabled: isPublishing || signingInGoogle,
+										disabled: isPublishing || signingInGoogle || isDurationInvalid,
+										title: isDurationInvalid ? durationValidationMessage || "Invalid duration" : void 0,
 										onClick: () => {
 											if (!currentUser) handleInlineGoogleSignIn();
 											else handlePublish();
 										},
-										className: `min-h-[40px] inline-flex items-center gap-2 rounded-full px-6 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer ${isPublishing || signingInGoogle ? "bg-[var(--ink-faint)] text-[var(--ink-medium)] cursor-not-allowed" : "bg-[#155EEF] hover:bg-[#0F4ACC] active:scale-95"}`,
+										className: `min-h-[40px] inline-flex items-center gap-2 rounded-full px-6 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer ${isPublishing || signingInGoogle || isDurationInvalid ? "bg-[var(--ink-faint)] text-[var(--ink-medium)] cursor-not-allowed" : "bg-[#155EEF] hover:bg-[#0F4ACC] active:scale-95"}`,
 										children: isPublishing ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-3.5 w-3.5 animate-spin" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: uploadPhase === "validating" ? "Validating..." : uploadPhase === "verifying" ? "Verifying..." : uploadPhase === "processing" ? "Processing..." : `Uploading (${uploadProgress}%)` })] }) : uploadPhase === "completed" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Published" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: !currentUser ? signingInGoogle ? "Signing in..." : "Sign in to Publish" : visibility === "private" ? "Save" : publishTarget === "reel" ? "Publish Short" : "Publish" })
 									})
 								]
@@ -126562,7 +126865,7 @@ var NativeAdPluginEvents;
 	NativeAdPluginEvents["Closed"] = "nativeAdClosed";
 	NativeAdPluginEvents["AdPaid"] = "nativeAdPaid";
 })(NativeAdPluginEvents || (NativeAdPluginEvents = {}));
-var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-DS0nykAY.js").then((m) => new m.AdMobWeb()), []) });
+var AdMob = registerPlugin("AdMob", { web: () => __vitePreload(() => import("./web-DBIIX3ad.js").then((m) => new m.AdMobWeb()), []) });
 // src/config/admobConfig.ts
 var ADMOB_PRODUCTION_BANNER_AD_UNIT_ID = "ca-app-pub-7864026646346343/1143034469";
 var ADMOB_TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741";
@@ -139540,6 +139843,55 @@ var StoryViewerModal = ({ isOpen, groups, initialGroupIndex, currentUser, onClos
 		]
 	});
 };
+var SWIPE_DISTANCE_RATIO = .22;
+var PANE_ORDER = [
+	"camera",
+	"home",
+	"dm"
+];
+function getPaneIndex(pane) {
+	return PANE_ORDER.indexOf(pane);
+}
+/**
+* Resolves at most ONE pane transition per horizontal swipe gesture.
+* - Swipe RIGHT (dx > 0): moves toward 'camera' (dm -> home -> camera)
+* - Swipe LEFT  (dx < 0): moves toward 'dm'     (camera -> home -> dm)
+* Vertical scrolling, small jitter, interactive targets, and horizontal carousels
+* are strictly ignored so they never conflict with Reels or Home scrolling.
+*/
+function resolveSwipePane(input) {
+	const { dx, dy, durationMs, viewportWidth, currentPane, startedOnInteractive = false, insideHorizontalScroller = false } = input;
+	if (startedOnInteractive || insideHorizontalScroller) return currentPane;
+	const absX = Math.abs(dx);
+	const absY = Math.abs(dy);
+	if (absX < 12) return currentPane;
+	if (absX <= absY * 1.35) return currentPane;
+	const distanceThreshold = Math.max(72, (viewportWidth > 0 ? viewportWidth : 390) * SWIPE_DISTANCE_RATIO);
+	const velocity = absX / (durationMs > 0 ? durationMs : 1);
+	if (!(absX >= distanceThreshold) && !(absX >= 36 && velocity >= .45)) return currentPane;
+	const currentIdx = getPaneIndex(currentPane);
+	const step = dx > 0 ? -1 : 1;
+	return PANE_ORDER[Math.max(0, Math.min(PANE_ORDER.length - 1, currentIdx + step))];
+}
+function shouldLockHorizontalAxis(dx, dy) {
+	const absX = Math.abs(dx);
+	const absY = Math.abs(dy);
+	if (absX < 12 && absY < 12) return "none";
+	if (absX > absY * 1.35) return "horizontal";
+	if (absY > absX * 1.1) return "vertical";
+	return "none";
+}
+function describeMediaPermissionError(err, kind = "camera-mic") {
+	const rawName = err && typeof err === "object" && "name" in err ? String(err.name || "") : "";
+	const combined = `${rawName} ${err instanceof Error ? err.message : typeof err === "string" ? err : ""}`.toLowerCase();
+	const label = kind === "camera" ? "Camera" : kind === "microphone" ? "Microphone" : kind === "storage" ? "Storage / Gallery" : "Camera & Microphone";
+	if (rawName === "NotAllowedError" || rawName === "PermissionDeniedError" || combined.includes("permission") || combined.includes("denied")) return `${label} permission was denied. Enable ${label.toLowerCase()} access in your browser or Android app settings, then tap Retry.`;
+	if (rawName === "NotFoundError" || rawName === "DevicesNotFoundError") return `No ${label.toLowerCase()} device was found on this phone. You can still choose a photo or video from Gallery.`;
+	if (rawName === "NotReadableError" || rawName === "TrackStartError") return `${label} is currently in use by another app. Close the other app and tap Retry.`;
+	if (rawName === "OverconstrainedError") return `Requested ${label.toLowerCase()} mode is not supported on this device. Tap Retry or open Gallery.`;
+	if (kind === "storage") return "Storage / Gallery access is unavailable. Please allow media access in your device settings and try again.";
+	return `${label} is unavailable right now. Please allow permission in settings or pick a file from Gallery.`;
+}
 // src/components/stories/StoryCreatorModal.tsx
 var TEXT_COLORS = [
 	"#FFFFFF",
@@ -139565,7 +139917,7 @@ var QUICK_EMOJIS = [
 	"🚀",
 	"😎"
 ];
-var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpenPrivacy, onPublished }) => {
+var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpenPrivacy, onPublished, initialFile = null, onInitialFileConsumed }) => {
 	const [slides, setSlides] = (0, import_react.useState)([]);
 	const [activeSlideIdx, setActiveSlideIdx] = (0, import_react.useState)(0);
 	const [visibility, setVisibility] = (0, import_react.useState)(privacySettings.defaultVisibility);
@@ -139632,6 +139984,12 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 		privacySettings.allowReplies
 	]);
 	(0, import_react.useEffect)(() => {
+		if (isOpen && initialFile) {
+			addFileAsSlide(initialFile);
+			onInitialFileConsumed?.();
+		}
+	}, [isOpen, initialFile]);
+	(0, import_react.useEffect)(() => {
 		if (error && visibility === "close_friends" && privacySettings.closeFriendsIds.length > 0) setError(null);
 	}, [
 		error,
@@ -139693,8 +140051,8 @@ var StoryCreatorModal = ({ isOpen, onClose, currentUser, privacySettings, onOpen
 					videoPreviewRef.current.play().catch(() => {});
 				}
 			});
-		} catch {
-			nativeCameraRef.current?.click();
+		} catch (err) {
+			setError(describeMediaPermissionError(err, "camera-mic"));
 		}
 	};
 	const capturePhoto = () => {
@@ -140651,6 +141009,538 @@ var StoryPrivacyModal = ({ isOpen, onClose, currentUserId, settings, channels, o
 		})
 	});
 };
+// src/components/stories/StoryCameraPane.tsx
+var MAX_STORY_RECORD_SEC = 15;
+var StoryCameraPane = ({ isActive, isSignedIn, onBackToHome, onCaptureFile, onOpenAuth }) => {
+	const [facing, setFacing] = (0, import_react.useState)("environment");
+	const [micEnabled, setMicEnabled] = (0, import_react.useState)(true);
+	const [mode, setMode] = (0, import_react.useState)("photo");
+	const [cameraReady, setCameraReady] = (0, import_react.useState)(false);
+	const [starting, setStarting] = (0, import_react.useState)(false);
+	const [permissionError, setPermissionError] = (0, import_react.useState)(null);
+	const [micNotice, setMicNotice] = (0, import_react.useState)(null);
+	const [storageError, setStorageError] = (0, import_react.useState)(null);
+	const [recording, setRecording] = (0, import_react.useState)(false);
+	const [recordSeconds, setRecordSeconds] = (0, import_react.useState)(0);
+	const videoRef = (0, import_react.useRef)(null);
+	const streamRef = (0, import_react.useRef)(null);
+	const recorderRef = (0, import_react.useRef)(null);
+	const chunksRef = (0, import_react.useRef)([]);
+	const timerRef = (0, import_react.useRef)(null);
+	const galleryInputRef = (0, import_react.useRef)(null);
+	const stopStream = (0, import_react.useCallback)(() => {
+		if (timerRef.current !== null) {
+			window.clearInterval(timerRef.current);
+			timerRef.current = null;
+		}
+		if (recorderRef.current && recorderRef.current.state !== "inactive") try {
+			recorderRef.current.stop();
+		} catch {}
+		recorderRef.current = null;
+		setRecording(false);
+		setRecordSeconds(0);
+		if (streamRef.current) {
+			streamRef.current.getTracks().forEach((t) => t.stop());
+			streamRef.current = null;
+		}
+		if (videoRef.current) videoRef.current.srcObject = null;
+		setCameraReady(false);
+		setStarting(false);
+	}, []);
+	const startCamera = (0, import_react.useCallback)(async () => {
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+			setPermissionError("Live camera is not supported in this browser. Tap Gallery below to pick a photo or video.");
+			return;
+		}
+		stopStream();
+		setPermissionError(null);
+		setMicNotice(null);
+		setStorageError(null);
+		setStarting(true);
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				video: {
+					facingMode: facing,
+					width: { ideal: 1080 },
+					height: { ideal: 1920 }
+				},
+				audio: micEnabled
+			});
+			streamRef.current = stream;
+			if (videoRef.current) {
+				videoRef.current.srcObject = stream;
+				await videoRef.current.play().catch(() => {});
+			}
+			setCameraReady(true);
+		} catch (err) {
+			if (micEnabled) try {
+				const videoOnly = await navigator.mediaDevices.getUserMedia({
+					video: {
+						facingMode: facing,
+						width: { ideal: 1080 },
+						height: { ideal: 1920 }
+					},
+					audio: false
+				});
+				streamRef.current = videoOnly;
+				if (videoRef.current) {
+					videoRef.current.srcObject = videoOnly;
+					await videoRef.current.play().catch(() => {});
+				}
+				setMicEnabled(false);
+				setCameraReady(true);
+				setMicNotice(describeMediaPermissionError(err, "microphone"));
+				return;
+			} catch (camOnlyErr) {
+				setPermissionError(describeMediaPermissionError(camOnlyErr, "camera-mic"));
+				return;
+			}
+			setPermissionError(describeMediaPermissionError(err, "camera"));
+		} finally {
+			setStarting(false);
+		}
+	}, [
+		facing,
+		micEnabled,
+		stopStream
+	]);
+	(0, import_react.useEffect)(() => {
+		if (isActive) startCamera();
+		else stopStream();
+		return () => {
+			stopStream();
+		};
+	}, [
+		isActive,
+		startCamera,
+		stopStream
+	]);
+	const handleCapturePhoto = () => {
+		if (!isSignedIn) {
+			onOpenAuth();
+			return;
+		}
+		const video = videoRef.current;
+		if (!video || !video.videoWidth || !video.videoHeight) {
+			setPermissionError("Camera is not ready yet. Please wait a second or tap Retry.");
+			return;
+		}
+		const canvas = document.createElement("canvas");
+		canvas.width = video.videoWidth;
+		canvas.height = video.videoHeight;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+		if (facing === "user") {
+			ctx.translate(canvas.width, 0);
+			ctx.scale(-1, 1);
+		}
+		ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+		canvas.toBlob((blob) => {
+			if (!blob) return;
+			const file = new File([blob], `vio-story-${Date.now()}.jpg`, { type: "image/jpeg" });
+			stopStream();
+			onCaptureFile(file);
+		}, "image/jpeg", .92);
+	};
+	const handleToggleVideoRecord = () => {
+		if (!isSignedIn) {
+			onOpenAuth();
+			return;
+		}
+		if (recording) {
+			if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+			if (timerRef.current !== null) {
+				window.clearInterval(timerRef.current);
+				timerRef.current = null;
+			}
+			setRecording(false);
+			return;
+		}
+		const stream = streamRef.current;
+		if (!stream || typeof MediaRecorder === "undefined") {
+			setPermissionError("Video recording is not supported on this browser. Please choose a clip from Gallery.");
+			return;
+		}
+		chunksRef.current = [];
+		setRecordSeconds(0);
+		const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus") ? "video/webm;codecs=vp8,opus" : MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "";
+		try {
+			const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : void 0);
+			recorderRef.current = recorder;
+			recorder.ondataavailable = (ev) => {
+				if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+			};
+			recorder.onstop = () => {
+				const resolvedMime = recorder.mimeType || mime || "video/webm";
+				const ext = resolvedMime.includes("mp4") ? "mp4" : "webm";
+				const blob = new Blob(chunksRef.current, { type: resolvedMime });
+				if (blob.size > 0) {
+					const file = new File([blob], `vio-story-${Date.now()}.${ext}`, { type: resolvedMime });
+					stopStream();
+					onCaptureFile(file);
+				}
+			};
+			recorder.start(300);
+			setRecording(true);
+			timerRef.current = window.setInterval(() => {
+				setRecordSeconds((prev) => {
+					const next = prev + 1;
+					if (next >= MAX_STORY_RECORD_SEC) {
+						if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+						if (timerRef.current !== null) {
+							window.clearInterval(timerRef.current);
+							timerRef.current = null;
+						}
+						setRecording(false);
+					}
+					return next;
+				});
+			}, 1e3);
+		} catch (err) {
+			setPermissionError(describeMediaPermissionError(err, "camera-mic"));
+		}
+	};
+	const handleOpenGallery = () => {
+		setStorageError(null);
+		try {
+			galleryInputRef.current?.click();
+		} catch (err) {
+			setStorageError(describeMediaPermissionError(err, "storage"));
+		}
+	};
+	const handleGalleryFileChange = (e) => {
+		const picked = e.target.files?.[0];
+		e.target.value = "";
+		if (!picked) return;
+		if (!isSignedIn) {
+			onOpenAuth();
+			return;
+		}
+		stopStream();
+		onCaptureFile(picked);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "relative h-full w-full bg-[#080D1C] text-white flex flex-col overflow-hidden select-none",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+				ref: galleryInputRef,
+				type: "file",
+				accept: "image/*,video/mp4,video/quicktime,video/webm",
+				onChange: handleGalleryFileChange,
+				className: "hidden"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				ref: videoRef,
+				autoPlay: true,
+				muted: true,
+				playsInline: true,
+				className: `absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${cameraReady ? "opacity-100" : "opacity-0"} ${facing === "user" ? "scale-x-[-1]" : ""}`
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/75 to-transparent z-10" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-20 flex items-center justify-between px-4 pt-4 pb-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 px-3 py-1.5 text-xs font-semibold",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "h-3.5 w-3.5 text-[#00CFE8]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Story Camera" })]
+					}), recording && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-2.5 py-1 text-xs font-mono font-bold tabular-nums",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-2 w-2 rounded-full bg-white animate-pulse" }),
+							recordSeconds,
+							"s / ",
+							MAX_STORY_RECORD_SEC,
+							"s"
+						]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					"data-no-swipe": "true",
+					onClick: onBackToHome,
+					className: "inline-flex items-center gap-1.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Home" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, { className: "h-3.5 w-3.5" })]
+				})]
+			}),
+			micNotice && cameraReady && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-20 mx-4 mt-2 flex items-start gap-2 rounded-xl bg-amber-500/20 border border-amber-400/40 backdrop-blur-md px-3 py-2 text-[11px] text-amber-100",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "h-4 w-4 text-amber-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [micNotice, " Recording continues without audio."] })]
+			}),
+			storageError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-20 mx-4 mt-2 flex items-start gap-2 rounded-xl bg-rose-500/25 border border-rose-400/45 backdrop-blur-md px-3 py-2 text-[11px] text-rose-100",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldAlert, { className: "h-4 w-4 text-rose-300 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: storageError })]
+			}),
+			(!cameraReady || permissionError) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "relative z-20 flex-1 flex flex-col items-center justify-center px-6 text-center",
+				children: starting ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "h-9 w-9 animate-spin text-[#00CFE8] mb-3" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-sm font-semibold",
+						children: "Opening camera..."
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-white/65 mt-1",
+						children: "Please allow camera & microphone permission if prompted."
+					})
+				] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "max-w-xs space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/20 border border-rose-400/40",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldAlert, { className: "h-8 w-8 text-rose-300" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-base font-bold",
+								children: "Camera Permission Needed"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-white/80 leading-relaxed",
+								children: permissionError || "Allow camera & microphone access to capture Stories directly."
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-center gap-2.5 pt-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								"data-no-swipe": "true",
+								onClick: () => void startCamera(),
+								className: "inline-flex items-center gap-1.5 rounded-full bg-white text-[#080D1C] px-4 py-2 text-xs font-bold cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Retry" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								"data-no-swipe": "true",
+								onClick: handleOpenGallery,
+								className: "inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] text-white px-4 py-2 text-xs font-bold cursor-pointer",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderOpen, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Open Gallery" })]
+							})]
+						})
+					]
+				})
+			}),
+			cameraReady && !permissionError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "flex-1" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/45 to-transparent z-10" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "relative z-20 px-5 pb-6 pt-3 space-y-4",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-center gap-6 text-xs font-bold tracking-wide",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-no-swipe": "true",
+						disabled: recording,
+						onClick: () => setMode("photo"),
+						className: `cursor-pointer transition-opacity ${mode === "photo" ? "text-[#00CFE8]" : "text-white/60 hover:text-white"}`,
+						children: "PHOTO"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						"data-no-swipe": "true",
+						disabled: recording,
+						onClick: () => setMode("video"),
+						className: `inline-flex items-center gap-1 cursor-pointer transition-opacity ${mode === "video" ? "text-[#00CFE8]" : "text-white/60 hover:text-white"}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Video, { className: "h-3.5 w-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "VIDEO (15s)" })]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between max-w-xs mx-auto",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-no-swipe": "true",
+							onClick: handleOpenGallery,
+							"aria-label": "Choose from gallery",
+							className: "flex h-12 w-12 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FolderOpen, { className: "h-5 w-5" })
+						}),
+						mode === "photo" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-no-swipe": "true",
+							disabled: !cameraReady,
+							onClick: handleCapturePhoto,
+							"aria-label": "Capture photo",
+							className: "flex h-[74px] w-[74px] items-center justify-center rounded-full border-4 border-white p-1 disabled:opacity-40 active:scale-95 transition-transform cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-full w-full rounded-full bg-white" })
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"data-no-swipe": "true",
+							disabled: !cameraReady,
+							onClick: handleToggleVideoRecord,
+							"aria-label": recording ? "Stop recording" : "Start video recording",
+							className: "flex h-[74px] w-[74px] items-center justify-center rounded-full border-4 border-white p-1 disabled:opacity-40 active:scale-95 transition-transform cursor-pointer",
+							children: recording ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Square, { className: "h-7 w-7 fill-[#155EEF] text-[#155EEF]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-full w-full rounded-full bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8]" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								"data-no-swipe": "true",
+								disabled: recording,
+								onClick: () => setMicEnabled((m) => !m),
+								"aria-label": micEnabled ? "Mute mic" : "Unmute mic",
+								className: "flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 cursor-pointer disabled:opacity-40",
+								children: micEnabled ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "h-4 w-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "h-4 w-4 text-rose-300" })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								"data-no-swipe": "true",
+								disabled: recording,
+								onClick: () => setFacing((f) => f === "user" ? "environment" : "user"),
+								"aria-label": "Flip camera",
+								className: "flex h-10 w-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 cursor-pointer disabled:opacity-40",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "h-4 w-4" })
+							})]
+						})
+					]
+				})]
+			})
+		]
+	});
+};
+// src/components/HomeSwipeShell.tsx
+function isInteractiveTouchTarget(target) {
+	if (!(target instanceof Element)) return false;
+	return Boolean(target.closest("input, textarea, select, [role=\"slider\"], [data-no-swipe=\"true\"], .no-home-swipe"));
+}
+function isInsideHorizontalScroller(target, boundary) {
+	let node = target instanceof Element ? target : null;
+	while (node && node !== boundary) {
+		if (node instanceof HTMLElement && node.scrollWidth > node.clientWidth + 4) {
+			const overflowX = window.getComputedStyle(node).overflowX;
+			if (overflowX === "auto" || overflowX === "scroll") return true;
+		}
+		node = node.parentElement;
+	}
+	return false;
+}
+/**
+* Phone-first 3-pane horizontal swipe shell ONLY mounted on Home Feed:
+*   LEFT   (-1): Story Camera  (reached by swiping RIGHT from Home)
+*   CENTER ( 0): Home Feed
+*   RIGHT  (+1): DM Inbox      (reached by swiping LEFT from Home)
+*
+* Reels vertical swipe lives on a separate page ('reels'), guaranteeing zero gesture conflict.
+* Guarantees at most ONE pane transition per swipe gesture.
+*/
+var HomeSwipeShell = ({ activePane, onPaneChange, leftPane, centerPane, rightPane }) => {
+	const containerRef = (0, import_react.useRef)(null);
+	const [dragOffsetPx, setDragOffsetPx] = (0, import_react.useState)(0);
+	const [isDragging, setIsDragging] = (0, import_react.useState)(false);
+	const gestureRef = (0, import_react.useRef)({
+		active: false,
+		startX: 0,
+		startY: 0,
+		startTime: 0,
+		axis: "none",
+		interactive: false,
+		horizontalScroller: false,
+		lastDx: 0,
+		lastDy: 0
+	});
+	(0, import_react.useEffect)(() => {
+		setDragOffsetPx(0);
+		setIsDragging(false);
+		gestureRef.current.active = false;
+	}, [activePane]);
+	const handleTouchStart = (e) => {
+		if (e.touches.length !== 1) return;
+		const touch = e.touches[0];
+		const interactive = isInteractiveTouchTarget(e.target);
+		const horizontalScroller = isInsideHorizontalScroller(e.target, containerRef.current);
+		gestureRef.current = {
+			active: !interactive && !horizontalScroller,
+			startX: touch.clientX,
+			startY: touch.clientY,
+			startTime: Date.now(),
+			axis: "none",
+			interactive,
+			horizontalScroller,
+			lastDx: 0,
+			lastDy: 0
+		};
+	};
+	const handleTouchMove = (e) => {
+		const g = gestureRef.current;
+		if (!g.active || e.touches.length !== 1) return;
+		const touch = e.touches[0];
+		const dx = touch.clientX - g.startX;
+		const dy = touch.clientY - g.startY;
+		g.lastDx = dx;
+		g.lastDy = dy;
+		if (g.axis === "none") {
+			const nextAxis = shouldLockHorizontalAxis(dx, dy);
+			g.axis = nextAxis;
+			if (nextAxis === "vertical") {
+				g.active = false;
+				setIsDragging(false);
+				setDragOffsetPx(0);
+				return;
+			}
+			if (nextAxis === "horizontal") setIsDragging(true);
+		}
+		if (g.axis === "horizontal") {
+			const width = containerRef.current?.clientWidth || window.innerWidth || 390;
+			const resisted = activePane === "camera" && dx > 0 || activePane === "dm" && dx < 0 ? dx * .22 : dx;
+			const clamped = Math.max(-width, Math.min(width, resisted));
+			setDragOffsetPx(clamped);
+		}
+	};
+	const finishGesture = () => {
+		const g = gestureRef.current;
+		if (!g.active) {
+			setIsDragging(false);
+			setDragOffsetPx(0);
+			return;
+		}
+		const width = containerRef.current?.clientWidth || window.innerWidth || 390;
+		const nextPane = resolveSwipePane({
+			dx: g.lastDx,
+			dy: g.lastDy,
+			durationMs: Date.now() - g.startTime,
+			viewportWidth: width,
+			currentPane: activePane,
+			startedOnInteractive: g.interactive,
+			insideHorizontalScroller: g.horizontalScroller
+		});
+		g.active = false;
+		setIsDragging(false);
+		setDragOffsetPx(0);
+		if (nextPane !== activePane) onPaneChange(nextPane);
+	};
+	const trackTransform = `translate3d(calc(${-getPaneIndex(activePane) * 100}% + ${dragOffsetPx}px), 0, 0)`;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		ref: containerRef,
+		onTouchStart: handleTouchStart,
+		onTouchMove: handleTouchMove,
+		onTouchEnd: finishGesture,
+		onTouchCancel: finishGesture,
+		className: "relative h-full w-full overflow-x-hidden md:overflow-visible",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `flex h-full w-full md:block ${isDragging ? "transition-none" : "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"} md:transform-none!`,
+			style: { transform: trackTransform },
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					"aria-hidden": activePane !== "camera",
+					className: "h-full w-full shrink-0 md:hidden overflow-hidden",
+					children: leftPane
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "h-full w-full shrink-0 overflow-y-auto md:overflow-visible",
+					children: centerPane
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					"aria-hidden": activePane !== "dm",
+					className: "h-full w-full shrink-0 md:hidden overflow-y-auto bg-[var(--bg)]",
+					children: rightPane
+				})
+			]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `pointer-events-none fixed bottom-[70px] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-sm px-2 py-1 md:hidden transition-opacity duration-200 ${activePane === "home" ? "opacity-65" : "opacity-0"}`,
+			"aria-hidden": "true",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-1 w-1 rounded-full bg-white/55" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-1 w-3 rounded-full bg-[#00CFE8]" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "h-1 w-1 rounded-full bg-white/55" })
+			]
+		})]
+	});
+};
 // src/App.tsx
 var DEFAULT_FILTERS = {
 	brightness: 100,
@@ -140703,6 +141593,8 @@ function MainApp() {
 	const [isStoryCreatorOpen, setIsStoryCreatorOpen] = (0, import_react.useState)(false);
 	const [isStoryPrivacyOpen, setIsStoryPrivacyOpen] = (0, import_react.useState)(false);
 	const [storyViewerGroupIdx, setStoryViewerGroupIdx] = (0, import_react.useState)(null);
+	const [homeSwipePane, setHomeSwipePane] = (0, import_react.useState)("home");
+	const [pendingStoryFile, setPendingStoryFile] = (0, import_react.useState)(null);
 	(0, import_react.useEffect)(() => {
 		playVioAppOpeningOnce();
 	}, []);
@@ -140714,6 +141606,7 @@ function MainApp() {
 	}, [dmMyPresence]);
 	(0, import_react.useEffect)(() => {
 		currentPageRef.current = currentPage;
+		if (currentPage !== "home") setHomeSwipePane("home");
 	}, [currentPage]);
 	const dmCurrentParticipant = currentUser?.uid ? {
 		uid: currentUser.uid,
@@ -142429,8 +143322,11 @@ function MainApp() {
 	};
 	const blockedChannelsSet = new Set(blockedChannelIds);
 	const suspendedChannelsSet = new Set(Object.values(channels).filter((ch) => Boolean(ch.suspended)).map((ch) => ch.id));
+	const isWithinPublicVideoLimit = (v) => validateVideoDuration(v.duration, "video").valid;
+	const isWithinPublicReelLimit = (r) => r.duration === void 0 ? true : validateVideoDuration(r.duration, "reel").valid;
 	const filteredVideos = videos.filter((v) => {
 		if (blockedChannelsSet.has(v.channelId) || suspendedChannelsSet.has(v.channelId)) return false;
+		if (!isWithinPublicVideoLimit(v)) return false;
 		const term = activeSearchTerm.toLowerCase().trim();
 		const matchesSearch = !term || v.title.toLowerCase().includes(term) || v.description.toLowerCase().includes(term) || v.category.toLowerCase().includes(term) || v.tags.some((t) => t.toLowerCase().includes(term)) || (channels[v.channelId]?.name?.toLowerCase().includes(term) ?? false);
 		const matchesCategory = selectedCategory === "All" ? true : selectedCategory === "Trending" ? v.isTrending : selectedCategory === "Gaming" ? v.category === "Gaming" || v.category === "Gaming & CGI" : selectedCategory === "Recently Uploaded" ? v.isLocal || v.publishedAt.includes("day") || v.publishedAt.includes("week") : v.category === selectedCategory;
@@ -142438,8 +143334,8 @@ function MainApp() {
 		const matchesSafeSearch = !restrictedModePref || !v.ageRestricted;
 		return matchesSearch && matchesCategory && matchesVisibility && matchesSafeSearch;
 	});
-	const visibleReels = reels.filter((r) => !blockedChannelsSet.has(r.channelId) && !suspendedChannelsSet.has(r.channelId) && ((r.visibility || "public") === "public" || r.visibility !== "unlisted" && Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid))));
-	const trendingVideos = videos.filter((v) => !blockedChannelsSet.has(v.channelId) && !suspendedChannelsSet.has(v.channelId) && v.isTrending && (v.visibility || "public") === "public" && (!restrictedModePref || !v.ageRestricted));
+	const visibleReels = reels.filter((r) => !blockedChannelsSet.has(r.channelId) && !suspendedChannelsSet.has(r.channelId) && isWithinPublicReelLimit(r) && ((r.visibility || "public") === "public" || r.visibility !== "unlisted" && Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid))));
+	const trendingVideos = videos.filter((v) => !blockedChannelsSet.has(v.channelId) && !suspendedChannelsSet.has(v.channelId) && isWithinPublicVideoLimit(v) && v.isTrending && (v.visibility || "public") === "public" && (!restrictedModePref || !v.ageRestricted));
 	const creatorChannelId = userProfile ? `channel-${userProfile.uid}` : "";
 	const creatorChannel = (creatorChannelId ? channels[creatorChannelId] : void 0) || {
 		id: creatorChannelId,
@@ -142666,181 +143562,162 @@ function MainApp() {
 							const topVideos = showReelsShelf ? filteredVideos.slice(0, 4) : filteredVideos;
 							const remainingVideos = showReelsShelf ? filteredVideos.slice(4) : [];
 							const mobileDeferredTopVideos = showReelsShelf ? filteredVideos.slice(1, 4) : [];
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "min-h-full bg-[var(--bg)]",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CategoryChips, {
-									selectedCategory,
-									onSelectCategory: (cat) => {
-										if (cat === "Reels") setCurrentPage("reels");
-										else if (cat === "Custom Feed") setCurrentPage("customFeed");
-										else setSelectedCategory(cat);
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HomeSwipeShell, {
+								activePane: homeSwipePane,
+								onPaneChange: setHomeSwipePane,
+								leftPane: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryCameraPane, {
+									isActive: homeSwipePane === "camera",
+									isSignedIn: Boolean(currentUser?.uid),
+									onBackToHome: () => setHomeSwipePane("home"),
+									onOpenAuth: () => setIsAuthOpen(true),
+									onCaptureFile: (capturedFile) => {
+										setPendingStoryFile(capturedFile);
+										setHomeSwipePane("home");
+										setIsStoryCreatorOpen(true);
 									}
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "px-0 sm:px-6 pt-2 sm:pt-4 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto",
-									children: [
-										!activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoriesBar, {
-											currentUser: currentUser?.uid ? {
-												uid: currentUser.uid,
-												displayName: userProfile?.displayName || currentUser.displayName || "Your Story",
-												photoURL: userProfile?.photoURL || currentUser.photoURL || void 0
-											} : null,
-											ownGroup: ownStoryGroup,
-											groups: otherStoryGroups,
-											onAddStory: () => {
-												if (!currentUser?.uid) {
-													setIsAuthOpen(true);
-													return;
-												}
-												setIsStoryCreatorOpen(true);
+								}),
+								rightPane: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex h-full flex-col bg-[var(--bg)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface)] shrink-0",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												"data-no-swipe": "true",
+												onClick: () => setHomeSwipePane("home"),
+												className: "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "h-4 w-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Home" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-xs font-bold text-[var(--ink)]",
+												children: "Messages"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "w-14",
+												"aria-hidden": "true"
+											})
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex-1 min-h-0 overflow-y-auto",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DirectMessagesView, {
+											currentUser: dmCurrentParticipant,
+											conversations: dmConversations,
+											loadingConversations: dmLoadingConvs,
+											conversationsError: dmConvsError,
+											blockedUserIds: dmBlockedUserIds,
+											myPresence: dmMyPresence,
+											videos,
+											reels: visibleReels,
+											channels,
+											initialConversationId: dmInitialConvId,
+											onClearInitialConversation: () => setDmInitialConvId(null),
+											onOpenAuth: () => setIsAuthOpen(true),
+											onOpenChannel: (channelId) => handleSelectChannel(channelId),
+											onPlayVideo: (videoId) => {
+												const target = videos.find((v) => v.id === videoId);
+												if (target) handlePlayVideo(target);
 											},
-											onOpenGroup: handleOpenStoryGroup,
-											onOpenPrivacy: () => {
-												if (!currentUser?.uid) {
-													setIsAuthOpen(true);
-													return;
-												}
-												setIsStoryPrivacyOpen(true);
-											}
-										}),
-										activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-												className: "text-sm font-semibold text-[var(--ink)]",
-												children: [
-													t("home.resultsFor", "Results for"),
-													" ",
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-														className: "text-[#155EEF] dark:text-[#00CFE8]",
-														children: [
-															"\"",
-															activeSearchTerm,
-															"\""
-														]
-													})
-												]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												onClick: () => {
-													setActiveSearchTerm("");
-													setSearchQuery("");
+											onPlayReel: (reelId) => {
+												setInitialReelId(reelId);
+												setCurrentPage("reels");
+											},
+											onStartCall: callManager.startCall
+										})
+									})]
+								}),
+								centerPane: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-h-full bg-[var(--bg)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CategoryChips, {
+										selectedCategory,
+										onSelectCategory: (cat) => {
+											if (cat === "Reels") setCurrentPage("reels");
+											else if (cat === "Custom Feed") setCurrentPage("customFeed");
+											else setSelectedCategory(cat);
+										}
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "px-0 sm:px-6 pt-2 sm:pt-4 pb-6 space-y-5 sm:space-y-8 max-w-[1680px] mx-auto",
+										children: [
+											!activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoriesBar, {
+												currentUser: currentUser?.uid ? {
+													uid: currentUser.uid,
+													displayName: userProfile?.displayName || currentUser.displayName || "Your Story",
+													photoURL: userProfile?.photoURL || currentUser.photoURL || void 0
+												} : null,
+												ownGroup: ownStoryGroup,
+												groups: otherStoryGroups,
+												onAddStory: () => {
+													if (!currentUser?.uid) {
+														setIsAuthOpen(true);
+														return;
+													}
+													setIsStoryCreatorOpen(true);
 												},
-												className: "text-xs font-semibold text-[var(--ink-medium)] hover:text-[var(--ink)] px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
-												children: t("home.clearSearch", "Clear search")
-											})]
-										}),
-										isLoadingVideos && videos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8 px-4 sm:px-0 py-4",
-											children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "animate-pulse space-y-2.5",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "aspect-video w-full rounded-none sm:rounded-xl bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex gap-3 px-2 sm:px-0",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-9 w-9 shrink-0 rounded-full bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "flex-1 space-y-2 py-0.5",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3.5 w-5/6 rounded bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3 w-1/2 rounded bg-[var(--ink-faint)]/40" })]
-													})]
-												})]
-											}, idx))
-										}) : filteredVideos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
-											icon: Film$1,
-											title: videos.length === 0 ? t("home.noVideosYet", "No videos uploaded yet") : t("home.noMatchingVideos", "No matching videos found"),
-											description: videos.length === 0 ? t("home.uploadFirstVideo", "Upload your first video or Reel to get started.") : t("home.tryAnother", "Try another search query or category."),
-											actionLabel: videos.length === 0 ? currentUser ? t("nav.upload", "Upload") : t("auth.signIn", "Sign in") : activeSearchTerm ? t("home.clearSearch", "Clear search") : void 0,
-											onAction: videos.length === 0 ? () => {
-												if (!currentUser) setIsAuthOpen(true);
-												else {
-													setCreateTarget("video");
-													setIsCreateOpen(true);
+												onOpenGroup: handleOpenStoryGroup,
+												onOpenPrivacy: () => {
+													if (!currentUser?.uid) {
+														setIsAuthOpen(true);
+														return;
+													}
+													setIsStoryPrivacyOpen(true);
 												}
-											} : activeSearchTerm ? () => {
-												setActiveSearchTerm("");
-												setSearchQuery("");
-											} : void 0
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-											topVideos.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
-												children: topVideos.map((video, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: showReelsShelf && index > 0 ? "hidden sm:block" : "",
-													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
-														video,
-														edgeToEdgeMobile: true,
-														channel: channels[video.channelId],
-														onPlay: handlePlayVideo,
-														onSelectChannel: handleSelectChannel,
-														onToggleWatchLater: handleToggleWatchLater,
-														isWatchLater: watchLaterIds.includes(video.id),
-														watchProgress: getWatchProgress(video),
-														playlists,
-														onAddToPlaylist: handleToggleVideoInPlaylist,
-														onCreatePlaylist: handleCreatePlaylist
-													})
-												}, video.id))
-											}) }),
-											showReelsShelf && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-												className: "pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center justify-between mb-3 px-3 sm:px-0",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "flex items-center gap-2.5",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															className: "flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm",
-															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4" })
-														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-															className: "text-[16px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]",
-															children: t("home.shortsAndReels", "Reels")
-														})]
-													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														onClick: () => {
-															setInitialReelId(void 0);
-															setCurrentPage("reels");
-														},
-														className: "rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold text-[var(--link)] hover:bg-[#155EEF]/10 dark:hover:bg-[#00CFE8]/12 transition-colors cursor-pointer whitespace-nowrap",
-														children: t("home.viewAll", "View all")
-													})]
-												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-													className: "flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1 px-3 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
-													children: visibleReels.slice(0, 6).map((reel) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-														onClick: () => {
-															setInitialReelId(reel.id);
-															setCurrentPage("reels");
-														},
-														className: "group text-left flex flex-col focus:outline-none w-[44vw] max-w-[184px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer",
-														children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15",
+											}),
+											activeSearchTerm && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between px-3 sm:px-0 pb-3 border-b border-[var(--border-subtle)]",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+													className: "text-sm font-semibold text-[var(--ink)]",
+													children: [
+														t("home.resultsFor", "Results for"),
+														" ",
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+															className: "text-[#155EEF] dark:text-[#00CFE8]",
 															children: [
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-																	src: reel.poster || "",
-																	alt: reel.title,
-																	referrerPolicy: "no-referrer",
-																	onError: (e) => {
-																		e.currentTarget.style.display = "none";
-																	},
-																	className: "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-																}),
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080D1C]/95 via-[#080D1C]/50 to-transparent pointer-events-none" }),
-																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-																	className: "absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#080D1C]/55 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity",
-																	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-3.5 w-3.5 fill-white ml-0.5" })
-																}),
-																/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																	className: "absolute bottom-2.5 inset-x-2.5 text-white space-y-0.5",
-																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-																		className: "text-[12.5px] sm:text-[13px] font-semibold leading-[1.28] line-clamp-2 drop-shadow-sm",
-																		children: reel.title
-																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																		className: "block text-[11px] font-medium text-white/80 tabular-nums drop-shadow-xs",
-																		children: formatViewsLocalized(reel.views)
-																	})]
-																})
+																"\"",
+																activeSearchTerm,
+																"\""
 															]
 														})
-													}, reel.id))
+													]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													onClick: () => {
+														setActiveSearchTerm("");
+														setSearchQuery("");
+													},
+													className: "text-xs font-semibold text-[var(--ink-medium)] hover:text-[var(--ink)] px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:bg-[var(--card-hover)] transition-colors cursor-pointer",
+													children: t("home.clearSearch", "Clear search")
 												})]
 											}),
-											(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
-												className: "pt-4 sm:pt-5 border-t border-[var(--border-subtle)]",
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											isLoadingVideos && videos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8 px-4 sm:px-0 py-4",
+												children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "animate-pulse space-y-2.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "aspect-video w-full rounded-none sm:rounded-xl bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex gap-3 px-2 sm:px-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-9 w-9 shrink-0 rounded-full bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex-1 space-y-2 py-0.5",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3.5 w-5/6 rounded bg-[var(--ink-faint)]/60" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "h-3 w-1/2 rounded bg-[var(--ink-faint)]/40" })]
+														})]
+													})]
+												}, idx))
+											}) : filteredVideos.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+												icon: Film$1,
+												title: videos.length === 0 ? t("home.noVideosYet", "No videos uploaded yet") : t("home.noMatchingVideos", "No matching videos found"),
+												description: videos.length === 0 ? t("home.uploadFirstVideo", "Upload your first video or Reel to get started.") : t("home.tryAnother", "Try another search query or category."),
+												actionLabel: videos.length === 0 ? currentUser ? t("nav.upload", "Upload") : t("auth.signIn", "Sign in") : activeSearchTerm ? t("home.clearSearch", "Clear search") : void 0,
+												onAction: videos.length === 0 ? () => {
+													if (!currentUser) setIsAuthOpen(true);
+													else {
+														setCreateTarget("video");
+														setIsCreateOpen(true);
+													}
+												} : activeSearchTerm ? () => {
+													setActiveSearchTerm("");
+													setSearchQuery("");
+												} : void 0
+											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+												topVideos.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
-													children: [mobileDeferredTopVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "sm:hidden",
+													children: topVideos.map((video, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: showReelsShelf && index > 0 ? "hidden sm:block" : "",
 														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
 															video,
 															edgeToEdgeMobile: true,
@@ -142854,24 +143731,107 @@ function MainApp() {
 															onAddToPlaylist: handleToggleVideoInPlaylist,
 															onCreatePlaylist: handleCreatePlaylist
 														})
-													}, `m-${video.id}`)), remainingVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
-														video,
-														edgeToEdgeMobile: true,
-														channel: channels[video.channelId],
-														onPlay: handlePlayVideo,
-														onSelectChannel: handleSelectChannel,
-														onToggleWatchLater: handleToggleWatchLater,
-														isWatchLater: watchLaterIds.includes(video.id),
-														watchProgress: getWatchProgress(video),
-														playlists,
-														onAddToPlaylist: handleToggleVideoInPlaylist,
-														onCreatePlaylist: handleCreatePlaylist
-													}, video.id))]
+													}, video.id))
+												}) }),
+												showReelsShelf && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+													className: "pt-4 sm:pt-5 pb-1 border-t border-[var(--border-subtle)]",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "flex items-center justify-between mb-3 px-3 sm:px-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex items-center gap-2.5",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#155EEF] via-[#713BFF] to-[#00CFE8] text-white shadow-sm",
+																children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clapperboard, { className: "h-4 w-4" })
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+																className: "text-[16px] sm:text-[18px] font-bold tracking-tight text-[var(--ink)]",
+																children: t("home.shortsAndReels", "Reels")
+															})]
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															onClick: () => {
+																setInitialReelId(void 0);
+																setCurrentPage("reels");
+															},
+															className: "rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold text-[var(--link)] hover:bg-[#155EEF]/10 dark:hover:bg-[#00CFE8]/12 transition-colors cursor-pointer whitespace-nowrap",
+															children: t("home.viewAll", "View all")
+														})]
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1 px-3 sm:px-0 no-scrollbar sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6",
+														children: visibleReels.slice(0, 6).map((reel) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+															onClick: () => {
+																setInitialReelId(reel.id);
+																setCurrentPage("reels");
+															},
+															className: "group text-left flex flex-col focus:outline-none w-[44vw] max-w-[184px] shrink-0 snap-start sm:w-auto sm:max-w-none cursor-pointer",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[var(--thumb-bg)] ring-1 ring-[var(--border-subtle)] transition-all duration-200 group-hover:ring-[#713BFF]/50 group-hover:shadow-lg group-hover:shadow-[#713BFF]/15",
+																children: [
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																		src: reel.poster || "",
+																		alt: reel.title,
+																		referrerPolicy: "no-referrer",
+																		onError: (e) => {
+																			e.currentTarget.style.display = "none";
+																		},
+																		className: "h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#080D1C]/95 via-[#080D1C]/50 to-transparent pointer-events-none" }),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																		className: "absolute top-2.5 right-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#080D1C]/55 backdrop-blur-sm text-white opacity-0 group-hover:opacity-100 transition-opacity",
+																		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "h-3.5 w-3.5 fill-white ml-0.5" })
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "absolute bottom-2.5 inset-x-2.5 text-white space-y-0.5",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+																			className: "text-[12.5px] sm:text-[13px] font-semibold leading-[1.28] line-clamp-2 drop-shadow-sm",
+																			children: reel.title
+																		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																			className: "block text-[11px] font-medium text-white/80 tabular-nums drop-shadow-xs",
+																			children: formatViewsLocalized(reel.views)
+																		})]
+																	})
+																]
+															})
+														}, reel.id))
+													})]
+												}),
+												(mobileDeferredTopVideos.length > 0 || remainingVideos.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+													className: "pt-4 sm:pt-5 border-t border-[var(--border-subtle)]",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-0 sm:gap-x-5 gap-y-5 sm:gap-y-8",
+														children: [mobileDeferredTopVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "sm:hidden",
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
+																video,
+																edgeToEdgeMobile: true,
+																channel: channels[video.channelId],
+																onPlay: handlePlayVideo,
+																onSelectChannel: handleSelectChannel,
+																onToggleWatchLater: handleToggleWatchLater,
+																isWatchLater: watchLaterIds.includes(video.id),
+																watchProgress: getWatchProgress(video),
+																playlists,
+																onAddToPlaylist: handleToggleVideoInPlaylist,
+																onCreatePlaylist: handleCreatePlaylist
+															})
+														}, `m-${video.id}`)), remainingVideos.map((video) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VideoCard, {
+															video,
+															edgeToEdgeMobile: true,
+															channel: channels[video.channelId],
+															onPlay: handlePlayVideo,
+															onSelectChannel: handleSelectChannel,
+															onToggleWatchLater: handleToggleWatchLater,
+															isWatchLater: watchLaterIds.includes(video.id),
+															watchProgress: getWatchProgress(video),
+															playlists,
+															onAddToPlaylist: handleToggleVideoInPlaylist,
+															onCreatePlaylist: handleCreatePlaylist
+														}, video.id))]
+													})
 												})
-											})
-										] })
-									]
-								})]
+											] })
+										]
+									})]
+								})
 							});
 						})(),
 						currentPage === "customFeed" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CustomFeedView, {
@@ -143290,7 +144250,9 @@ function MainApp() {
 						...prev,
 						[currentUser.uid]: [...prev[currentUser.uid] || [], ...created]
 					}));
-				}
+				},
+				initialFile: pendingStoryFile,
+				onInitialFileConsumed: () => setPendingStoryFile(null)
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoryPrivacyModal, {
 				isOpen: isStoryPrivacyOpen,
 				onClose: () => setIsStoryPrivacyOpen(false),

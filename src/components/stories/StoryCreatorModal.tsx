@@ -35,6 +35,7 @@ import {
 } from '../../types/stories';
 import { validateStoryMediaFile } from '../../services/storyHelpers';
 import { createStory, uploadStoryMedia } from '../../services/storyService';
+import { describeMediaPermissionError } from '../../utils/swipeNav';
 
 interface StoryDraftSlide {
   localId: string;
@@ -62,6 +63,8 @@ interface StoryCreatorModalProps {
   privacySettings: StoryPrivacySettings;
   onOpenPrivacy: () => void;
   onPublished: (stories: StoryItem[]) => void;
+  initialFile?: File | null;
+  onInitialFileConsumed?: () => void;
 }
 
 const TEXT_COLORS = ['#FFFFFF', '#080D1C', '#155EEF', '#713BFF', '#00CFE8', '#FACC15', '#FB7185', '#34D399'];
@@ -74,6 +77,8 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
   privacySettings,
   onOpenPrivacy,
   onPublished,
+  initialFile = null,
+  onInitialFileConsumed,
 }) => {
   const [slides, setSlides] = useState<StoryDraftSlide[]>([]);
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
@@ -151,6 +156,13 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
   }, [isOpen, privacySettings.defaultVisibility, privacySettings.allowReplies]);
 
   useEffect(() => {
+    if (isOpen && initialFile) {
+      addFileAsSlide(initialFile);
+      onInitialFileConsumed?.();
+    }
+  }, [isOpen, initialFile]);
+
+  useEffect(() => {
     if (error && visibility === 'close_friends' && privacySettings.closeFriendsIds.length > 0) {
       setError(null);
     }
@@ -215,9 +227,8 @@ export const StoryCreatorModal: React.FC<StoryCreatorModalProps> = ({
           videoPreviewRef.current.play().catch(() => {});
         }
       });
-    } catch {
-      // Fallback to native device camera chooser (Android WebView / denied permission)
-      nativeCameraRef.current?.click();
+    } catch (err) {
+      setError(describeMediaPermissionError(err, 'camera-mic'));
     }
   };
 

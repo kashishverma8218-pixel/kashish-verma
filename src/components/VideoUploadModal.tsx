@@ -49,13 +49,18 @@ import { formatFileSize, formatTime } from '../utils/formatTime';
 import {
   buildStreamLadder,
   checkUploadPermissions,
+  formatDurationCompact,
+  MAX_LONG_VIDEO_DURATION_SECONDS,
   MAX_SHORTS_DURATION_SECONDS,
+  readVideoFileDuration,
   ResumableUploadController,
   startVideoProcessing,
   StreamingServiceError,
   uploadFileResumableInChunks,
   UploadStatusPhase,
   validateUploadVideoFile,
+  validateVideoDuration,
+  verifyServerVideoDuration,
   verifyUploadedStorageObject,
 } from '../services/streamingService';
 import {
@@ -125,15 +130,17 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [resolvedVideoUrl, setResolvedVideoUrl] = useState('');
-  const [videoDuration, setVideoDuration] = useState<number>(120);
-  const [videoResolution, setVideoResolution] = useState<string>('1920x1080');
+  const [videoDuration, setVideoDuration] = useState<number>(0);
+  const [durationStatus, setDurationStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle');
+  const [durationError, setDurationError] = useState<string | null>(null);
+  const [videoResolution, setVideoResolution] = useState<string>('—');
   const [sourceWidth, setSourceWidth] = useState<number>(1920);
   const [sourceHeight, setSourceHeight] = useState<number>(1080);
   const [copiedPreviewLink, setCopiedPreviewLink] = useState<boolean>(false);
 
   // Editing State: Trimming, Cropping, Audio Mute, Preview Mute & Hashtags
   const [trimStart, setTrimStart] = useState<number>(0);
-  const [trimEnd, setTrimEnd] = useState<number>(120);
+  const [trimEnd, setTrimEnd] = useState<number>(0);
   const [cropAspect, setCropAspect] = useState<'original' | '16:9' | '9:16' | '1:1' | '4:5'>(
     defaultTarget === 'reel' ? '9:16' : 'original'
   );
@@ -246,6 +253,11 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   const closeTimeoutRef = useRef<number | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const publishedBlobUrlsRef = useRef<Set<string>>(new Set());
+  const durationCheckSeqRef = useRef<number>(0);
+  const publishTargetRef = useRef<'video' | 'reel'>(defaultTarget);
+  useEffect(() => {
+    publishTargetRef.current = publishTarget;
+  }, [publishTarget]);
 
   const cleanTitleFromFileName = (name: string): string => {
     const withoutExt = name.replace(/\.[^/.]+$/, '');
@@ -447,7 +459,12 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       setThumbStorageMode(null);
       setCopiedPreviewLink(false);
       setTrimStart(0);
-      setTrimEnd(120);
+      setTrimEnd(0);
+      setVideoDuration(0);
+      setDurationStatus('idle');
+      setDurationError(null);
+      setVideoResolution('—');
+      durationCheckSeqRef.current += 1;
       setCropAspect(defaultTarget === 'reel' ? '9:16' : 'original');
       setCropFit(defaultTarget === 'reel' ? 'cover' : 'contain');
       setIsMutedAudio(false);
@@ -483,16 +500,24 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
   const handleSelectPublishTarget = (target: 'video' | 'reel') => {
     setPublishTarget(target);
+    publishTargetRef.current = target;
     if (target === 'reel') {
       setCropAspect((prev) => (prev === 'original' || prev === '16:9' ? '9:16' : prev));
       setCropFit('cover');
       setHashtagsInput((prev) => (prev.trim() ? prev : '#shorts #reels #vio'));
-      if (trimEnd - trimStart > MAX_SHORTS_DURATION_SECONDS) {
-        setTrimEnd(Math.min(videoDuration, trimStart + MAX_SHORTS_DURATION_SECONDS));
-      }
     } else {
       setCropAspect((prev) => (prev === '9:16' ? 'original' : prev));
       setCropFit('contain');
+    }
+    if (durationStatus === 'valid' && videoDuration > 0) {
+      const check = validateVideoDuration(videoDuration, target);
+      if (!check.valid) {
+        setDurationError(check.error || 'Video exceeds maximum allowed duration.');
+        setError(check.error || 'Video exceeds maximum allowed duration.');
+      } else {
+        setDurationError(null);
+        setError(null);
+      }
     }
   };
 
@@ -513,8 +538,37 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     )
   );
 
-  const trimmedDuration = Math.max(1, Math.round(trimEnd - trimStart));
-  const exceedsShortsMax = publishTarget === 'reel' && trimmedDuration > MAX_SHORTS_DURATION_SECONDS;
+  const maxAllowedDuration =
+    publishTarget === 'reel' ? MAX_SHORTS_DURATION_SECONDS : MAX_LONG_VIDEO_DURATION_SECONDS;
+  const maxAllowedShortLabel = publishTarget === 'reel' ? '0:30 max' : '5:00 max';
+  const sourceDurationCheck =
+    durationStatus === 'valid' && videoDuration > 0
+      ? validateVideoDuration(videoDuration, publishTarget)
+      : null;
+  const trimmedDuration =
+    videoDuration > 0 ? Math.max(0.5, Number((trimEnd - trimStart).toFixed(2))) : 0;
+  const exceedsSourceMax = Boolean(sourceDurationCheck && !sourceDurationCheck.valid);
+  const exceedsShortsMax =
+    publishTarget === 'reel' && (exceedsSourceMax || trimmedDuration > MAX_SHORTS_DURATION_SECONDS);
+  const exceedsLongMax =
+    publishTarget === 'video' && (exceedsSourceMax || trimmedDuration > MAX_LONG_VIDEO_DURATION_SECONDS);
+  const isDurationInvalid =
+    hasSource &&
+    (durationStatus === 'checking' ||
+      durationStatus === 'invalid' ||
+      videoDuration <= 0 ||
+      exceedsSourceMax ||
+      trimmedDuration > maxAllowedDuration);
+  const durationValidationMessage =
+    durationStatus === 'checking'
+      ? 'Checking actual video duration metadata...'
+      : durationError ||
+        (sourceDurationCheck && !sourceDurationCheck.valid ? sourceDurationCheck.error : null) ||
+        (trimmedDuration > maxAllowedDuration
+          ? publishTarget === 'reel'
+            ? `Reels / Shorts must be 30 seconds or shorter. Selected clip is ${formatDurationCompact(trimmedDuration)}.`
+            : `Long videos must be 5 minutes (300 seconds) or shorter. Selected clip is ${formatDurationCompact(trimmedDuration)}.`
+          : null);
 
   const stageSelectedSource = (sizeLabel: string, isLocalFile: boolean) => {
     setUploadPhase('staged');
@@ -564,11 +618,48 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     publishedMediaIdRef.current = null;
     publishingLockRef.current = false;
     setError(null);
+    setDurationStatus('checking');
+    setDurationError(null);
+    setVideoDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setVideoResolution('Checking...');
     if (!opts?.keepStep) {
       setActiveStep('details');
     }
     stageSelectedSource(formatFileSize(selected.size), true);
     extractThumbnails(blobUrl);
+
+    const checkSeq = ++durationCheckSeqRef.current;
+    void readVideoFileDuration(selected).then((meta) => {
+      if (checkSeq !== durationCheckSeqRef.current) return;
+      if (!meta.valid || typeof meta.durationSeconds !== 'number') {
+        setDurationStatus('invalid');
+        setVideoDuration(0);
+        const msg =
+          meta.error ||
+          'Video duration metadata is missing, corrupted, or unverifiable. Please choose another MP4, MOV, or WebM file.';
+        setDurationError(msg);
+        setError(msg);
+        return;
+      }
+      setVideoDuration(meta.durationSeconds);
+      setTrimStart(0);
+      setTrimEnd(meta.durationSeconds);
+      if (meta.width && meta.height) {
+        setSourceWidth(meta.width);
+        setSourceHeight(meta.height);
+        setVideoResolution(`${meta.width}x${meta.height}`);
+      }
+      setDurationStatus('valid');
+      const limitCheck = validateVideoDuration(meta.durationSeconds, publishTargetRef.current);
+      if (!limitCheck.valid) {
+        setDurationError(limitCheck.error || 'Video exceeds maximum allowed duration.');
+        setError(limitCheck.error || 'Video exceeds maximum allowed duration.');
+      } else {
+        setDurationError(null);
+      }
+    });
   };
 
   const handleExportFilteredVideo = async () => {
@@ -712,7 +803,11 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       recordTimerRef.current = window.setInterval(() => {
         setRecordSeconds((s) => {
           const next = s + 1;
-          if (publishTarget === 'reel' && next >= MAX_SHORTS_DURATION_SECONDS) {
+          const cap =
+            publishTargetRef.current === 'reel'
+              ? MAX_SHORTS_DURATION_SECONDS
+              : MAX_LONG_VIDEO_DURATION_SECONDS;
+          if (next >= cap) {
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
               mediaRecorderRef.current.stop();
             }
@@ -739,7 +834,19 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       rec.resume();
       setRecordingState('recording');
       recordTimerRef.current = window.setInterval(() => {
-        setRecordSeconds((s) => s + 1);
+        setRecordSeconds((s) => {
+          const next = s + 1;
+          const cap =
+            publishTargetRef.current === 'reel'
+              ? MAX_SHORTS_DURATION_SECONDS
+              : MAX_LONG_VIDEO_DURATION_SECONDS;
+          if (next >= cap) {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+              mediaRecorderRef.current.stop();
+            }
+          }
+          return next;
+        });
       }, 1000);
     }
   };
@@ -835,6 +942,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     setSourceType('url');
     setFile(null);
     setResolvedVideoUrl(targetUrl);
+    setDurationStatus('checking');
+    setDurationError(null);
+    setVideoDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setVideoResolution('Checking...');
+    durationCheckSeqRef.current += 1;
     const inferred = targetUrl.split('/').pop()?.split('?')[0] || 'Uploaded Video Stream';
     setTitle(cleanTitleFromFileName(inferred));
     setActiveStep('details');
@@ -856,6 +970,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
     setFile(null);
     setResolvedVideoUrl('');
     setUrl('');
+    setVideoDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setDurationStatus('idle');
+    setDurationError(null);
+    setVideoResolution('—');
+    durationCheckSeqRef.current += 1;
     setUploadPhase('idle');
     setUploadProgress(0);
     setError(null);
@@ -894,6 +1015,50 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         } else {
           setIsGeneratingThumbs(false);
           setThumbGenerationStatus('fallback');
+          if (!isBlobSrc) {
+            setDurationStatus('invalid');
+            setVideoDuration(0);
+            const msg =
+              'Could not verify video duration metadata from this URL. Please use a direct HTTPS MP4, MOV, or WebM video.';
+            setDurationError(msg);
+            setError(msg);
+          }
+        }
+      };
+
+      const applyReadMetadata = (rawDur: number, w: number, h: number) => {
+        if (w > 0 && h > 0) {
+          setSourceWidth(w);
+          setSourceHeight(h);
+          setVideoResolution(`${w}x${h}`);
+          if (h > w && publishTargetRef.current === 'reel') {
+            setCropAspect('9:16');
+          }
+        }
+        if (isBlobSrc) {
+          // Local file duration is governed strictly by readVideoFileDuration()
+          return;
+        }
+        if (!Number.isFinite(rawDur) || rawDur <= 0) {
+          setDurationStatus('invalid');
+          setVideoDuration(0);
+          const msg =
+            'Video duration metadata is missing, corrupted, or invalid for this URL.';
+          setDurationError(msg);
+          setError(msg);
+          return;
+        }
+        const safeDur = Number(rawDur.toFixed(3));
+        setVideoDuration(safeDur);
+        setTrimStart(0);
+        setTrimEnd(safeDur);
+        setDurationStatus('valid');
+        const check = validateVideoDuration(safeDur, publishTargetRef.current);
+        if (!check.valid) {
+          setDurationError(check.error || 'Video exceeds maximum allowed duration.');
+          setError(check.error || 'Video exceeds maximum allowed duration.');
+        } else {
+          setDurationError(null);
         }
       };
 
@@ -901,24 +1066,16 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
         if (capturedStarted) return;
         capturedStarted = true;
 
-        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 120;
-        setVideoDuration(dur);
-        setTrimStart(0);
-        setTrimEnd(
-          publishTarget === 'reel'
-            ? Math.min(dur, MAX_SHORTS_DURATION_SECONDS)
-            : dur
-        );
-        if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-          setSourceWidth(vid.videoWidth);
-          setSourceHeight(vid.videoHeight);
-          setVideoResolution(`${vid.videoWidth}x${vid.videoHeight}`);
-          if (vid.videoHeight > vid.videoWidth && publishTarget === 'reel') {
-            setCropAspect('9:16');
-          }
-        }
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 0;
+        applyReadMetadata(dur, vid.videoWidth, vid.videoHeight);
 
         if (!withCors && !isBlobSrc) {
+          cleanupVideo(vid);
+          setIsGeneratingThumbs(false);
+          setThumbGenerationStatus('fallback');
+          return;
+        }
+        if (dur <= 0) {
           cleanupVideo(vid);
           setIsGeneratingThumbs(false);
           setThumbGenerationStatus('fallback');
@@ -989,19 +1146,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       };
 
       vid.onloadedmetadata = () => {
-        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 120;
-        setVideoDuration(dur);
-        setTrimStart(0);
-        setTrimEnd(
-          publishTarget === 'reel'
-            ? Math.min(dur, MAX_SHORTS_DURATION_SECONDS)
-            : dur
-        );
-        if (vid.videoWidth > 0 && vid.videoHeight > 0) {
-          setSourceWidth(vid.videoWidth);
-          setSourceHeight(vid.videoHeight);
-          setVideoResolution(`${vid.videoWidth}x${vid.videoHeight}`);
-        }
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : 0;
+        applyReadMetadata(dur, vid.videoWidth, vid.videoHeight);
         setTimeout(() => {
           if (!capturedStarted) captureFrames();
         }, 700);
@@ -1172,9 +1318,27 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       }
     }
 
-    if (publishTarget === 'reel' && trimmedDuration > MAX_SHORTS_DURATION_SECONDS) {
+    if (durationStatus === 'checking') {
+      setError('Please wait while we verify your video duration metadata.');
+      return;
+    }
+
+    const localDurationCheck = validateVideoDuration(videoDuration, publishTarget);
+    if (!localDurationCheck.valid || durationStatus !== 'valid') {
+      const msg =
+        durationError ||
+        localDurationCheck.error ||
+        'Video duration metadata is invalid or exceeds the allowed limit.';
+      setError(msg);
+      setUploadPhase('failed');
+      return;
+    }
+
+    if (trimmedDuration > maxAllowedDuration) {
       setError(
-        `Reels must be 3 minutes (180s) or shorter. Trim your clip in "Edit & Filters" or switch to Long Video.`
+        publishTarget === 'reel'
+          ? `Reels / Shorts must be 30 seconds or shorter.`
+          : `Long videos must be 5 minutes (300 seconds) or shorter.`
       );
       setActiveStep('elements');
       return;
@@ -1323,7 +1487,26 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
       }
 
       setUploadPhase('verifying');
-      setUploadProgress(91);
+      setUploadProgress(90);
+      setUploadSpeed('Verifying actual video duration on server...');
+
+      const serverDuration = await verifyServerVideoDuration(
+        uploadedSourcePath
+          ? { objectPath: uploadedSourcePath, target: publishTarget }
+          : { url: effectiveUrl, target: publishTarget }
+      );
+      if (!serverDuration.valid || typeof serverDuration.verifiedDurationSeconds !== 'number') {
+        const msg =
+          serverDuration.error ||
+          `Server rejected this video: duration exceeds ${maxAllowedDuration}s limit or metadata could not be verified.`;
+        setDurationError(msg);
+        throw new StreamingServiceError(msg, serverDuration.code || 'DURATION_EXCEEDED', 422);
+      }
+      const verifiedDuration = Number(serverDuration.verifiedDurationSeconds.toFixed(2));
+      setVideoDuration(verifiedDuration);
+
+      setUploadPhase('verifying');
+      setUploadProgress(92);
       setUploadSpeed('Uploading cover thumbnail & saving metadata...');
 
       if (finalPoster.startsWith('data:image/')) {
@@ -1401,7 +1584,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
           monetizationEnabled,
           filterStyle: appliedCssFilter,
           filterPreset: appliedFilterPreset,
-          duration: trimmedDuration,
+          duration: verifiedDuration,
           ...(normalizedTrimStart !== undefined ? { trimStart: normalizedTrimStart } : {}),
           ...(normalizedTrimEnd !== undefined ? { trimEnd: normalizedTrimEnd } : {}),
           cropAspect,
@@ -1485,7 +1668,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
           likes: 0,
           dislikes: 0,
           publishedAt: 'Just now',
-          duration: trimmedDuration,
+          duration: verifiedDuration,
           category: category,
           language: videoLanguage,
           monetizationEnabled,
@@ -1610,6 +1793,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
   };
 
   const handleNextStep = () => {
+    if (isDurationInvalid) {
+      setError(
+        durationValidationMessage ||
+          'Please select a valid video within the allowed duration limit before continuing.'
+      );
+      return;
+    }
     if (activeStep === 'details' && !title.trim()) {
       setError('Please enter a video title before continuing.');
       return;
@@ -1760,7 +1950,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">Upload Long Video</div>
-                  <div className="text-[11px] text-[var(--ink-medium)]">16:9 widescreen · MP4, MOV, WebM</div>
+                  <div className="text-[11px] text-[var(--ink-medium)]">16:9 · Max 5 min (300s) · MP4, MOV, WebM</div>
                 </div>
               </button>
 
@@ -1779,8 +1969,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   <Clapperboard className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">Upload Reels</div>
-                  <div className="text-[11px] text-[var(--ink-medium)]">9:16 vertical · Up to 3 min</div>
+                  <div className="text-xs sm:text-sm font-bold text-[var(--ink)]">Upload Reels / Shorts</div>
+                  <div className="text-[11px] text-[var(--ink-medium)]">9:16 vertical · Max 30 seconds</div>
                 </div>
               </button>
             </div>
@@ -1861,13 +2051,13 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   {isDragging
                     ? 'Drop your video file here'
                     : publishTarget === 'reel'
-                    ? 'Select Vertical Short / Reel (Up to 3 min)'
-                    : t('upload.selectFromGallery', 'Choose Long Video from Gallery / Files')}
+                    ? 'Select Vertical Short / Reel (Max 30s)'
+                    : t('upload.selectFromGallery', 'Choose Long Video (Max 5 min)')}
                 </p>
                 <p className="mt-1.5 text-xs text-[var(--ink-medium)] max-w-md">
                   {publishTarget === 'reel'
-                    ? 'Upload vertical 9:16 Reels up to 3 minutes (MP4, MOV, WebM, max 500 MB).'
-                    : 'Drag & drop or tap below to pick HD films, tutorials, or Gaming clips. Supports MP4, MOV, WebM (up to 500 MB).'}
+                    ? 'Upload vertical 9:16 Reels up to 30 seconds (MP4, MOV, WebM, max 500 MB).'
+                    : 'Upload HD videos up to 5 minutes (300 seconds). Supports MP4, MOV, WebM (max 500 MB).'}
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -1957,7 +2147,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         {recordingState === 'recording' || recordingState === 'paused' ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#155EEF] px-3 py-1 text-xs font-mono font-bold text-white shadow-md tabular-nums">
                             <span className={`h-2 w-2 rounded-full bg-white ${recordingState === 'recording' ? 'animate-pulse' : ''}`} />
-                            {recordingState === 'paused' ? 'PAUSED' : 'REC'} {formatTime(recordSeconds)}
+                            {recordingState === 'paused' ? 'PAUSED' : 'REC'} {formatTime(recordSeconds)} / {formatDurationCompact(maxAllowedDuration)}
                           </span>
                         ) : recordingState === 'preview' ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-black shadow-md">
@@ -2670,9 +2860,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                             }`}
                           >
-                            <div className="text-sm font-semibold text-[var(--ink)]">Long Video (16:9)</div>
+                            <div className="text-sm font-semibold text-[var(--ink)]">Long Video (16:9 · Max 5:00)</div>
                             <div className="text-xs text-[var(--ink-medium)] mt-0.5">
-                              Appears in Home feed, Watch view &amp; Studio.
+                              Max 5 minutes (300s). Appears in Home feed &amp; Watch view.
                             </div>
                           </button>
 
@@ -2685,9 +2875,9 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                                 : 'border-[var(--ink-faint)] bg-[var(--surface)] hover:bg-[var(--card-hover)]'
                             }`}
                           >
-                            <div className="text-sm font-semibold text-[var(--ink)]">Short / Reel (9:16 · Max 3 min)</div>
+                            <div className="text-sm font-semibold text-[var(--ink)]">Short / Reel (9:16 · Max 0:30)</div>
                             <div className="text-xs text-[var(--ink-medium)] mt-0.5">
-                              Appears in the vertical Reels feed &amp; Home Reels shelf.
+                              Max 30 seconds. Appears in the vertical Reels feed.
                             </div>
                           </button>
                         </div>
@@ -2703,23 +2893,19 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           <div className="flex items-center gap-2">
                             <span
                               className={`text-xs font-mono font-bold tabular-nums px-2 py-0.5 rounded-md ${
-                                exceedsShortsMax
+                                isDurationInvalid
                                   ? 'bg-rose-500/15 text-rose-500'
                                   : 'bg-[var(--card-hover)] text-[var(--ink)]'
                               }`}
                             >
-                              {formatTime(trimmedDuration)} {publishTarget === 'reel' ? '/ 3:00 max' : ''}
+                              {videoDuration > 0 ? formatTime(trimmedDuration) : '—'} / {maxAllowedShortLabel}
                             </span>
-                            {(trimStart > 0 || trimEnd < videoDuration) && (
+                            {(trimStart > 0 || (videoDuration > 0 && trimEnd < videoDuration)) && (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setTrimStart(0);
-                                  setTrimEnd(
-                                    publishTarget === 'reel'
-                                      ? Math.min(videoDuration, MAX_SHORTS_DURATION_SECONDS)
-                                      : videoDuration
-                                  );
+                                  setTrimEnd(videoDuration);
                                 }}
                                 className="text-[11px] font-semibold text-[#00CFE8] hover:underline cursor-pointer"
                               >
@@ -2729,16 +2915,22 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           </div>
                         </div>
 
-                        {exceedsShortsMax && (
-                          <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs text-rose-400 flex items-center justify-between gap-2">
-                            <span>Reels limit is 3 minutes (180s). Trim below 3:00 or switch to Long Video.</span>
-                            <button
-                              type="button"
-                              onClick={() => setTrimEnd(Math.min(videoDuration, trimStart + MAX_SHORTS_DURATION_SECONDS))}
-                              className="shrink-0 rounded-full bg-[#155EEF] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
-                            >
-                              Auto-trim 3:00
-                            </button>
+                        {(exceedsShortsMax || exceedsLongMax) && (
+                          <div className="rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs text-rose-400 flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              {publishTarget === 'reel'
+                                ? `Reels / Shorts limit is 30 seconds. Source video is ${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s).`
+                                : `Long video limit is 5 minutes (300s). Source video is ${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s).`}
+                            </span>
+                            {publishTarget === 'reel' && videoDuration <= MAX_LONG_VIDEO_DURATION_SECONDS && (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectPublishTarget('video')}
+                                className="shrink-0 rounded-full bg-[#00CFE8] text-black px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                              >
+                                Switch to Long Video
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -3151,23 +3343,29 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                           <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
                         </div>
 
-                        {publishTarget === 'reel' && (
-                          <div className="p-4 flex items-center justify-between gap-3">
-                            <div>
-                              <div className="text-sm font-semibold text-[var(--ink)]">Reels 3-Minute Check</div>
-                              <div className="text-xs text-[var(--ink-medium)] mt-0.5">
-                                {exceedsShortsMax
-                                  ? `Duration (${formatTime(trimmedDuration)}) exceeds 3:00 limit. Trim in Edit & Filters.`
-                                  : `Duration (${formatTime(trimmedDuration)}) is valid for Reels vertical feed.`}
-                              </div>
+                        <div className="p-4 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="text-sm font-semibold text-[var(--ink)]">
+                              {publishTarget === 'reel'
+                                ? 'Reels / Shorts 30-Second Limit'
+                                : 'Long Video 5-Minute (300s) Limit'}
                             </div>
-                            {exceedsShortsMax ? (
-                              <AlertCircle className="h-5 w-5 text-rose-500 shrink-0" />
-                            ) : (
-                              <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
-                            )}
+                            <div className="text-xs text-[var(--ink-medium)] mt-0.5">
+                              {durationStatus === 'checking'
+                                ? 'Reading actual video duration metadata...'
+                                : durationStatus === 'invalid' || videoDuration <= 0
+                                ? durationError || 'Video duration metadata is missing or corrupted.'
+                                : exceedsSourceMax
+                                ? durationValidationMessage
+                                : `Duration (${formatDurationCompact(videoDuration)} · ${Math.round(videoDuration)}s) is within the ${maxAllowedShortLabel} limit.`}
+                            </div>
                           </div>
-                        )}
+                          {isDurationInvalid ? (
+                            <AlertCircle className="h-5 w-5 text-rose-500 shrink-0" />
+                          ) : (
+                            <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+                          )}
+                        </div>
 
                         <div className="p-4 space-y-2">
                           <div className="text-sm font-semibold text-[var(--ink)]">Applied Edits Summary</div>
@@ -3403,9 +3601,20 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
                       <div className="flex items-center justify-between pt-2 border-t border-[var(--ink-faint)]">
                         <div>
-                          <div className="text-[11px] text-[var(--ink-medium)]">Video quality &amp; trim</div>
-                          <div className="text-xs font-medium text-[var(--ink)] mt-0.5 tabular-nums">
-                            {videoResolution} · {formatTime(trimmedDuration)}
+                          <div className="text-[11px] text-[var(--ink-medium)]">
+                            Duration ({maxAllowedShortLabel}) &amp; quality
+                          </div>
+                          <div
+                            className={`text-xs font-medium mt-0.5 tabular-nums ${
+                              isDurationInvalid ? 'text-rose-500' : 'text-[var(--ink)]'
+                            }`}
+                          >
+                            {videoResolution} ·{' '}
+                            {durationStatus === 'checking'
+                              ? 'Checking...'
+                              : videoDuration > 0
+                              ? `${formatDurationCompact(videoDuration)} (${Math.round(videoDuration)}s)`
+                              : 'Invalid metadata'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1">
@@ -3556,7 +3765,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                     <>
                       <button
                         type="button"
-                        disabled={isPublishing || signingInGoogle}
+                        disabled={isPublishing || signingInGoogle || isDurationInvalid}
+                        title={isDurationInvalid ? durationValidationMessage || 'Invalid duration' : undefined}
                         onClick={() => {
                           if (!currentUser) {
                             handleInlineGoogleSignIn();
@@ -3564,7 +3774,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                             handlePublish();
                           }
                         }}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors disabled:opacity-40 cursor-pointer"
+                        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-[var(--ink-faint)] px-4 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Zap className="h-3.5 w-3.5 text-[#155EEF] dark:text-[#00CFE8]" />
                         <span>
@@ -3580,9 +3790,10 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
 
                       <button
                         type="button"
-                        disabled={isPublishing}
+                        disabled={isPublishing || isDurationInvalid}
+                        title={isDurationInvalid ? durationValidationMessage || 'Invalid duration' : undefined}
                         onClick={handleNextStep}
-                        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] text-[var(--bg)] px-5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 cursor-pointer"
+                        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] text-[var(--bg)] px-5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <span>Next</span>
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -3593,7 +3804,8 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                   {activeStep === 'visibility' && (
                     <button
                       type="button"
-                      disabled={isPublishing || signingInGoogle}
+                      disabled={isPublishing || signingInGoogle || isDurationInvalid}
+                      title={isDurationInvalid ? durationValidationMessage || 'Invalid duration' : undefined}
                       onClick={() => {
                         if (!currentUser) {
                           handleInlineGoogleSignIn();
@@ -3602,7 +3814,7 @@ export const VideoUploadModal: React.FC<VideoUploadModalProps> = ({
                         }
                       }}
                       className={`min-h-[40px] inline-flex items-center gap-2 rounded-full px-6 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer ${
-                        isPublishing || signingInGoogle
+                        isPublishing || signingInGoogle || isDurationInvalid
                           ? 'bg-[var(--ink-faint)] text-[var(--ink-medium)] cursor-not-allowed'
                           : 'bg-[#155EEF] hover:bg-[#0F4ACC] active:scale-95'
                       }`}

@@ -59,6 +59,16 @@ import {
   createHealthHandler,
   createInfrastructureStatusHandler,
 } from './server/telemetryHandlers';
+import {
+  inspectGcsVideoDuration,
+  inspectRemoteVideoDuration,
+  signDurationVerificationToken,
+} from './server/videoDurationValidator';
+import {
+  getMaxDurationSeconds,
+  validateVideoDuration,
+  VideoUploadTarget,
+} from './shared/videoDuration';
 
 // Bounded in-memory LRU caches (15 min view dedup + per-UID rate & notification anti-spam)
 const VIEW_DEDUP_TTL_MS = 15 * 60 * 1000;
@@ -424,6 +434,8 @@ async function startServer() {
       contentType,
       fileSizeBytes,
       visibility = 'public',
+      uploadTarget = 'video',
+      durationHintSeconds,
     } = req.body || {};
 
     if (!fileName || typeof fileName !== 'string' || fileName.trim().length === 0 || fileName.length > 255) {
@@ -440,6 +452,21 @@ async function startServer() {
     }
     if (!['public', 'unlisted', 'private'].includes(visibility)) {
       return res.status(400).json({ error: 'Invalid visibility option.' });
+    }
+    if (uploadTarget !== 'video' && uploadTarget !== 'reel') {
+      return res.status(400).json({ error: 'uploadTarget must be "video" or "reel".', code: 'INVALID_UPLOAD_TARGET' });
+    }
+    // Reject obviously over-limit or invalid hints early; NEVER trust this value to approve uploads.
+    if (folder === 'videos' && durationHintSeconds !== undefined) {
+      const hintCheck = validateVideoDuration(durationHintSeconds, uploadTarget as VideoUploadTarget);
+      if (!hintCheck.valid) {
+        return res.status(400).json({
+          error: hintCheck.error,
+          code: hintCheck.code,
+          maxSeconds: hintCheck.maxSeconds,
+          target: hintCheck.target,
+        });
+      }
     }
 
     const safeVideoId =
@@ -661,6 +688,107 @@ async function startServer() {
     }
   });
 
+  // 2d. Server-side video container duration verification (never trusts client duration)
+  app.post(
+    '/api/uploads/verify-duration',
+    uploadInitLimiter,
+    verifyFirebaseAppCheck,
+    requireFirebaseAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
+
+    const { objectPath: rawObjectPath, url: rawUrl, target = 'video', clientDuration } = req.body || {};
+    if (target !== 'video' && target !== 'reel') {
+      return res.status(400).json({
+        valid: false,
+        code: 'INVALID_UPLOAD_TARGET',
+        error: 'target must be "video" or "reel".',
+      });
+    }
+
+    const uploadTarget: VideoUploadTarget = target;
+    const maxSeconds = getMaxDurationSeconds(uploadTarget);
+
+    try {
+      let check;
+      let sourceRef = '';
+
+      if (typeof rawObjectPath === 'string' && rawObjectPath.trim()) {
+        const normalized = path.posix.normalize(rawObjectPath.trim()).replace(/^\/+/, '');
+        if (normalized.includes('..') || !normalized.startsWith(`videos/${uid}/`)) {
+          return res.status(403).json({
+            valid: false,
+            code: 'FORBIDDEN_OBJECT_PATH',
+            error: 'You can only verify videos uploaded by your account.',
+          });
+        }
+        sourceRef = normalized;
+        check = await inspectGcsVideoDuration(normalized, uploadTarget);
+      } else if (typeof rawUrl === 'string' && rawUrl.trim()) {
+        sourceRef = rawUrl.trim();
+        check = await inspectRemoteVideoDuration(sourceRef, uploadTarget);
+      } else {
+        return res.status(400).json({
+          valid: false,
+          code: 'INVALID_METADATA',
+          error: 'Either objectPath or url is required to verify video duration.',
+          maxSeconds,
+          target: uploadTarget,
+        });
+      }
+
+      if (!check.valid || typeof check.durationSeconds !== 'number') {
+        return res.status(422).json({
+          valid: false,
+          code: check.code || 'INVALID_METADATA',
+          error: check.error || 'Video duration could not be verified or exceeds allowed limit.',
+          maxSeconds,
+          actualDurationSeconds: check.durationSeconds ?? null,
+          target: uploadTarget,
+        });
+      }
+
+      const clientMismatch =
+        typeof clientDuration === 'number' &&
+        Number.isFinite(clientDuration) &&
+        Math.abs(clientDuration - check.durationSeconds) > 2;
+
+      const verificationToken =
+        check.container === 'mp4' || check.container === 'webm'
+          ? signDurationVerificationToken({
+              uid,
+              target: uploadTarget,
+              sourceRef,
+              durationSeconds: check.durationSeconds,
+              container: check.container,
+              exp: Date.now() + 30 * 60 * 1000,
+            })
+          : null;
+
+      return res.json({
+        valid: true,
+        verifiedDurationSeconds: check.durationSeconds,
+        maxSeconds,
+        target: uploadTarget,
+        container: check.container || 'unknown',
+        clientDurationMismatch: clientMismatch,
+        ...(verificationToken ? { verificationToken } : {}),
+      });
+    } catch (err: any) {
+      console.error('[Vio Duration] Verification failed:', sanitizeLogError(err));
+      return res.status(503).json({
+        valid: false,
+        code: 'DURATION_VERIFY_ERROR',
+        error: 'Unable to verify video duration metadata right now.',
+        maxSeconds,
+        target: uploadTarget,
+      });
+    }
+  });
+
   // 3. Real Background Video Processing (Google Cloud Transcoder API -> 360p/480p/720p/1080p HLS)
   app.post(
     '/api/videos/:videoId/process',
@@ -694,13 +822,37 @@ async function startServer() {
       return res.status(400).json({ error: 'collectionName must be "videos" or "reels".', code: 'INVALID_INPUT' });
     }
 
+    const normalizedSourcePath = path.posix.normalize(sourceObjectPath.trim()).replace(/^\/+/, '');
+    if (normalizedSourcePath.includes('..') || !normalizedSourcePath.startsWith(`videos/${uid}/`)) {
+      return res.status(403).json({ error: 'Forbidden sourceObjectPath.', code: 'FORBIDDEN_OBJECT_PATH' });
+    }
+
+    const uploadTarget: VideoUploadTarget = collectionName === 'reels' ? 'reel' : 'video';
+    try {
+      const durationCheck = await inspectGcsVideoDuration(normalizedSourcePath, uploadTarget);
+      if (!durationCheck.valid) {
+        return res.status(422).json({
+          error: durationCheck.error || 'Video exceeds maximum allowed duration or metadata is invalid.',
+          code: durationCheck.code || 'DURATION_EXCEEDED',
+          maxSeconds: durationCheck.maxSeconds,
+          actualDurationSeconds: durationCheck.durationSeconds ?? null,
+        });
+      }
+    } catch (durationErr: any) {
+      console.error('[Vio Duration] Process pre-check failed:', sanitizeLogError(durationErr));
+      return res.status(422).json({
+        error: 'Unable to verify video duration before processing. Upload rejected.',
+        code: 'INVALID_METADATA',
+      });
+    }
+
     try {
       const result = await startCloudTranscodeJob({
         videoId,
         collectionName,
         ownerId: uid,
         callerIdToken: extractBearerToken(req),
-        sourceObjectPath,
+        sourceObjectPath: normalizedSourcePath,
         sourceWidth: typeof sourceWidth === 'number' ? sourceWidth : undefined,
         sourceHeight: typeof sourceHeight === 'number' ? sourceHeight : undefined,
         trimStart: typeof trimStart === 'number' ? trimStart : undefined,

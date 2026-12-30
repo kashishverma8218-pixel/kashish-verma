@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Clapperboard, Play, Clock, Check, CheckCircle2, Flame, Film, Tv } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Play, Clock, Check, CheckCircle2, Flame, Film, Tv } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
@@ -50,6 +50,10 @@ import { StoriesBar } from './components/stories/StoriesBar';
 import { StoryViewerModal } from './components/stories/StoryViewerModal';
 import { StoryCreatorModal } from './components/stories/StoryCreatorModal';
 import { StoryPrivacyModal } from './components/stories/StoryPrivacyModal';
+import { StoryCameraPane } from './components/stories/StoryCameraPane';
+import { HomeSwipeShell } from './components/HomeSwipeShell';
+import { HomeSwipePane } from './utils/swipeNav';
+import { validateVideoDuration } from '../shared/videoDuration';
 import {
   StoryAuthorSummary,
   StoryItem,
@@ -222,6 +226,8 @@ function MainApp() {
   const [isStoryCreatorOpen, setIsStoryCreatorOpen] = useState(false);
   const [isStoryPrivacyOpen, setIsStoryPrivacyOpen] = useState(false);
   const [storyViewerGroupIdx, setStoryViewerGroupIdx] = useState<number | null>(null);
+  const [homeSwipePane, setHomeSwipePane] = useState<HomeSwipePane>('home');
+  const [pendingStoryFile, setPendingStoryFile] = useState<File | null>(null);
 
   useEffect(() => {
     playVioAppOpeningOnce();
@@ -237,6 +243,9 @@ function MainApp() {
 
   useEffect(() => {
     currentPageRef.current = currentPage;
+    if (currentPage !== 'home') {
+      setHomeSwipePane('home');
+    }
   }, [currentPage]);
 
   const dmCurrentParticipant: DmParticipantProfile | null = currentUser?.uid
@@ -2514,9 +2523,15 @@ function MainApp() {
       .map((ch) => ch.id)
   );
 
+  const isWithinPublicVideoLimit = (v: VideoItem): boolean =>
+    validateVideoDuration(v.duration, 'video').valid;
+  const isWithinPublicReelLimit = (r: ReelItem): boolean =>
+    r.duration === undefined ? true : validateVideoDuration(r.duration, 'reel').valid;
+
   // Filtered Videos for Homepage / Trending (includes title, description, category names, tags, and channel names)
   const filteredVideos = videos.filter((v) => {
     if (blockedChannelsSet.has(v.channelId) || suspendedChannelsSet.has(v.channelId)) return false;
+    if (!isWithinPublicVideoLimit(v)) return false;
 
     const term = activeSearchTerm.toLowerCase().trim();
     const matchesSearch =
@@ -2551,6 +2566,7 @@ function MainApp() {
     (r) =>
       !blockedChannelsSet.has(r.channelId) &&
       !suspendedChannelsSet.has(r.channelId) &&
+      isWithinPublicReelLimit(r) &&
       ((r.visibility || 'public') === 'public' ||
         (r.visibility !== 'unlisted' &&
           Boolean(currentUser?.uid && (r.ownerId === currentUser.uid || r.uploaderId === currentUser.uid))))
@@ -2560,6 +2576,7 @@ function MainApp() {
     (v) =>
       !blockedChannelsSet.has(v.channelId) &&
       !suspendedChannelsSet.has(v.channelId) &&
+      isWithinPublicVideoLimit(v) &&
       v.isTrending &&
       (v.visibility || 'public') === 'public' &&
       (!restrictedModePref || !v.ageRestricted)
@@ -2829,6 +2846,66 @@ function MainApp() {
             const mobileDeferredTopVideos = showReelsShelf ? filteredVideos.slice(1, 4) : [];
 
             return (
+              <HomeSwipeShell
+                activePane={homeSwipePane}
+                onPaneChange={setHomeSwipePane}
+                leftPane={
+                  <StoryCameraPane
+                    isActive={homeSwipePane === 'camera'}
+                    isSignedIn={Boolean(currentUser?.uid)}
+                    onBackToHome={() => setHomeSwipePane('home')}
+                    onOpenAuth={() => setIsAuthOpen(true)}
+                    onCaptureFile={(capturedFile) => {
+                      setPendingStoryFile(capturedFile);
+                      setHomeSwipePane('home');
+                      setIsStoryCreatorOpen(true);
+                    }}
+                  />
+                }
+                rightPane={
+                  <div className="flex h-full flex-col bg-[var(--bg)]">
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-subtle)] bg-[var(--surface)] shrink-0">
+                      <button
+                        type="button"
+                        data-no-swipe="true"
+                        onClick={() => setHomeSwipePane('home')}
+                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--card-hover)] cursor-pointer"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                        <span>Home</span>
+                      </button>
+                      <span className="text-xs font-bold text-[var(--ink)]">Messages</span>
+                      <span className="w-14" aria-hidden="true" />
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto">
+                      <DirectMessagesView
+                        currentUser={dmCurrentParticipant}
+                        conversations={dmConversations}
+                        loadingConversations={dmLoadingConvs}
+                        conversationsError={dmConvsError}
+                        blockedUserIds={dmBlockedUserIds}
+                        myPresence={dmMyPresence}
+                        videos={videos}
+                        reels={visibleReels}
+                        channels={channels}
+                        initialConversationId={dmInitialConvId}
+                        onClearInitialConversation={() => setDmInitialConvId(null)}
+                        onOpenAuth={() => setIsAuthOpen(true)}
+                        onOpenChannel={(channelId) => handleSelectChannel(channelId)}
+                        onPlayVideo={(videoId) => {
+                          const target = videos.find((v) => v.id === videoId);
+                          if (target) handlePlayVideo(target);
+                        }}
+                        onPlayReel={(reelId) => {
+                          setInitialReelId(reelId);
+                          setCurrentPage('reels');
+                        }}
+                        onStartCall={callManager.startCall}
+                      />
+                    </div>
+                  </div>
+                }
+                centerPane={
               <div className="min-h-full bg-[var(--bg)]">
                 <CategoryChips
                   selectedCategory={selectedCategory}
@@ -3085,6 +3162,8 @@ function MainApp() {
                   )}
                 </div>
               </div>
+                }
+              />
             );
           })()}
 
@@ -3603,6 +3682,8 @@ function MainApp() {
                 [currentUser.uid]: [...(prev[currentUser.uid] || []), ...created],
               }));
             }}
+            initialFile={pendingStoryFile}
+            onInitialFileConsumed={() => setPendingStoryFile(null)}
           />
 
           <StoryPrivacyModal
